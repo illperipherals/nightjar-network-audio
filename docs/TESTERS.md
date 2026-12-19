@@ -26,7 +26,7 @@ The front panels in the pictures are not part of the download. Without them you 
 
 ## What to try
 
-Set Maschine's tempo first, then turn on Link on both devices. In Live, also turn on Link Audio under Settings > Link. The [user guide](USER-GUIDE.md) explains every setting.
+Set Maschine's tempo first, then turn on Link on both devices. In Live, also turn on Link Audio under Settings > Link, and on Wi-Fi set Latency there to 300 ms. The [user guide](USER-GUIDE.md) explains every setting.
 
 | | Do this | What should happen |
 |---|---|---|
@@ -49,6 +49,7 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 ## If something goes wrong
 
 - **Sound problems:** see "If something isn't right" in the [user guide](USER-GUIDE.md).
+- **Live's Link button turns red and the sound breaks up:** Live is missing audio. Raise Latency under Settings > Link. If that doesn't help, try an empty Live Set with only the Maschine+ track. If that is clean, something in your own Set, such as a heavy plug-in, is overloading Live.
 - **Maschine crashes when you open a project:** don't open that project again. Open an empty one and remove the plug-ins as described below.
 - **The Maschine+ doesn't start:** switch it off, take out the SD card, and start it again. The plug-ins are on the card, so they can't load without it.
 
@@ -77,8 +78,11 @@ Does it happen again?
 Receive's readings at that moment
   Delay / Suggested Delay:
   Lost / Gaps / Reserve (second page):
+
+Live's Settings > Link at that moment
+  Latency / Buffered for the Maschine+:
 ```
 
-Issues may be public, so leave out anything private, such as project names or network addresses.
+Issues are public, so leave out anything private, such as project names or network addresses.
 
 Ableton, Live and Link are trademarks of Ableton AG. Maschine is a trademark of inMusic NI GmbH. This project is not made, supported or endorsed by either company.
