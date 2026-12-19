@@ -1,6 +1,6 @@
 # Testing
 
-Version 0.4.0, December 2026. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
+Version 0.5.0, December 2026. 0.5.0 only changes names and thumbnails: the Mac tests were repeated with it, and **everything under "On the Maschine+" was done with 0.4.0 or earlier**. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
 
 ## On the Mac
 
@@ -28,6 +28,7 @@ Version 0.4.0, December 2026. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 sampl
 
 ## Open
 
+- **0.5.0 has not run on a Maschine+ yet.** Saved projects store the plug-ins' internal IDs, which are unchanged, and also their old names. Whether Maschine opens them with the renamed plug-ins is not tested.
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.

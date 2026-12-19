@@ -1,6 +1,7 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.4.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+
+Version 0.5.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -223,4 +224,4 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 The plug-ins contain Ableton Link, so they are licensed under GPLv2 or later. They are not made or supported by Native Instruments or Ableton.
 
-Link is a trademark of Ableton AG. These plug-ins are not made, supported or endorsed by Ableton.
+Ableton, Live and Link are trademarks of Ableton AG. Maschine is a trademark of inMusic NI GmbH. These plug-ins are not made, supported or endorsed by Ableton.

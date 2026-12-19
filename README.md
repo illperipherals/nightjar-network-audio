@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive
 
-Audio over the network between a standalone **Maschine+** and other devices, such as Ableton Live 12.4, using Ableton Link Audio. By Nightjar Solutions.
+For Maschine+ and for use with Ableton Link. Audio over the network between a standalone **Maschine+** and other devices, such as Ableton Live 12.4, using Ableton Link Audio. By Nightjar Solutions.
 
 | Plug-in | Type | What it does |
 |---|---|---|
@@ -9,7 +9,7 @@ Audio over the network between a standalone **Maschine+** and other devices, suc
 
 ![The front panels of both plug-ins](panel/preview.png)
 
-**Version 0.4.0, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
+**Version 0.5.0, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
 
 ## Start here
 
@@ -34,4 +34,4 @@ Audio over the network between a standalone **Maschine+** and other devices, suc
 
 The plug-ins contain Ableton Link and are under the **GPL, version 2 or later** ([LICENSE](LICENSE)). The panel is under the Apache License 2.0 ([panel/LICENSE](panel/LICENSE)). Logos and third-party parts: see [NOTICE.md](NOTICE.md).
 
-Link is a trademark of Ableton AG. Maschine is a trademark of its owner. This project is not made, supported or endorsed by Ableton or Native Instruments.
+Ableton, Live and Link are trademarks of Ableton AG. Maschine is a trademark of inMusic NI GmbH. This project is not made, supported or endorsed by Ableton or Native Instruments.

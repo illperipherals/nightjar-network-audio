@@ -48,13 +48,13 @@ local ATTR_FRAME = NI.UTILS.Symbol("frame")
 -- the text. The texts in the order of the plug-in, which are equal steps of the strip as design.py draws them.
 local SIGNALS = { "None", "Low", "Good", "Clipping" }
 local LAMPS = {
-    mlinksend = { [3] = { "Off", "Waiting", "Sending", "Tempo differs", "In use" }, [4] = SIGNALS },
-    mlinkreceive = { [6] = { "Off", "Searching", "Connecting", "Receiving", "Gaps", "In use", "Tempo differs" },
+    nightjarsend = { [3] = { "Off", "Waiting", "Sending", "Tempo differs", "In use" }, [4] = SIGNALS },
+    nightjarreceive = { [6] = { "Off", "Searching", "Connecting", "Receiving", "Gaps", "In use", "Tempo differs" },
                      [8] = SIGNALS },
 }
 
 -- The look of a panel while the second page of its plug-in's parameters shows
-local DETAILS = { mlinkreceive = "mlinkreceivedetails" }
+local DETAILS = { nightjarreceive = "nightjarreceivedetails" }
 
 -- The level meter shows what Maschine measures at the output of the sound, the group or the master the plug-in is on
 local METER_X, METER_Y = 200, 72    -- on the right display, below the head row

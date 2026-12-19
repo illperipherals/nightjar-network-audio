@@ -1,6 +1,6 @@
 -- runs PanelPage.lua with stand-ins for Maschine's interface
 local W={} ; W.__index=function(t,k) return rawget(W,k) or function() return t end end
-function W:setText(t) self.text=t end function W:style(t) self.styled=t end function W:setVisible(v) self.visible=v end function W:setSelected(v) self.selected=v end function W:setAttribute(a,v) self[a]=v end function W:getStringProperty(k) return k:match("^%l+%-mlink%l+$") and k or "no" end
+function W:setText(t) self.text=t end function W:style(t) self.styled=t end function W:setVisible(v) self.visible=v end function W:setSelected(v) self.selected=v end function W:setAttribute(a,v) self[a]=v end function W:getStringProperty(k) return k:match("^%l+%-nightjar%l+$") and k or "no" end
 local function w() return setmetatable({},W) end
 local name="Nightjar Receive"; local vals={1,1,0.13,0.5,0,0.6}; local popped=0
 package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
@@ -16,10 +16,10 @@ local page,pages=0,1; NI.DATA.ParameterCache.getFocusPage=function() return page
 dofile(arg[1]); PanelPage.PageID=9
 local p=PanelPage({updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
 p:onShow(true); p:updateParameters(); for i=1,4 do p:onControllerTimer() end
-assert(not p.Failed); assert(p.Panel=="mlinkreceive"); assert(p.Knobs[1].frame=="f63" and p.Knobs[6].frame=="f38" and p.Meter.frame=="f0" and p.Values[8].text=="")
-assert(PanelPage.getPicture("icon",0)=="icon-mlinkreceive" and PanelPage.getPicture("logo",1)==nil)
+assert(not p.Failed); assert(p.Panel=="nightjarreceive"); assert(p.Knobs[1].frame=="f63" and p.Knobs[6].frame=="f38" and p.Meter.frame=="f0" and p.Values[8].text=="")
+assert(PanelPage.getPicture("icon",0)=="icon-nightjarreceive" and PanelPage.getPicture("logo",1)==nil)
 local old=tostring; vals[6]=0; NI.GUI.ParameterWidgetHelper.getValueString=function(p) return p.v==0 and "Searching" or old(p.v) end; p:onControllerTimer(); p:onControllerTimer(); assert(p.Knobs[6].frame=="f11" and p.Knobs[5].frame=="f0"); NI.GUI.ParameterWidgetHelper.getValueString=function(p) return old(p.v) end
-name="Nightjar Send"; vals={0,0.5}; p:onControllerTimer(); p:onControllerTimer(); assert(p.Panel=="mlinksend" and p.Values[3].text=="" and p.Knobs[1].frame=="f0")
+name="Nightjar Send"; vals={0,0.5}; p:onControllerTimer(); p:onControllerTimer(); assert(p.Panel=="nightjarsend" and p.Values[3].text=="" and p.Knobs[1].frame=="f0")
 NI.GUI.ParameterWidgetHelper.getValueString=function(p) return old(p.v) end
 local function lamps(n,list) name=n; for i,x in pairs(list) do vals={0,0,0,0,0,0,0,0}; vals[x[1]]=x[2]; MaschineHelper.getModulatedValueNormalized=function(q) return type(q.v)=="number" and q.v or 0 end; p:onControllerTimer(); p:onControllerTimer(); assert(not p.Failed and p.Knobs[x[1]].frame==x[3],n.." "..x[2].." "..tostring(p.Knobs[x[1]].frame)) end end
 lamps("Nightjar Send",{{3,"Waiting","f16"},{3,"Sending","f32"},{3,"Tempo differs","f47"},{3,"In use","f63"},{4,"Low","f21"},{4,"Good","f42"},{4,"Clipping","f63"}})
@@ -45,9 +45,9 @@ MaschineHelper.getMixingObjectName=function() error("x") end; p:onControllerTime
 for _,x in ipairs{{"Drums","normal"},{"Tempo differs","medium"},{"Maschine+ Send","medium"},{"Bass - Maschine+","small"}} do vals={x[1]}; p:onControllerTimer(); p:onControllerTimer(); assert(p.Values[1].size==x[2],x[1]) end
 -- the arrow buttons turn the pages, there and back; the base class as in PageMaschine.lua
 local tick=function() p:onControllerTimer(); p:onControllerTimer() end; local arrow=function(r) p:onLeftRightButton(r,true); p:onLeftRightButton(r,false); tick() end
-name="Nightjar Receive"; tick(); assert(p.PageNumber.text=="" and p.Panel=="mlinkreceive"); arrow(true); assert(page==0)
+name="Nightjar Receive"; tick(); assert(p.PageNumber.text=="" and p.Panel=="nightjarreceive"); arrow(true); assert(page==0)
 pages=2; tick(); assert(p.PageNumber.text=="PAGE 1/2" and leds=="2 1"); arrow(false); assert(page==0); vals={1,0.5}; arrow(true); assert(page==1)
-assert(p.Panel=="mlinkreceivedetails" and p.PageNumber.text=="PAGE 2/2" and leds=="2 2" and p.Knobs[6].frame=="f0"); arrow(true); assert(page==1)
-pages,page=1,0; name="Nightjar Send"; tick(); assert(p.Panel=="mlinksend" and p.PageNumber.text=="" and leds=="1 1"); pages,page=2,1; name="Nightjar Receive"; tick(); assert(p.Panel=="mlinkreceivedetails")
-arrow(false); assert(page==0 and p.Panel=="mlinkreceive" and p.PageNumber.text=="PAGE 1/2"); p:onScreenButton(2,true); tick(); assert(page==0 and not p.Failed)
+assert(p.Panel=="nightjarreceivedetails" and p.PageNumber.text=="PAGE 2/2" and leds=="2 2" and p.Knobs[6].frame=="f0"); arrow(true); assert(page==1)
+pages,page=1,0; name="Nightjar Send"; tick(); assert(p.Panel=="nightjarsend" and p.PageNumber.text=="" and leds=="1 1"); pages,page=2,1; name="Nightjar Receive"; tick(); assert(p.Panel=="nightjarreceivedetails")
+arrow(false); assert(page==0 and p.Panel=="nightjarreceive" and p.PageNumber.text=="PAGE 1/2"); p:onScreenButton(2,true); tick(); assert(page==0 and not p.Failed)
 name="EQ"; assert(PanelPage.getPicture("icon",0)==nil); p:onControllerTimer(); p:onControllerTimer(); assert(popped==1 and not p.Failed); p:onScreenButton(1,true); p:updateScreenButtons(); p:onShow(false); print("dry run passed")

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 (December 2026)
+- **New names: Nightjar Send and Nightjar Receive.**
+- The files are now `NightjarSend.vst3` and `NightjarReceive.vst3`. Delete the old ones from the card.
+- The thumbnails show the Nightjar logo in place of Ableton's badge.
+
 ## 0.4.0 (December 2026)
 
 **Plug-ins**

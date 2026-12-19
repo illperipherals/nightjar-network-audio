@@ -3,11 +3,11 @@ import io, math, random, subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 here=Path(__file__).resolve().parent; F="Avenir Next"
-P={"send":dict(name="LINK SEND",sub="SOUND TO NETWORK",c="#ffb04a",rgb=(255,176,74),labels=["ENABLE","LEVEL","STATUS","SIGNAL","CHANNEL NAME","DEVICES","LINK TEMPO","SKIPPED"],out=True,
+P={"send":dict(name="SEND",sub="SOUND TO NETWORK",c="#ffb04a",rgb=(255,176,74),labels=["ENABLE","LEVEL","STATUS","SIGNAL","CHANNEL NAME","DEVICES","LINK TEMPO","SKIPPED"],out=True,
      notes={5:("Connected","over Link"),6:("BPM of the","Link session"),7:("Blocks not sent,","last minute")}),
-   "receive":dict(name="LINK RECEIVE",sub="NETWORK TO SOUND",c="#3dbdf5",rgb=(61,189,245),labels=["ENABLE","LEVEL","CHANNEL","DELAY","ALIGN","STATUS","SUGGESTED","SIGNAL"],out=False,
+   "receive":dict(name="RECEIVE",sub="NETWORK TO SOUND",c="#3dbdf5",rgb=(61,189,245),labels=["ENABLE","LEVEL","CHANNEL","DELAY","ALIGN","STATUS","SUGGESTED","SIGNAL"],out=False,
      notes={6:("Turn to set","Delay to this")}),
-   "receive-details":dict(name="LINK RECEIVE",sub="DETAILS",c="#3dbdf5",rgb=(61,189,245),labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE"],out=False,page=2,
+   "receive-details":dict(name="RECEIVE",sub="DETAILS",c="#3dbdf5",rgb=(61,189,245),labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE"],out=False,page=2,
      notes={0:("Connected","over Link"),1:("BPM of the","Link session"),2:("Packets lost or","late, last minute"),3:("Dropouts,","last minute"),4:("Audio in hand,","lowest"),5:("Sample rate of","the sender")})}
 def svg(w,h,body,scale=1):
     s=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">{body}</svg>'
@@ -84,8 +84,8 @@ for key,p in P.items():
     strips[key+"-knob"]=knob(p["rgb"]); strips[key+"-switch"]=switch(p["rgb"])
     c=p["c"]
     t=svg(190,70,BG+'<rect x=".5" y=".5" width="189" height="69" rx="3" fill="url(#g)" stroke="#5a5488"/>'+arrow(161,35,c,p["out"],12))
-    badge(t,12,35,118); t.save(pic/f"link-{key}-icon.png")
-    t=svg(240,196,text(120,146,p["name"],25,"#ffffff",700,2,"middle")); badge(t,45,82,150); t.save(pic/f"link-{key}-logo.png")
+    nightjar(t,122,7,56); t.save(pic/f"link-{key}-icon.png")   # our own logo: the badge must not stand for the plug-in
+    t=svg(240,196,text(120,146,p["name"],25,"#ffffff",700,2,"middle")); nightjar(t,round(120+.5*86*NIGHTJAR.width/NIGHTJAR.height),28,86); t.save(pic/f"link-{key}-logo.png")
 strips.update({k:lamp(v) for k,v in LAMPS.items()}); strips["none"]=Image.new("RGBA",(66,66*64))
 def meter():   # 64 frames of 264 x 14: -60 to 0 dB in 33 segments
     out=Image.new("RGBA",(264,14*64))
@@ -106,8 +106,8 @@ def preview(key,vals,texts,where):
     c.alpha_composite(svg(960,272,"".join(text(120*i+60,35+209,t,14,P[key]["c"],600,0,"middle") for i,t in enumerate(texts))+f'<rect x="234" y="50" width="24" height="24" fill="#ffb000"/>'+text(246,67,where[0],13,"#000",600,0,"middle")+text(264,68,where[1],14,"#ffb000",600)+text(432,68,"37%",14,"#fff",600,0,"end")+(text(176,90,"PAGE %d/2"%P[key].get("page",1),11,"#8a8a96",600) if key!="send" else "")+text(680,100,"GROUP OUTPUT" if where[0][0]>"9" else "SOUND OUTPUT",11,"#c4c2de",600)+text(464,68,"CPU",11,"#8a8a96",600,0,"end")))
     return c
 A=preview("send",[("send-switch",1),("send-knob",1),("send-lamp",.5),("signal",.67),("send-knob",.05)],["On","0.0 dB","Sending","Good","Drums","2","120.0","0"],("B1","Adder Kit"))
-B=preview("receive",[("receive-switch",1),("receive-knob",.8),("receive-knob",.13),("receive-knob",.5),("receive-knob",0),("receive-lamp",1),("none",0),("signal",.34)],["On","-3.9 dB","Main - Live","200 ms","Time","Tempo differs","240 ms","Low"],("16","Link Receive"))
-C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k"],("16","Link Receive"))
+B=preview("receive",[("receive-switch",1),("receive-knob",.8),("receive-knob",.13),("receive-knob",.5),("receive-knob",0),("receive-lamp",1),("none",0),("signal",.34)],["On","-3.9 dB","Main - Live","200 ms","Time","Tempo differs","240 ms","Low"],("16","From Live"))
+C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k"],("16","From Live"))
 s=Image.new("RGBA",(960,1062),(0,0,0,255)); s.paste(A,(0,0)); s.paste(B,(0,282)); s.paste(C,(0,564))
 for j,key in enumerate(("send","receive")):
     for f,x in (("icon",10),("logo",210)): i=Image.open(pic/f"link-{key}-{f}.png"); s.alpha_composite(i,(x+480*j,852))

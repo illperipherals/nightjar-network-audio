@@ -38,16 +38,16 @@ CONTROL_PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua"
 #   knobs:      the strip of each of the eight knobs, FRAMES frames of FRAME x FRAME pixels
 #   text:       the colour of the value texts
 PANELS = {
-    "mlinksend": {"background": "link-send",
+    "nightjarsend": {"background": "link-send",
                   "knobs": ["link-send-switch", "link-send-knob", "link-send-lamp", "link-signal", "link-send-knob"]
                            + ["link-none"] * 3,
                   "text": "rgb(255, 176, 74)"},
-    "mlinkreceive": {"background": "link-receive",
+    "nightjarreceive": {"background": "link-receive",
                      "knobs": ["link-receive-switch"] + ["link-receive-knob"] * 4
                               + ["link-receive-lamp", "link-none", "link-signal"],
                      "text": "rgb(61, 189, 245)"},
     # The second page of a plug-in's parameters (DETAILS in PanelPage.lua), not a plug-in of its own
-    "mlinkreceivedetails": {"background": "link-receive-details", "knobs": ["link-none"] * 8,
+    "nightjarreceivedetails": {"background": "link-receive-details", "knobs": ["link-none"] * 8,
                             "text": "rgb(61, 189, 245)", "page": True},
 }
 
