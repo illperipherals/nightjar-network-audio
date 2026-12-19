@@ -195,6 +195,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 | Status says Tempo differs | See "Tempo differs" above |
 | The channel list looks out of date | Names only appear while Enable is on. If they still look old, try leaving the plug-in's page and opening it again (not confirmed on the device) |
 | Gaps or crackles | Move closer to the router or use a cable. Let it run a minute and set Delay to Suggested Delay or higher. That helps when audio arrives late, but not when Wi-Fi loses it. On a bad connection, sending itself can pause, and no delay covers that |
+| A Mac is in the session and needs a long Delay on Wi-Fi | AirDrop, AirPlay and similar features can pause the Mac's Wi-Fi about twice a second. Connect the Mac by cable. To test on Wi-Fi, run `sudo ifconfig awdl0 down` in Terminal; `up` instead of `down` switches it back. AirDrop, AirPlay and Sidecar may not work meanwhile |
 | The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |
 | Audio takes about 5 seconds to appear on the other device | A known Link delay on joining. Wait, or pick the channel again |
 | Feedback or a growing echo | The sound goes round in a circle. Two common ways: a Receive plays a channel from the Maschine+ that contains that same Receive; or a Receive plays Live's Main while Live plays a Send that contains that Receive. Turn off the Send on the group the Receive is in, or put the Receive in a group without a Send. Or choose a single Live track that doesn't play the Maschine+ |

@@ -47,7 +47,16 @@ We read [VOID's open source connectors](https://github.com/gluon/Void-LinkAudio)
 | Link peers | One for everything in a plug-in | One for all Sends, one for each Receive |
 | Tempo and transport | Can be read and set | Read only, on purpose |
 
-Ideas, none of them built:
+Tried and not adopted:
 
-- **Larger packets.** Link sends 125 stereo frames in each packet, about 384 packets a second at 48 kHz. Its own limit allows 281 frames, about 171 packets a second. Fewer packets may help on Wi-Fi, but a lost one then costs more audio. Live has to accept them, which is not tested.
+- **Larger packets.** Link sends up to 125 stereo frames in a packet, although its receivers take 281. Packets of that size work, also with Live, but made no difference on good Wi-Fi, add about 3 ms of delay, and lose more audio with each lost packet. The code is on the branch `larger-packets`.
+
+Not built:
+
 - **One Link peer for all Receives**, as VOID does: fewer devices in the list and fewer threads. Connecting afresh would then have to work for one Receive without disturbing the others.
+
+## Pauses on a Mac's Wi-Fi
+
+In December 2026 audio from the Maschine+ reached the test Mac with a pause of about 95 ms every 0.524 s, whatever the packet size. Pings from the Mac to the router paused in the same way (up to 96 ms), while the Maschine+ reached the router in 3.3 ms at worst. So the pauses are on the Mac's side. The period fits AWDL, Apple's direct Wi-Fi link for AirDrop, AirPlay and similar features, which was active.
+
+Switching it off (`sudo ifconfig awdl0 down`) confirmed it: the regular pauses stopped, the slowest reply from the router fell from 94 to 14 ms, and 99% of the audio arrived within 15 ms instead of 95 ms. Rarer, longer stalls from Live to the Maschine+ still happened; their cause is not known.
