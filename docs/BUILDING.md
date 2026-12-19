@@ -1,0 +1,67 @@
+# Building
+
+The build runs in a Docker container with NI's Maschine+ SDK, on macOS, Linux or Windows with a Unix shell. It was done on a Mac with Apple silicon and Colima.
+
+## You need
+
+- Docker, Git and several GB of space
+- NI's Maschine+ SDK installer 2.4.0 for your computer's processor. NI's examples explain where to get it
+- For the Mac tests: Xcode's command line tools. For the panel: Python 3 with Pillow, `rsvg-convert`, the font Avenir Next, and Lua
+
+## Build the plug-ins
+
+1. Fetch the sources. They go to `work/`, or to the folder in `MPLUS_WORK`. Docker's virtual machine must be able to see that folder:
+
+   ```bash
+   scripts/setup.sh
+   ```
+
+2. Copy the SDK installer to `work/ni/docker/`, then make the Docker image once:
+
+   ```bash
+   docker build -t maschine-plus-sdk work/ni/docker
+   ```
+
+3. Build. This also runs the VST3 validator, which should pass 47 of 47 tests for each plug-in:
+
+   ```bash
+   scripts/build.sh
+   ```
+
+The plug-ins are then in `dist/`. Install them as the [user guide](USER-GUIDE.md) says. Never replace a plug-in while a project uses it: Maschine runs it from the card and can crash.
+
+| Component | Revision |
+|---|---|
+| NI's examples | `37877fba11a9b642ad07c415364d42f88e3e7d39` |
+| Ableton Link | `Link-5.0b4`, a beta |
+| VST3 SDK | `v3.8.1_build_84` |
+
+## Test on a Mac
+
+```bash
+scripts/test-mac.sh
+```
+
+Runs the playout simulation, the status logic, both plug-ins over real Link peers, both as a plug-in host sees them, and Link's own unit tests with our patch. The peers stay inside the Mac on a port of their own.
+
+`tests/mac/stress_close.cpp` closes many peers at Link's rescan. It isn't part of the script.
+
+## Make the panels
+
+The panel is a Custom Resources overlay for **one** version of Maschine.
+
+1. On the Maschine+, go to Settings > SYSTEM > ADVANCED > Custom Resources, switch it on and press EXPORT.
+2. Copy `Native Instruments/Maschine Resources/Built-in/3.7.3` from the SD card to your computer.
+3. Only if you changed the design, draw the pictures again: `python3 panel/design.py`
+4. Make and check the overlay:
+
+   ```bash
+   scripts/test-panel.sh Built-in/3.7.3
+   ```
+
+   ```bash
+   python3 panel/make_overlay.py Built-in/3.7.3 Custom/3.7.3
+   ```
+
+5. Copy `Custom/3.7.3` to `Native Instruments/Maschine Resources/Custom/` on the card. If you already have a Custom folder, pass a copy of it to `make_overlay.py`, so that your changes stay.
+6. **Save your project**, then press RELOAD. A script error during loading can crash Maschine.

@@ -1,0 +1,586 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Based on the panel example in Native Instruments' maschine-plus skills; changed by Nightjar Solutions.
+------------------------------------------------------------------------------------------------------------------------
+-- PANEL page: the front panel of the focused plug-in over both displays, below the head row.
+--
+-- A plug-in has a panel when PanelPage.txt lists it: Bar#PanelTable carries one property "panel-<key>" per panel,
+-- where <key> is the plug-in's name in lower case without anything but letters and digits. The stylesheet also
+-- names the pictures by that key (attribute "panel"), so a new panel needs pictures and stylesheet rules only.
+--
+-- The page draws three things: a background picture per display, one picture strip of FRAMES frames per knob (the
+-- frame follows the parameter's normalised value) and the value text of each parameter. The eight parameters are
+-- those of the plug-in page; Maschine itself turns them from the encoders (ENC_MODE_CONTROL), as on that page.
+--
+-- The plug-in page opens this page from its PANEL button (ControlPageMK3). The page closes itself when the focus
+-- moves to a slot without a panel.
+--
+-- The controller registers the page on a borrowed page id, one that exists in Maschine and that no page of the
+-- Maschine+ uses, and stores it in PanelPage.PageID (make_overlay.py writes that patch).
+------------------------------------------------------------------------------------------------------------------------
+
+require "Scripts/Shared/Pages/PageMaschine"
+require "Scripts/Shared/Components/ScreenMaschine"
+require "Scripts/Shared/Helpers/LedHelper"
+require "Scripts/Shared/Helpers/MaschineHelper"
+
+local class = require 'Scripts/Shared/Helpers/classy'
+PanelPage = class( 'PanelPage', PageMaschine )
+
+-- Set by the controller once the page is registered. Without it no PANEL button shows.
+PanelPage.PageID = nil
+
+-- Geometry, as in PanelPage.txt and the background pictures. Positions are in the coordinates of one display.
+local HEAD_HEIGHT = 35
+local COLUMN_WIDTH = 120        -- one encoder
+local KNOB_SIZE = 66            -- one frame of a knob strip
+local KNOB_Y = 124              -- knob centre, below the head row
+local VALUE_WIDTH = 108
+local VALUE_Y = 192             -- top of the value window, below the head row
+local FRAMES = 64
+
+local BUTTON_INDEX_BACK = 1
+local POLL_TICKS = 2            -- the controller timer runs at 50 ticks a second
+
+local ATTR_PANEL = NI.UTILS.Symbol("panel")
+local ATTR_FRAME = NI.UTILS.Symbol("frame")
+
+-- Lamps: Maschine shows the new text of a display-only parameter at once but keeps its old value, so a lamp goes by
+-- the text. The texts in the order of the plug-in, which are equal steps of the strip as design.py draws them.
+local SIGNALS = { "None", "Low", "Good", "Clipping" }
+local LAMPS = {
+    mlinksend = { [3] = { "Off", "Waiting", "Sending", "Tempo differs", "In use" }, [4] = SIGNALS },
+    mlinkreceive = { [6] = { "Off", "Searching", "Connecting", "Receiving", "Gaps", "In use", "Tempo differs" },
+                     [8] = SIGNALS },
+}
+
+-- The look of a panel while the second page of its plug-in's parameters shows
+local DETAILS = { mlinkreceive = "mlinkreceivedetails" }
+
+-- The level meter shows what Maschine measures at the output of the sound, the group or the master the plug-in is on
+local METER_X, METER_Y = 200, 72    -- on the right display, below the head row
+local METER_TITLE_Y = 52             -- its title says which of the three it is
+local METER_RANGE = 60              -- dB
+
+-- One row in the format of Maschine's own info bar (InfoBarStudio.lua, InfoBar.txt): the number of the sound or the
+-- group on a tile of its colour, its name in that colour, and the CPU load. On the left display, below the head row.
+local INFO_Y = 15
+local NUMBER_X, NAME_X = 234, 264
+local CPU_X, CPU_TITLE_X = 386, 436
+local PAGE_X, PAGE_Y = 176, 41      -- behind the subtitle, for a plug-in with more than one page
+local CPU_TICKS = 24                -- about twice a second; a multiple of POLL_TICKS
+local ATTR_HIGH = NI.UTILS.Symbol("high")
+
+local ATTR_SIZE = NI.UTILS.Symbol("size")
+
+local Table = nil               -- the widget that carries the panel-<key> properties
+local Known = {}                -- key -> whether the stylesheet lists it
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The panel key of a plug-in name, or nil when the stylesheet has no panel for it
+local function keyOf(Name)
+
+    local Key = string.gsub(string.lower(Name or ""), "[^%l%d]", "")
+    if not Table or not string.match(Key, "^%l") then
+        return nil -- attribute values must be identifiers
+    end
+
+    if Known[Key] == nil then
+        Known[Key] = Table:getStringProperty("panel-"..Key, "no") ~= "no"
+    end
+
+    return Known[Key] and Key or nil
+
+end
+
+-- The picture ("icon" or "logo") of the plug-in in a slot of the plug-in page, or nil: use Maschine's own
+function PanelPage.getPicture(Kind, SlotIndex)
+
+    local Id, Name = SlotStackStudio.getPluginInfo(SlotIndex)
+    local Key = Id == NI.DATA.ModuleInfo.ID_PLUGINHOST and keyOf(Name)
+    local Path = Key and Table:getStringProperty(Kind.."-"..Key, "no") or "no"
+
+    return Path ~= "no" and NI.UTILS.PictureManager.getPictureOrLoadFromDisk(Path, true) or nil
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The strip's frame for a lamp's text, or nil: not a lamp, or a text it does not know
+local function getLampFrame(Key, Index, Text)
+
+    local Names = LAMPS[Key] and LAMPS[Key][Index]
+    for Step, Name in ipairs(Names or {}) do
+        if Name == Text then
+            return math.floor((Step - 1) * (FRAMES - 1) / (#Names - 1) + 0.5)
+        end
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The meter's frame for the louder channel of the sound, the group or the master the plug-in is on
+local function getMeterFrame()
+
+    local Ok, Level = pcall(function()
+        local Tab, Source = MaschineHelper.getLevelTab(), nil
+        if Tab == NI.DATA.LEVEL_TAB_SOUND then
+            Source = NI.DATA.StateHelper.getFocusSound(App)
+        elseif Tab == NI.DATA.LEVEL_TAB_GROUP then
+            Source = NI.DATA.StateHelper.getFocusGroup(App)
+        elseif Tab == NI.DATA.LEVEL_TAB_SONG then
+            Source = NI.DATA.StateHelper.getFocusSong(App)
+        end
+        return Source and math.max(Source:getLevel(0), Source:getLevel(1)) or 0
+    end)
+    if not Ok or type(Level) ~= "number" or not (Level > 0) then
+        return 0
+    end
+
+    local Part = 1 + 20 * math.log(Level) / math.log(10) / METER_RANGE
+    return math.floor(math.max(0, math.min(1, Part)) * (FRAMES - 1) + 0.5)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The look for the plug-in's panel and the page of its parameters that is on the knobs
+local function getView(Key)
+
+    return Key and NI.DATA.ParameterCache.getFocusPage(App) == 1 and DETAILS[Key] or Key
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The key of the panel of the focus slot's plug-in, or nil: no slot, an internal module, a plug-in without a panel.
+function PanelPage.getFocusPanel()
+
+    if not Table or not PanelPage.PageID then
+        return nil
+    end
+
+    local Slot = NI.DATA.StateHelper.getFocusSlot(App)
+    local Module = Slot and Slot:getModule()
+    local Info = Module and Module:getInfo()
+    if not Info or Info:getId() ~= NI.DATA.ModuleInfo.ID_PLUGINHOST then
+        return nil
+    end
+
+    return keyOf(NI.DATA.SlotAlgorithms.getDisplayName(Slot))
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage.open()
+
+    if PanelPage.PageID and PanelPage.getFocusPanel() then
+        NHLController:getPageStack():pushPage(PanelPage.PageID)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The page
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:__init(Controller)
+
+    PageMaschine.__init(self, "PanelPage", Controller)
+
+    self.PageLEDs = { NI.HW.LED_CONTROL }
+
+    self.Panel = nil    -- the key of the panel that shows
+    self.Frames = {}    -- per knob, what the widgets show now
+    self.Texts = {}
+    self.Ticks = 0
+
+    self:setupScreen()
+
+    self.ParameterHandler.PrevNextPageFunc = function(Inc)
+        NI.DATA.ParameterCache.advanceFocusPage(App, Inc > 0)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:setupScreen()
+
+    self.Screen = ScreenMaschine(self)
+    self.Screen:addScreenButtonBar(self.Screen.ScreenLeft, {"BACK", "", "", ""}, "HeadButton")
+    self.Screen:addScreenButtonBar(self.Screen.ScreenRight, {"", "", "", ""}, "HeadButton")
+
+    self.Backgrounds = {}
+    self.Knobs = {}
+    self.Values = {}
+
+    -- inserted in drawing order: background, then knobs, then texts
+    for Side, Screen in ipairs({ self.Screen.ScreenLeft, self.Screen.ScreenRight }) do
+
+        self.Backgrounds[Side] = NI.GUI.insertLabel(Screen, Side == 1 and "PanelBackgroundLeft" or "PanelBackgroundRight")
+        self.Backgrounds[Side]:style("", "PanelBackground")
+        self.Backgrounds[Side]:setNoAlign(true)
+
+        for Column = 1, 4 do
+            local Index = (Side - 1) * 4 + Column
+            self.Knobs[Index] = NI.GUI.insertLabel(Screen, "PanelKnob"..Index)
+            self.Knobs[Index]:style("", "PanelKnob")
+            self.Knobs[Index]:setNoAlign(true)
+        end
+
+        for Column = 1, 4 do
+            local Index = (Side - 1) * 4 + Column
+            self.Values[Index] = NI.GUI.insertLabel(Screen, "PanelValue"..Index)
+            self.Values[Index]:style("", "PanelValue")
+            self.Values[Index]:setNoAlign(true)
+        end
+
+    end
+
+    self.Meter = NI.GUI.insertLabel(self.Screen.ScreenRight, "PanelMeter")
+    self.Meter:style("", "PanelMeter")
+    self.Meter:setNoAlign(true)
+
+    self.MeterTitle = NI.GUI.insertLabel(self.Screen.ScreenRight, "PanelMeterTitle")
+    self.MeterTitle:style("", "PanelMeterTitle")
+    self.MeterTitle:setNoAlign(true)
+
+    self.Cpu = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelCpu")
+    self.Cpu:style("", "PanelCpu")
+    self.Cpu:setNoAlign(true)
+
+    self.CpuTitle = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelCpuTitle")
+    self.CpuTitle:style("CPU", "PanelCpuTitle")
+    self.CpuTitle:setNoAlign(true)
+
+    self.PageNumber = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelPageNumber")
+    self.PageNumber:style("", "PanelPageNumber")
+    self.PageNumber:setNoAlign(true)
+
+    self.WhereNumber = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelWhereNumber")
+    self.WhereNumber:style("", "PanelWhereNumber")
+    self.WhereNumber:setNoAlign(true)
+
+    self.WhereName = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelWhereName")
+    self.WhereName:style("", "PanelWhereName")
+    self.WhereName:setNoAlign(true)
+    NI.GUI.enableCropModeForLabel(self.WhereName)
+
+    Table = NI.GUI.insertBar(self.Screen.ScreenLeft, "PanelTable")
+    Table:style(NI.GUI.ALIGN_WIDGET_DOWN, "")
+    Table:setNoAlign(true)
+    Table:setVisible(false)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:placeWidgets()
+
+    for Side = 1, 2 do
+        self.Backgrounds[Side]:setPos(0, HEAD_HEIGHT)
+    end
+
+    self.Meter:setPos(METER_X, HEAD_HEIGHT + METER_Y)
+    self.MeterTitle:setPos(METER_X, HEAD_HEIGHT + METER_TITLE_Y)
+    self.PageNumber:setPos(PAGE_X, HEAD_HEIGHT + PAGE_Y)
+    self.WhereNumber:setPos(NUMBER_X, HEAD_HEIGHT + INFO_Y)
+    self.WhereName:setPos(NAME_X, HEAD_HEIGHT + INFO_Y + 3)
+    self.Cpu:setPos(CPU_X, HEAD_HEIGHT + INFO_Y + 3)
+    self.CpuTitle:setPos(CPU_TITLE_X, HEAD_HEIGHT + INFO_Y + 4)
+
+    for Index = 1, 8 do
+        local X = COLUMN_WIDTH * ((Index - 1) % 4) + COLUMN_WIDTH / 2
+        self.Knobs[Index]:setPos(X - KNOB_SIZE / 2, HEAD_HEIGHT + KNOB_Y - KNOB_SIZE / 2)
+        self.Values[Index]:setPos(X - VALUE_WIDTH / 2, HEAD_HEIGHT + VALUE_Y)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- Runs Function unless an earlier call failed: an error must not repeat on every timer tick
+function PanelPage:guarded(Function)
+
+    if self.Failed then
+        return
+    end
+
+    local Ok, Error = pcall(Function)
+    if not Ok then
+        self.Failed = true
+        print("PanelPage stopped: "..tostring(Error))
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:setPanel(Key)
+
+    if Key == self.Panel or not Key then
+        return
+    end
+
+    self.Panel = Key
+    self.Frames = {}
+    self.Texts = {}
+
+    for Side = 1, 2 do
+        self.Backgrounds[Side]:setAttribute(ATTR_PANEL, Key)
+    end
+    for Index = 1, 8 do
+        self.Knobs[Index]:setAttribute(ATTR_PANEL, Key)
+        self.Values[Index]:setAttribute(ATTR_PANEL, Key)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:onShow(Show)
+
+    if Show then
+
+        self.Failed = false
+        self:guarded(function()
+            self:placeWidgets()
+            self:updateCpu()
+            self:updateWhere()
+            self:updateMeter()
+            self:setPanel(getView(PanelPage.getFocusPanel()))
+        end)
+        NHLController:setEncoderMode(NI.HW.ENC_MODE_CONTROL)
+        -- Maschine gives a page id it has no pad mode for no pads at all: play the sounds as on the plug-in page.
+        -- Maschine turns this into Keyboard or 16 Velocity mode when one of them is on. The base class restores
+        -- the page default when the page hides.
+        if NI.HW.FEATURE.PADS then
+            NHLController:setPadMode(NI.HW.PAD_MODE_SOUND)
+        end
+
+    else
+
+        NHLController:setEncoderMode(NI.HW.ENC_MODE_NONE)
+
+    end
+
+    PageMaschine.onShow(self, Show)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:updateScreenButtons(ForceUpdate)
+
+    -- not the base class: on a modifier page id it makes button 1 the pin button
+    self.Screen.ScreenButton[BUTTON_INDEX_BACK]:setSelected(false)
+    self.Controller:updateScreenButtonLEDs(self.Screen.ScreenButton)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The left and right page buttons turn the pages of parameters, as on the plug-in page: the base class calls this and
+-- lights the buttons. Both follow the page here too, because it can change without an update of the parameters.
+function PanelPage:updatePageNumber()
+
+    local Pages, Page = NI.DATA.ParameterCache.getNumPages(App), NI.DATA.ParameterCache.getFocusPage(App) + 1
+    self.ParameterHandler.NumPages, self.ParameterHandler.PageIndex = Pages, Page
+
+    local Text = Pages > 1 and "PAGE "..Page.."/"..Pages or ""
+    if Text ~= self.PageText then
+        self.PageText = Text
+        self.PageNumber:setText(Text)
+        LEDHelper.updateLeftRightLEDsWithParameters(self.Controller, Pages, Page)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The eight parameters of the focus slot's page, as the plug-in page collects them
+function PanelPage:updateParameters(ForceUpdate)
+
+    local Params = {}
+    for Index = 1, 8 do
+        Params[Index] = NI.DATA.ParameterCache.getParameterByPosition(App, Index - 1)
+    end
+
+    self.ParameterHandler.NumPages = NI.DATA.ParameterCache.getNumPages(App)
+    self.ParameterHandler.PageIndex = NI.DATA.ParameterCache.getFocusPage(App) + 1
+    self.ParameterHandler:setParameters(Params, true)
+    self.Controller.CapacitiveList:assignParametersToCaps(Params)
+
+    self:guarded(function() self:updateKnobs() end)
+
+    PageMaschine.updateParameters(self, ForceUpdate)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- Knob frames and value texts from the parameters; touches a widget only when what it shows changes
+function PanelPage:updateKnobs()
+
+    for Index = 1, 8 do
+
+        local Param = self.ParameterHandler.Parameters[Index]
+        local Frame = 0
+        local Text = ""
+
+        if Param then
+            local Value = MaschineHelper.getModulatedValueNormalized(Param) or 0
+            Frame = math.floor(math.max(0, math.min(1, Value)) * (FRAMES - 1) + 0.5)
+            Text = NI.GUI.ParameterWidgetHelper.getValueString(Param, MaschineHelper.isAutoWriting())
+            Frame = getLampFrame(self.Panel, Index, Text) or Frame
+        end
+
+        if Frame ~= self.Frames[Index] then
+            self.Frames[Index] = Frame
+            self.Knobs[Index]:setAttribute(ATTR_FRAME, "f"..Frame)
+        end
+
+        if Text ~= self.Texts[Index] then
+            self.Texts[Index] = Text
+            self.Values[Index]:setText(Text)
+            self.Values[Index]:setAttribute(ATTR_SIZE, #Text > 14 and "small" or #Text > 12 and "medium" or "normal")
+        end
+
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:updateMeter()
+
+    local Ok, Title = pcall(function()
+        local Tab = MaschineHelper.getLevelTab()
+        return Tab == NI.DATA.LEVEL_TAB_SOUND and "SOUND OUTPUT" or Tab == NI.DATA.LEVEL_TAB_GROUP and "GROUP OUTPUT"
+            or Tab == NI.DATA.LEVEL_TAB_SONG and "MASTER OUTPUT" or "OUTPUT"
+    end)
+    Title = Ok and Title or "OUTPUT"
+    if Title ~= self.MeterTitleText then
+        self.MeterTitleText = Title
+        self.MeterTitle:setText(Title)
+    end
+
+    local Frame = getMeterFrame()
+    if Frame ~= self.MeterFrame then
+        self.MeterFrame = Frame
+        self.Meter:setAttribute(ATTR_FRAME, "f"..Frame)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The load of Maschine's audio engine; red when Maschine itself would warn. Without a reading the place stays empty.
+function PanelPage:updateCpu()
+
+    local Ok, Text, High = pcall(function()
+        return MaschineHelper.getCPULevelString(), MaschineHelper.isCPUTooHigh()
+    end)
+    Text = Ok and Text or ""
+    High = Ok and High and "yes" or "no"
+
+    if Text ~= self.CpuText or High ~= self.CpuHigh then
+        self.CpuText, self.CpuHigh = Text, High
+        self.Cpu:setText(Text)
+        self.Cpu:setAttribute(ATTR_HIGH, High)
+        self.CpuTitle:setVisible(Text ~= "")
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The number, the name and the colour of the sound or the group the plug-in is on, as InfoBarStudio shows them:
+-- A1 to H8, 1 to 16, or M and the project's name on the master. Without a reading the place stays empty.
+function PanelPage:updateWhere()
+
+    local Ok, Number, Name, Color = pcall(function()
+        local Tab = MaschineHelper.getLevelTab()
+        local Name = MaschineHelper.getMixingObjectName(Tab, false)
+        if Tab == NI.DATA.LEVEL_TAB_GROUP then
+            local Index = NI.DATA.StateHelper.getFocusGroupIndex(App)
+            return NI.DATA.Group.getLabel(Index), Name, MaschineHelper.getGroupColorByIndex(Index + 1) + 1
+        elseif Tab == NI.DATA.LEVEL_TAB_SOUND then
+            local Index = NI.DATA.StateHelper.getFocusSoundIndex(App)
+            return tostring(Index + 1), Name, MaschineHelper.getSoundColorByIndex(Index + 1) + 1
+        end
+        return "M", Name, 0 -- white
+    end)
+    if not Ok or not Number or not Name or not Color then
+        Number, Name, Color = "", "", 0
+    end
+
+    if Number ~= self.WhereNumberText or Name ~= self.WhereNameText or Color ~= self.WhereColor then
+        self.WhereNumberText, self.WhereNameText, self.WhereColor = Number, Name, Color
+        self.WhereNumber:setText(Number)
+        self.WhereNumber:setVisible(Number ~= "")
+        self.WhereName:setText(Name)
+        self.WhereNumber:setPaletteColorIndex(Color)
+        self.WhereName:setPaletteColorIndex(Color)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- Follows the focus and values that change without a model update (automation, modulation)
+function PanelPage:onControllerTimer()
+
+    self.Ticks = self.Ticks + 1
+    if self.Ticks % POLL_TICKS ~= 0 then
+        return
+    end
+
+    self:guarded(function()
+
+        local Key = PanelPage.getFocusPanel()
+
+        if not Key or not MaschineHelper:isShowingPlugins() then
+            if NHLController:getPageStack():getTopPage() == PanelPage.PageID then
+                NHLController:getPageStack():popPage()
+            end
+            return
+        end
+
+        self:setPanel(getView(Key))
+        self:updatePageNumber()
+
+        for Index = 1, 8 do
+            self.ParameterHandler.Parameters[Index] = NI.DATA.ParameterCache.getParameterByPosition(App, Index - 1)
+        end
+        self:updateKnobs()
+        self:updateMeter()
+        self:updateWhere()
+        if self.Ticks % CPU_TICKS == 0 then
+            self:updateCpu()
+        end
+
+    end)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:onScreenButton(Index, Pressed)
+
+    -- not the base class for BACK: on a modifier page id it toggles the pin state on button 1
+    if Index == BUTTON_INDEX_BACK then
+        if Pressed then
+            NHLController:getPageStack():popPage()
+        end
+        return
+    end
+
+    PageMaschine.onScreenButton(self, Index, Pressed)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------

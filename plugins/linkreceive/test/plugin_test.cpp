@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The two plug-ins as a host sees them: names, states, readouts, the suggested delay, bit-exact audio.
+// Link runs for real; the host is this file. Built by scripts/test-mac.sh.
+#include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
+#include "public.sdk/source/vst/hosting/parameterchanges.h"
+#include "pluginterfaces/base/ipluginbase.h"
+#include "pluginterfaces/base/ustring.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "../../linkshared/Readouts.h"
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <string>
+#include <thread>
+#include <vector>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_time.h>
+#include <mach/thread_policy.h>
+#include <pthread.h>
+#endif
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+using namespace std::chrono;
+FUnknown *newSend();   // plugin_test_send.cpp
+FUnknown *newReceive();
+static int bad = 0;
+#define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); ++bad; } } while (0)
+
+struct Host {
+    IPtr<IComponent> component; FUnknownPtr<IAudioProcessor> audio{nullptr}; FUnknownPtr<IEditController> edit{nullptr};
+    ParameterChanges in{32}, out{32}; float a[2][128]{}, b[2][128]{}; bool effect; std::vector<double> value = std::vector<double>(32, 0.); double tempo = 120;
+    Host(FUnknown *u, bool fx) : effect(fx)
+    {
+        IComponent *c = nullptr; u->queryInterface(IComponent::iid, reinterpret_cast<void **>(&c)); u->release(); component = owned(c);
+        static HostApplication app; component->initialize(&app);
+        audio = FUnknownPtr<IAudioProcessor>(component); edit = FUnknownPtr<IEditController>(component);
+        ProcessSetup s{kRealtime, kSample32, 128, 48000}; audio->setupProcessing(s);
+        if (fx) component->activateBus(kAudio, kInput, 0, true);
+        component->activateBus(kAudio, kOutput, 0, true); component->setActive(true); audio->setProcessing(true);
+        for (int i = 0; i < edit->getParameterCount(); ++i) { ParameterInfo p; edit->getParameterInfo(i, p); value[p.id] = p.defaultNormalizedValue; }
+    }
+    ~Host() { audio->setProcessing(false); component->setActive(false); audio = nullptr; edit = nullptr; component->terminate(); }
+    void turn(ParamID id, double v) { int32 i = 0; in.addParameterData(id, i)->addPoint(0, v, i); value[id] = v; }
+    void block()
+    {
+        ProcessContext c{}; c.state = ProcessContext::kTempoValid | ProcessContext::kPlaying; c.tempo = tempo; c.sampleRate = 48000;
+        float *pi[2] = {a[0], a[1]}, *po[2] = {b[0], b[1]}; AudioBusBuffers bi, bo; bi.numChannels = bo.numChannels = 2; bi.channelBuffers32 = pi; bo.channelBuffers32 = po;
+        ProcessData d; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = 128; d.numInputs = effect; d.numOutputs = 1; d.inputs = effect ? &bi : nullptr; d.outputs = &bo;
+        d.inputParameterChanges = &in; d.outputParameterChanges = &out; d.processContext = &c;
+        out.clearQueue(); audio->process(d); in.clearQueue();
+        for (int32 i = 0; i < out.getParameterCount(); ++i) { auto *q = out.getParameterData(i); int32 o; ParamValue v; q->getPoint(q->getPointCount() - 1, o, v); value[q->getParameterId()] = v; }
+    }
+    std::string text(ParamID id) { String128 s; char t[128]; edit->getParamStringByValue(id, value[id], s); UString(s, 128).toAscii(t, 128); return t; }
+};
+static IPtr<MemoryStream> save(Host &h) { auto s = owned(new MemoryStream); h.component->getState(s); s->seek(0, IBStream::kIBSeekSet, nullptr); return s; }
+
+int main()
+{
+    enum { Enable, Level, Status, Signal, Name, Devices, Tempo, Skipped };
+    enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate };
+    Host tx(newSend(), true), tx2(newSend(), true); Host rx(newReceive(), false);
+    CHECK(tx.edit->getParameterCount() == 8); CHECK(rx.edit->getParameterCount() == 14);
+#ifdef __APPLE__
+    {   // as a host's audio thread: 128 frames at 48 kHz
+        mach_timebase_info_data_t b; mach_timebase_info(&b); const auto ms = [&](double v) { return uint32_t(v * 1e6 * b.denom / b.numer); };
+        thread_time_constraint_policy_data_t c{ms(2.667), ms(0.5), ms(2.0), 1};
+        thread_policy_set(pthread_mach_thread_np(pthread_self()), THREAD_TIME_CONSTRAINT_POLICY, reinterpret_cast<thread_policy_t>(&c), THREAD_TIME_CONSTRAINT_POLICY_COUNT);
+    }
+#endif
+    double worst = 0;   // ms that this computer ran late
+    // Link's own threads have normal priority: how long does this computer keep one waiting?
+    std::atomic<bool> over{false}; std::atomic<double> held{0}; std::thread plain([&] { while (!over) { const auto w = steady_clock::now(); std::this_thread::sleep_for(2ms); held = std::max(held.load(), duration<double, std::milli>(steady_clock::now() - w).count() - 2); } });
+    const auto t0 = steady_clock::now(); long k = 0, wrong = 0; unsigned seed = 1;
+    auto run = [&](double limit, std::function<bool()> ok) {
+        for (const long end = k + long(limit * 375); k < end; ++k) {
+            std::this_thread::sleep_until(t0 + nanoseconds(k * 2666667L));
+            worst = std::max(worst, duration<double, std::milli>(steady_clock::now() - t0).count() - k * 2.666667);
+            for (int c = 0; c < 2; ++c) for (float &v : tx.a[c]) v = (float(seed = seed * 1664525u + 1013904223u) / 4294967296.f - .5f) * 1.9f;
+            std::memcpy(tx2.a, tx.a, sizeof tx.a);
+            tx.block(); tx2.block(); rx.block();
+            wrong += std::memcmp(tx.a, tx.b, sizeof tx.a) != 0; wrong += std::memcmp(tx2.a, tx2.b, sizeof tx.a) != 0;
+            if (ok && ok()) return true;
+        }
+        return !ok; };
+    {   // a host that sends back what it was told, several blocks late
+        linkshared::Readout r(5, 200); ParameterChanges none{4}; std::vector<double> told; int turns = 0;
+        auto step = [&](int show, double back) { ParameterChanges in{4}, out{4}; int32 i = 0; if (back >= 0) in.addParameterData(5, i)->addPoint(0, back, i);
+            const bool moved = r.send(show, &in, &out); if (out.getParameterCount()) { int32 o; ParamValue v; out.getParameterData(0)->getPoint(0, o, v); told.push_back(v); } return moved; };
+        for (int k = 0; k < 40; ++k) turns += step(20 + k, -1);
+        const size_t n = told.size(); for (size_t k = 0; k < n; ++k) turns += step(59, told[k]);
+        CHECK(n == 40 && turns == 0); const size_t quiet = told.size(); for (int k = 0; k < 50; ++k) turns += step(59, 59. / 200);
+        CHECK(turns == 0 && told.size() == quiet);     // no ping-pong
+        CHECK(step(59, 59. / 200 + .0123)); CHECK(step(59, .9)); CHECK(!step(59, 59. / 200));
+    }
+    run(.2, nullptr);
+    CHECK(tx.text(Name) == "Test Send" && tx.text(Status) == "Off" && tx.text(Tempo) == "--" && rx.text(Suggested) == "--");
+    tx.turn(Name, 1. / 19); run(.1, nullptr); CHECK(tx.text(Name) == "Drums");
+    tx.turn(Enable, 1); run(1, nullptr); tx2.turn(Name, 1. / 19); tx2.turn(Enable, 1); run(.5, nullptr);
+    printf("names: %s, %s\n", tx.text(Name).c_str(), tx2.text(Name).c_str());
+    rx.turn(Enable, 1);   // Auto leaves out our own Send, so choose it as a user would
+    ParameterInfo ci; for (int i = 0; i < rx.edit->getParameterCount(); ++i) { ParameterInfo p; rx.edit->getParameterInfo(i, p); if (p.id == Channel) ci = p; }
+    auto pick = [&](const char *want) { const double keep = rx.value[Channel]; for (int s = 0; s <= ci.stepCount; ++s) { rx.value[Channel] = double(s) / ci.stepCount; if (rx.text(Channel) == want) { rx.turn(Channel, rx.value[Channel]); return true; } } rx.value[Channel] = keep; return false; };
+    CHECK(run(8, [&] { return pick("Drums 2 - Maschine+"); })); CHECK(pick("Drums - Maschine+")); run(1, nullptr); CHECK(rx.text(Channel) == "Drums - Maschine+");
+    CHECK(run(10, [&] { return rx.text(RStatus) == "Receiving" && tx.text(Status) == "Sending"; }));
+    // a restored or echoed suggestion must not move the delay
+    const double before = rx.value[Delay]; rx.turn(Suggested, .3); run(.1, nullptr); CHECK(rx.value[Delay] == before); CHECK(rx.text(Suggested) == "--");
+    CHECK(run(20, [&] { return rx.text(Suggested) != "--"; }));
+    run(1, nullptr); rx.turn(Suggested, rx.value[Suggested]); run(.1, nullptr); CHECK(rx.value[Delay] == before);
+    printf("this computer ran up to %.0f ms late, a thread of normal priority up to %.0f ms\n", worst, held.load()); printf("suggested %s, delay %s, devices %s, tempo %s, lost %s, gaps %s, reserve %s, rate %s\n", rx.text(Suggested).c_str(), rx.text(Delay).c_str(), rx.text(RDevices).c_str(), rx.text(RTempo).c_str(), rx.text(Lost).c_str(), rx.text(Gaps).c_str(), rx.text(Reserve).c_str(), rx.text(Rate).c_str());
+    CHECK(rx.text(RTempo) == "120.0" && rx.text(Rate) == "48k" && rx.text(RDevices) != "0" && rx.text(Reserve) != "--");
+    const std::string advised = rx.text(Suggested); rx.turn(Suggested, rx.value[Suggested] + .02); rx.block();
+    CHECK(rx.text(Suggested) == advised); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
+    printf("after a turn: suggested %s, delay %s\n", advised.c_str(), rx.text(Delay).c_str());
+    // states: the new ones, and one of 0.3.0, which had four parameters on Send
+    tx.turn(Level, .5); run(.1, nullptr); auto state = save(tx); tx2.component->setState(state); CHECK(std::fabs(tx2.edit->getParamNormalized(Level) - .5) < 1e-6);
+    CHECK(std::fabs(tx2.edit->getParamNormalized(Name) - 1. / 19) < 1e-6);
+    auto rs = save(rx); CHECK(rx.component->setState(rs) == kResultOk); run(.5, nullptr); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
+    CHECK(wrong == 0); printf("local sound: %ld of %ld blocks changed\n", wrong, 2 * k);
+    tx.turn(Enable, 0); tx2.turn(Enable, 0); rx.turn(Enable, 0); run(1, nullptr); CHECK(tx.text(Status) == "Off" && rx.text(RStatus) == "Off" && rx.text(Suggested) == "--");
+    over = true; plain.join();
+    puts(bad ? "plug-in test FAILED" : "plug-in test passed"); return bad;
+}

@@ -1,0 +1,5 @@
+/* Only the VST3 entry points: asio marks its symbols visible whatever the compiler flags say. */
+{
+  global: GetPluginFactory; ModuleEntry; ModuleExit;
+  local: *;
+};

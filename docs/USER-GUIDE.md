@@ -1,0 +1,225 @@
+# Nightjar Send and Nightjar Receive: user guide
+
+Version 0.4.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+
+These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
+
+| Plug-in | Type | What it does |
+|---|---|---|
+| **Nightjar Send** | Effect | Sends a sound to the network. The sound still plays on the Maschine+ as usual |
+| **Nightjar Receive** | Instrument | Plays audio from the network in a Maschine sound |
+
+> **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
+
+## Before you start
+
+1. Put the Maschine+ and the other device on the same network. Use a cable if you can; the plug-ins have only been tested on Wi-Fi.
+2. Use the original Maschine+ power supply.
+3. **Set Maschine to the tempo you want first.** In testing, turning on its Link changed Live's tempo to Maschine's.
+4. Turn on **Link** on the Maschine+ and on the other device. Without it, Maschine can run at a different tempo and the audio won't line up.
+
+**Never remove the SD card or enter USB storage mode while either plug-in is loaded.** The plug-ins run from the card, and Maschine can crash.
+
+## Send a sound
+
+1. Select the sound and add **Nightjar Send** (vendor: Nightjar Solutions) after its instrument.
+2. Turn **Enable** on.
+3. Turn **Channel Name** to say what it is: Drums, Bass, Vocals and so on.
+4. On the other device, choose that channel from **Maschine+**.
+
+Add a Send to each sound or group you want to send. Each one is a channel of its own. If a name is taken, the next one becomes "Drums 2".
+
+![The plug-in page on the Maschine+: Nightjar Send selected after a Limiter on the group Adder Kit, with Enable On, Send Level 0.0 dB, Status Sending, Signal None, Channel Name, Devices 1, Link Tempo 120.0 and Skipped 5](images/send-plugin-page.png)
+
+*Nightjar Send on a group, after its other effects. Signal says None because nothing was playing. Maschine shortens long names: "MschnSnd" is Maschine+ Send.*
+
+| Setting | Range | Default | What it does |
+|---|---|---|---|
+| Enable | Off, On | Off | Starts and stops sending |
+| Send Level | -inf to 0 dB | 0 dB | Level of the sent copy only. What you hear on the Maschine+ doesn't change |
+| Status | Display only | Off | Shows what Send is doing (see below) |
+| Signal | Display only | None | Level of what is sent, after Send Level (see "Signal") |
+| Channel Name | 20 names | Maschine+ Send | The name that other devices see. Maschine doesn't tell plug-ins the name of their sound, so you choose one here |
+| Devices | Display only | 0 | Other devices connected over Link |
+| Link Tempo | Display only | -- | Tempo of the Link session in BPM |
+| Skipped | Display only | 0 | Blocks of audio not sent in the last minute while a device was listening. A few right after a device joins are normal |
+
+| Send's Status | Meaning | What to do |
+|---|---|---|
+| Off | Send is switched off | Turn Enable on |
+| Waiting | Ready, but no device is listening | Choose the channel on the other device |
+| Sending | A device is receiving the audio | Nothing |
+| Tempo differs | A device is listening, but Maschine and the Link session have different tempos | See "Tempo differs" below |
+
+Send keeps running when you press Stop. Effects placed after it are not in the sent audio. **Muting the sound doesn't mute what is sent.** To stop sending, turn Enable off.
+
+## Receive audio
+
+1. Select an empty sound and add **Nightjar Receive** (vendor: Nightjar Solutions). On a sound that already has an instrument, it replaces that instrument.
+2. Start the channel on the other device.
+3. Turn **Enable** on. Audio normally starts within a second or two.
+4. Turn **Channel** to pick a source, or leave it on Auto.
+
+![The plug-in page on the Maschine+ with Nightjar Receive: Enable On, Level 0.0 dB, Channel MainLive, Delay 200 ms, Align Time, Status Receiving, Suggested Delay --, Signal None](images/receive-plugin-page.png)
+
+*Nightjar Receive connected to Live's Main channel. Signal says None because Live was silent, and Suggested Delay needs a little longer. The picture is from 0.3.0; the channel now shows as "Main - Live".*
+
+| Setting | Range | Default | What it does |
+|---|---|---|---|
+| Enable | Off, On | Off | Starts and stops receiving |
+| Level | -inf to 0 dB | 0 dB | Volume of the received audio |
+| Channel | Auto, then the channels found | Auto | Auto takes the first channel that doesn't come from Nightjar Send. The list repeats as you keep turning |
+| Delay | 20 to 2000 ms | 200 ms | How far behind the session the audio plays |
+| Align | Time, Beat, Bar | Time | How the delay is rounded (see below) |
+| Status | Display only | Off | Shows what Receive is doing (see below). Turning its knob changes nothing |
+| Suggested Delay | Turn it to use it | -- | A Delay that covers the slowest audio of the last minute, plus a margin. Turning it sets Delay to that value (see "Choosing a delay") |
+| Signal | Display only | None | Level of the arriving audio, before Level (see "Signal") |
+
+The second page has the details. Press the **right arrow** page button to see it and the **left arrow** to go back, as with any plug-in. This works in the front panel too, which shows "PAGE 1/2" under the title:
+
+| Detail | What it shows |
+|---|---|
+| Devices | Other devices connected over Link |
+| Link Tempo | Tempo of the Link session in BPM |
+| Lost | Packets that were lost or came too late in the last minute |
+| Gaps | Dropouts in the last minute |
+| Reserve | Lowest amount of audio in hand. Near 0 means Delay is too short |
+| Stream Rate | Sample rate of the sender |
+
+You can use several Receives at once, one for each channel you want to hear. Receive plays without any notes or patterns, and keeps playing when you press Stop. Your project remembers the chosen channel by name, so it reconnects when that device comes back. Until then the channel shows as **Offline:** and its name.
+
+### Status
+
+| Status | Meaning | What to do |
+|---|---|---|
+| Off | Receive is switched off | Turn Enable on |
+| Searching | It can't find the channel. A sender that vanishes can show Connecting for several seconds first | Start the sender, and check that both devices are on the same network |
+| Connecting | It found the channel, but no usable audio is arriving | Wait a few seconds. If it stays, turn Maschine's Link on and restart the sender |
+| Receiving | Audio is arriving, even if it's silent | If you hear nothing, check the sender and the levels |
+| Gaps | Audio was lost or late in the last 3 seconds | See "Gaps or crackles" below |
+| Tempo differs | Audio is arriving, but Maschine and the Link session have different tempos | See "Tempo differs" below |
+
+Gaps is shown first when both Gaps and Tempo differs apply.
+
+### Tempo differs
+
+Audio still plays, but it won't line up with your pattern. Agree on one tempo, set Maschine to it, then turn on Maschine's **Link**. Turning on Link can change the tempo for everyone in the session, so set it first.
+
+### Signal
+
+| Signal | Meaning |
+|---|---|
+| None | Silence, or below -60 dB |
+| Low | Between -60 and -30 dB |
+| Good | -30 dB or louder |
+| Clipping | The audio reaches full scale, so it may be distorted. Turn the source down |
+
+Signal holds its highest reading for about 2 seconds. On Receive, None means silence is arriving: check the sender. If it says Good and you hear nothing, check Level and the sound's own level and mute.
+
+### Choosing a delay
+
+Network audio arrives unevenly, so Receive holds some back to stay smooth. A longer delay is safer; a shorter one is closer to live.
+
+**Suggested Delay** measures this for you. Let Receive run for **at least a minute**, then turn **Suggested Delay** to set Delay to the suggestion, or set Delay higher yourself. It starts with a value after about 10 seconds and can rise as slower audio arrives: in one test it went from 240 to 310 ms. It changes Delay only when you turn it, and it can't fix audio that the network loses.
+
+| Situation | Try |
+|---|---|
+| Wi-Fi | 200 ms. On the Wi-Fi used for testing, less than about 120 ms would drop out |
+| Gaps that come and go with network traffic | 300 to 500 ms |
+| Wired network | Start at 200 ms and lower it until you hear gaps, then go back up. Not tested yet |
+
+### Align
+
+- **Time:** plays exactly as late as Delay says. Best for checking a signal or for audio that doesn't need to match your pattern.
+- **Beat:** rounds the delay up to whole beats. At 120 BPM, 200 ms becomes one beat (500 ms). Best for steady loops, which then land on your beat.
+- **Bar:** rounds up to whole bars of four beats, so a one-bar loop starts on your downbeat.
+
+## The front panel
+
+With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it.
+
+![The front panel of Nightjar Send on the Maschine+: Enable On, Level 0.0 dB, a green lamp for Status Sending, Signal None, Channel Name Maschine+ Send, Devices 1, Link Tempo 120.0, Skipped 0. Group A1 and the CPU load show at the top, the Nightjar logo at the right](images/send-panel.png)
+
+*Nightjar Send on Group A1. Nothing was playing, so Signal says None. The picture is slightly older: the meter now says GROUP OUTPUT.*
+
+Next to the title, the panel shows the group or sound that the plug-in is on, in the same format as Maschine's own top bar: its number on a tile in its colour, then its name. On the master it shows M and the project name. Use it to tell several Sends apart.
+
+![The front panel of Nightjar Receive on the Maschine+, page 1 of 2: Enable On, Channel Main - Live, Delay 480 ms, a green lamp for Status Receiving, Suggested 450 ms, Signal None, and the Sound Output meter](images/receive-panel.png)
+
+*Nightjar Receive, connected to Live's Main channel. Nothing was playing, so Signal says None.*
+
+The bar at the top right, **SOUND OUTPUT**, **GROUP OUTPUT** or **MASTER OUTPUT**, shows the output level of the sound, group or master the plug-in is on. It is not the level on the network; that is Signal.
+
+**CPU** at the top of the left screen is Maschine's own CPU load. It turns red above 90%, when audio may start to break up.
+
+| Lamp | Send's Status | Receive's Status | Signal |
+|---|---|---|---|
+| Grey | Off | Off | None |
+| Blue | Waiting | Searching | Low |
+| Green | Sending | Receiving | Good |
+| Yellow | Tempo differs | Connecting, Tempo differs | |
+| Orange | | Gaps | |
+| Red | | | Clipping |
+
+The panel, thumbnail and name are a separate add-on for **Custom Resources** on Maschine 3.7.3. [Building](BUILDING.md) says how to make it. The plug-ins work without it. After a Maschine update, the add-on has to be made again for the new version.
+
+## Use with Ableton Live
+
+You need Live 12.4 or later. Live 12 Lite works.
+
+**Set up Live:** turn on Link, then turn on Link Audio under Settings > Link. Leave **Sync to Incoming Audio** off at first.
+
+**Maschine+ to Live**
+1. Turn on Enable in Nightjar Send.
+2. On an audio track in Live, set the input to **Link Audio**, then choose **Maschine+** and the name of the Send.
+3. Set the track's Monitor to **In**, or arm the track.
+
+**Live to Maschine+**
+1. Turn on Enable in Nightjar Receive.
+2. Set Channel to **Main - Live**, or to one of Live's tracks.
+
+**Avoid feedback:** don't put Send and Receive on the same sound while Live plays the Maschine+ through Main.
+
+**Live sounds late:** Bluetooth headphones can add around 200 ms. Use speakers or wired headphones to judge timing.
+
+## If something isn't right
+
+| Problem | What to check |
+|---|---|
+| The other device doesn't list the Send | Enable is on, and both devices are on the same network |
+| Receive is silent | Look at Status, then Signal. None: check the sender. Good: check Level and the sound's own level and mute |
+| A channel shows "Offline: ..." | That device isn't sending now. Start it, or choose another channel or Auto |
+| New controls are missing | The project was saved with an older version. Remove the plug-in and add it again |
+| Audio stops and Receive says Connecting | The Maschine+ may have got a new network address. Receive connects again by itself after about 12 seconds. If it doesn't, turn Enable off and on. If it happens often, use a cable, or reserve a fixed address for the Maschine+ in your router |
+| Status looks out of date on the plug-in page | Press PANEL. If it differs there, the panel is right |
+| Status says Tempo differs | See "Tempo differs" above |
+| The channel list looks out of date | Names only appear while Enable is on. If they still look old, try leaving the plug-in's page and opening it again (not confirmed on the device) |
+| Gaps or crackles | Move closer to the router or use a cable. Let it run a minute and set Delay to Suggested Delay or higher. That helps when audio arrives late, but not when Wi-Fi loses it. On a bad connection, sending itself can pause, and no delay covers that |
+| The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |
+| Audio takes about 5 seconds to appear on the other device | A known Link delay on joining. Wait, or pick the channel again |
+| Feedback or a growing echo | The sound goes round in a circle. Two common ways: a Receive plays a channel from the Maschine+ that contains that same Receive; or a Receive plays Live's Main while Live plays a Send that contains that Receive. Turn off the Send on the group the Receive is in, or put the Receive in a group without a Send. Or choose a single Live track that doesn't play the Maschine+ |
+
+## Limits
+
+- On Wi-Fi, expect an occasional very short gap. In a 10-minute test there were 41, each faded so it doesn't click.
+- Each Send and Receive carries one stereo channel, 16-bit. Two of each have been tried at once; more use more CPU and Wi-Fi.
+- The plug-ins follow the session's tempo and never set it. They don't send or follow Start and Stop.
+- With Maschine's Link also on, the Maschine+ shows up as more than one Link device. That is normal.
+
+## Install, update and remove
+
+**Install:** copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card. Then go to Settings > SYSTEM > ADVANCED > VST and press RESCAN.
+
+**Updating from 0.1.0:** the vendor name changed, so a project saved with 0.1.0 may not find the new plug-ins. Remove the old ones from the project first, then add them again after the update.
+
+**Updating from 0.2.0:** saved projects open and keep Enable and Level, but Maschine keeps the old knob layout, so Status, Signal and Suggested Delay stay blank or missing. To get them, remove the plug-in, add it again, set it up as before and save the project.
+
+**Updating from 0.3.0:** do the same to get the new controls. 0.4.0 also fixes a rare crash when a plug-in was switched off or a project was closed.
+
+**Update:** open a project that doesn't use the plug-ins, replace the files, then press RESCAN.
+
+**Remove:** take the plug-ins out of your projects first. Then delete the two `.vst3` folders from `Native Instruments/VST` and press RESCAN.
+
+The plug-ins contain Ableton Link, so they are licensed under GPLv2 or later. They are not made or supported by Native Instruments or Ableton.
+
+Link is a trademark of Ableton AG. These plug-ins are not made, supported or endorsed by Ableton.

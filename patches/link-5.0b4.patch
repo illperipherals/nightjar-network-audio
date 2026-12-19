@@ -1,0 +1,167 @@
+diff --git a/include/ableton/discovery/InterfaceScanner.hpp b/include/ableton/discovery/InterfaceScanner.hpp
+index 048e662..b376097 100644
+--- a/include/ableton/discovery/InterfaceScanner.hpp
++++ b/include/ableton/discovery/InterfaceScanner.hpp
+@@ -49,6 +49,7 @@ public:
+ 
+   void enable(const bool bEnable)
+   {
++    mIsEnabled = bEnable;
+     if (bEnable)
+     {
+       scan();
+@@ -62,6 +63,12 @@ public:
+   void scan()
+   {
+     using namespace std;
++    // Local fix: cancelling the timer does not stop a handler that is already queued. It
++    // brought gateways back after shutdown, whose destruction then used destroyed members.
++    if (!mIsEnabled)
++    {
++      return;
++    }
+     debug(mIo->log()) << "Scanning network interfaces";
+     // Rescan the hardware for available network interface addresses
+     vector<IpAddress> addrs = mIo->scanNetworkInterfaces();
+@@ -88,6 +95,7 @@ private:
+   util::Injected<Callback> mCallback;
+   util::Injected<IoContext> mIo;
+   Timer mTimer;
++  bool mIsEnabled = false;
+ };
+ 
+ // Factory function
+diff --git a/include/ableton/link_audio/Receivers.hpp b/include/ableton/link_audio/Receivers.hpp
+index e879069..d5d60e2 100644
+--- a/include/ableton/link_audio/Receivers.hpp
++++ b/include/ableton/link_audio/Receivers.hpp
+@@ -91,10 +91,13 @@ private:
+       }
+ 
+       const auto now = mPruneTimer.now();
+-      const auto clampedTtl = (std::min)(ttl, v1::kMaxTtl);
++      // Local fix: peers ask again only when their ttl (5 s) is over, so one lost request
++      // silenced the stream for seconds. Keep every receiver for the longest ttl. One that
++      // leaves says so with a stop request.
++      static_cast<void>(ttl);
+       auto receiver = Receiver{mGetSender->forPeer(request.peerId),
+                                request,
+-                               now + std::chrono::seconds(clampedTtl)};
++                               now + std::chrono::seconds(v1::kMaxTtl)};
+ 
+       mReceivers.insert(upper_bound(mReceivers.begin(),
+                                     mReceivers.end(),
+diff --git a/include/ableton/link_audio/SourceProcessor.hpp b/include/ableton/link_audio/SourceProcessor.hpp
+index cee242b..3a206fb 100644
+--- a/include/ableton/link_audio/SourceProcessor.hpp
++++ b/include/ableton/link_audio/SourceProcessor.hpp
+@@ -38,7 +38,10 @@ template <typename GetSender, typename GetNodeId, typename IoContext>
+ struct SourceProcessor
+ {
+   using Timer = typename util::Injected<IoContext>::type::Timer;
+-  static constexpr uint8_t kTtl = 5;
++  // Local fix: was a ttl of 5 s and a request every 5 s, so that one lost request silenced
++  // the stream for seconds.
++  static constexpr uint8_t kTtl = v1::kMaxTtl;
++  static constexpr uint8_t kRequestPeriod = 2;
+ 
+   SourceProcessor(util::Injected<IoContext> io,
+                   std::shared_ptr<Source> pSource,
+@@ -107,7 +110,7 @@ struct SourceProcessor
+ 
+     void sendAudioRequest()
+     {
+-      mTimer.expires_from_now(std::chrono::seconds(kTtl));
++      mTimer.expires_from_now(std::chrono::seconds(kRequestPeriod));
+       mTimer.async_wait(
+         [this](const auto e)
+         {
+diff --git a/include/ableton/link_audio/UdpMessenger.hpp b/include/ableton/link_audio/UdpMessenger.hpp
+index 5073a7f..c0671d0 100644
+--- a/include/ableton/link_audio/UdpMessenger.hpp
++++ b/include/ableton/link_audio/UdpMessenger.hpp
+@@ -175,6 +175,12 @@ public:
+       {
+         mpImpl->mReceivers.push_back({peerId, *endpoint, {}});
+       }
++      else
++      {
++        // Local fix: a peer that resets its node id keeps its endpoint. Without this,
++        // isKnownReceiver() rejects its messages until the old id times out.
++        it->id = peerId;
++      }
+     }
+     else
+     {
+diff --git a/src/ableton/link_audio/tst_Receivers.cpp b/src/ableton/link_audio/tst_Receivers.cpp
+index cd6f820..77ddb1c 100644
+--- a/src/ableton/link_audio/tst_Receivers.cpp
++++ b/src/ableton/link_audio/tst_Receivers.cpp
+@@ -110,6 +110,16 @@ TEST_CASE("Receivers")
+     }
+   }
+ 
++  SECTION("OneLostRequestDoesNotRemoveReceiver")
++  {
++    getSender.mSendHandlers[id1] = SendHandler{id};
++    receivers.receiveChannelRequest(ChannelRequest{id1, id}, 5);
++    io.advanceTime(std::chrono::seconds(9)); // the request due after 5 s got lost
++    CHECK(!receivers.empty());
++    io.advanceTime(std::chrono::seconds(3));
++    CHECK(receivers.empty());
++  }
++
+   SECTION("TtlIsClamped")
+   {
+     getSender.mSendHandlers[id1] = SendHandler{id};
+diff --git a/src/ableton/link_audio/tst_SourceProcessor.cpp b/src/ableton/link_audio/tst_SourceProcessor.cpp
+index 4436419..52e9c19 100644
+--- a/src/ableton/link_audio/tst_SourceProcessor.cpp
++++ b/src/ableton/link_audio/tst_SourceProcessor.cpp
+@@ -140,19 +140,20 @@ TEST_CASE("SourceProcessor")
+     checkRequest(sender.messages[0], v1::kChannelRequest, Processor::kTtl);
+   }
+ 
+-  SECTION("Repeats the channel request every ttl")
++  SECTION("Repeats the channel request well within its ttl")
+   {
++    static_assert(4 * Processor::kRequestPeriod < Processor::kTtl);
+     const auto pProcessor = makeProcessor();
+     REQUIRE(sender.messages.size() == 1);
+ 
+-    fixture.advanceTime(std::chrono::seconds(Processor::kTtl) - std::chrono::seconds(1));
++    fixture.advanceTime(std::chrono::seconds(Processor::kRequestPeriod) - std::chrono::seconds(1));
+     CHECK(sender.messages.size() == 1);
+ 
+     fixture.advanceTime(std::chrono::seconds(1));
+     REQUIRE(sender.messages.size() == 2);
+     checkRequest(sender.messages[1], v1::kChannelRequest, Processor::kTtl);
+ 
+-    fixture.advanceTime(std::chrono::seconds(Processor::kTtl));
++    fixture.advanceTime(std::chrono::seconds(Processor::kRequestPeriod));
+     REQUIRE(sender.messages.size() == 3);
+     checkRequest(sender.messages[2], v1::kChannelRequest, Processor::kTtl);
+   }
+diff --git a/src/ableton/link_audio/tst_UdpMessenger.cpp b/src/ableton/link_audio/tst_UdpMessenger.cpp
+index c2451b4..0f38750 100644
+--- a/src/ableton/link_audio/tst_UdpMessenger.cpp
++++ b/src/ableton/link_audio/tst_UdpMessenger.cpp
+@@ -355,6 +355,18 @@ TEST_CASE("UdpMessenger")
+     CHECK(1 == messageCount);
+   }
+ 
++  SECTION("PeerWithNewIdOnKnownEndpointIsAccepted")
++  {
++    messenger.sawLinkAudioEndpoint(Id::random<Random>(), peerEndpoint);
++    messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
++
++    receiveRawPayload(v1::kAudioBuffer, {});
++    CHECK(1 == handler.audioBufferCallsCount);
++    receiveMessage(v1::kChannelRequest,
++                   toPayload(ChannelRequest{peerId, Id::random<Random>()}));
++    CHECK(1 == handler.channelRequests.size());
++  }
++
+   SECTION("SawLinkAudioEndpointRemovesReceiver")
+   {
+     messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);

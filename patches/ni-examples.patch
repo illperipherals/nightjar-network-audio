@@ -1,0 +1,27 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9bf90ae..419aa4e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -19,6 +19,8 @@ include(AddPlugin)
+ add_subdirectory(common)
+ add_subdirectory(plugins/zacken)
+ add_subdirectory(plugins/spur)
++add_subdirectory(plugins/linksend)
++add_subdirectory(plugins/linkreceive)
+ 
+ if(LAB_BUILD_TOOLS)
+     add_subdirectory(tools/vst3render)
+diff --git a/common/vst/ParamEffect.h b/common/vst/ParamEffect.h
+index f6eda04..5804cb4 100644
+--- a/common/vst/ParamEffect.h
++++ b/common/vst/ParamEffect.h
+@@ -50,6 +50,9 @@ protected:
+     /// parameters themselves, so the points inside a block are not applied one by one.
+     void applyParameterChanges(Steinberg::Vst::IParameterChanges *changes);
+ 
++    /// For a value that the plug-in sets itself. The caller also has to tell the host.
++    void setNormalized(Steinberg::Vst::ParamID id, double value) { values_[id].store(value, std::memory_order_relaxed); }
++
+     /// Converts the values of a state that an older version of the plug-in wrote, in place.
+     /// `values` holds the stored normalized values by parameter ID, and defaults where the state
+     /// had no entry. Return false to refuse the state. The default accepts the values as they
