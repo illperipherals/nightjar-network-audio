@@ -1,6 +1,5 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-
 Version 0.5.1, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
@@ -30,9 +29,9 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 Add a Send to each sound or group you want to send. Each one is a channel of its own. If a name is taken, the next one becomes "Drums 2".
 
-![The plug-in page on the Maschine+: Nightjar Send selected after a Limiter on the group Adder Kit, with Enable On, Send Level 0.0 dB, Status Sending, Signal None, Channel Name, Devices 1, Link Tempo 120.0 and Skipped 5](images/send-plugin-page.png)
+![The plug-in page on the Maschine+: Nightjar Send selected after Perform FX and a Limiter on the group Adder Kit, with Enable On, Send Level 0.0 dB, Status Sending, Signal Good, Channel Name Drums, Devices 2, Link Tempo 120.0 and Skipped 0](images/send-plugin-page.png)
 
-*Nightjar Send on a group, after its other effects. Signal says None because nothing was playing. Maschine shortens long names: "MschnSnd" is Maschine+ Send.*
+*Nightjar Send on a group, after its other effects. Maschine shortens long channel names here: Maschine+ Send shows as "MschnSnd".*
 
 | Setting | Range | Default | What it does |
 |---|---|---|---|
@@ -61,9 +60,9 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 3. Turn **Enable** on. Audio normally starts within a second or two.
 4. Turn **Channel** to pick a source, or leave it on Auto.
 
-![The plug-in page on the Maschine+ with Nightjar Receive: Enable On, Level 0.0 dB, Channel MainLive, Delay 200 ms, Align Time, Status Receiving, Suggested Delay --, Signal None](images/receive-plugin-page.png)
+![The plug-in page on the Maschine+ with Nightjar Receive on the sound From Live: Enable On, Level 0.0 dB, Channel Main - Live, Delay 240 ms, Align Time, Status Receiving, Suggested Delay 220 ms, Signal Good](images/receive-plugin-page.png)
 
-*Nightjar Receive connected to Live's Main channel. Signal says None because Live was silent, and Suggested Delay needs a little longer. The picture is from 0.3.0; the channel now shows as "Main - Live".*
+*Nightjar Receive playing Live's Main channel.*
 
 | Setting | Range | Default | What it does |
 |---|---|---|---|
