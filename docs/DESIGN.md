@@ -59,4 +59,14 @@ Not built:
 
 In December 2026 audio from the Maschine+ reached the test Mac with a pause of about 95 ms every 0.524 s, whatever the packet size. Pings from the Mac to the router paused in the same way (up to 96 ms), while the Maschine+ reached the router in 3.3 ms at worst. So the pauses are on the Mac's side. The period fits AWDL, Apple's direct Wi-Fi link for AirDrop, AirPlay and similar features, which was active.
 
-Switching it off (`sudo ifconfig awdl0 down`) confirmed it: the regular pauses stopped, the slowest reply from the router fell from 94 to 14 ms, and 99% of the audio arrived within 15 ms instead of 95 ms. Rarer, longer stalls from Live to the Maschine+ still happened; their cause is not known.
+Switching it off (`sudo ifconfig awdl0 down`) confirmed it: the regular pauses stopped, the slowest reply from the router fell from 94 to 14 ms, and 99% of the audio arrived within 15 ms instead of 95 ms.
+
+## Stalls in Live's own audio
+
+With that link off, Live's audio still stalled at times: up to about 110 ms over Wi-Fi, and up to 100 ms when received on the same Mac, where Wi-Fi plays no part. A control tone sent beside it stayed within 38 ms, and within 18 ms on the Mac. So these stalls start in Live or in how the Mac runs it.
+
+- **They come and go.** Three later runs of about a minute had none over 35 ms.
+- **The window in front is not the cause.** Live was as steady behind another app as in front.
+- **They may follow other activity on the Mac.** Of 20 stalls in 50 minutes, 9 came within 3 seconds of activity in the app used for this work, which covered 14% of the time. That is a hint, not proof.
+
+Once, audio from Live fell several seconds behind for about 7 seconds, without lost packets. No control tone was running, so its origin is unknown.
