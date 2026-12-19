@@ -65,8 +65,9 @@ private:
     double since_ = -1.0;
 };
 
-/// Finds the delay that would have fitted every packet of the last minute, from how late each one
-/// came after the moment it belongs to. Independent of the delay in use.
+/// Finds the delay that would have fitted the last minute, from how late each packet came after the
+/// moment it belongs to. Independent of the delay in use. It leaves out the worst 3 of 60 seconds,
+/// and stalls that no sensible delay covers, unless there is hardly anything else.
 class DelayAdvisor
 {
 public:
@@ -83,7 +84,7 @@ public:
     {
         start_ = seconds;
         turn_ = seconds;
-        buckets_.fill(kNothing);
+        seconds_.fill(kNothing);
         advice_ = 0;
         worst_.store(kNothing, std::memory_order_relaxed);
     }
@@ -94,15 +95,22 @@ public:
         const float worst = worst_.exchange(kNothing, std::memory_order_relaxed);
         if (seconds - start_ < kJoin)
             return 0;   // the first packets of a stream come in a bunch
-        buckets_[at_] = std::max(buckets_[at_], worst);
-        if (seconds - turn_ >= 10.0) {
+        seconds_[at_] = std::max(seconds_[at_], worst);
+        if (seconds - turn_ >= 1.0) {
             turn_ = seconds;
-            at_ = (at_ + 1) % buckets_.size();
-            buckets_[at_] = kNothing;
+            at_ = (at_ + 1) % seconds_.size();
+            seconds_[at_] = kNothing;
         }
-        const double need = *std::max_element(buckets_.begin(), buckets_.end());
-        if (need <= kNothing || seconds - start_ < kJoin + 8.0)
+        if (seconds - start_ < kJoin + 8.0)
             return advice_;
+        auto sorted = seconds_;
+        std::sort(sorted.begin(), sorted.end());
+        const auto from = std::upper_bound(sorted.begin(), sorted.end(), kNothing);
+        const auto stalls = std::upper_bound(from, sorted.end(), kStall);
+        const auto to = (stalls - from) * 10 >= sorted.end() - from ? stalls : sorted.end();
+        if (from == to)
+            return advice_;   // nothing came
+        const double need = *(to - 1 - (to - from) / 20);
         const double wanted = std::max(0.0, need + extraMs) * 1.1 + 20.0;
         const int fresh = std::clamp(static_cast<int>(std::ceil(wanted / kStep)) * kStep, 20, kMax);
         if (fresh > advice_ || fresh <= advice_ - 2 * kStep)
@@ -111,10 +119,10 @@ public:
     }
 
 private:
-    static constexpr float kNothing = -1e9f;
+    static constexpr float kNothing = -1e9f, kStall = 500.0f;   // ms
     static constexpr double kJoin = 2.0;
     std::atomic<float> worst_{kNothing};
-    std::array<float, 6> buckets_{kNothing, kNothing, kNothing, kNothing, kNothing, kNothing};
+    std::array<float, 60> seconds_{};   // filled by restart()
     size_t at_ = 0;
     double start_ = 0.0, turn_ = 0.0;
     int advice_ = 0;

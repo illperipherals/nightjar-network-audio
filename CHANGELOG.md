@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (December 2026)
+- Receive: Suggested Delay is steadier. One bad stall no longer pushes it up to 2,000 ms for a minute: it leaves out the 3 worst seconds of a minute, and stalls too long for any sensible delay.
+- Send: no changes.
+
 ## 0.5.1 (December 2026)
 - Send: opening a project again no longer leaves a Send as "Drums 2" when it should be "Drums". Live lost such a channel until Enable was switched off and on.
 

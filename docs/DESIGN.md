@@ -10,7 +10,7 @@
 
 - Each Receive has a Link peer of its own.
 - `Playout.h` plays the audio at a fixed delay behind the session's time, follows small clock differences by resampling, and fades in and out around gaps.
-- Suggested Delay comes from the slowest audio of the last minute plus a margin. The audio stalls first and the suggestion follows; raising Delay doesn't raise it.
+- Suggested Delay comes from the slowest audio of each of the last 60 seconds plus a margin. It leaves out the 3 worst seconds, and those over 500 ms unless there is hardly anything else. The audio stalls first and the suggestion follows; raising Delay doesn't raise it.
 
 Neither plug-in ever sets the session's tempo, start or stop.
 
@@ -70,6 +70,14 @@ With that link off, Live's audio still stalled at times: up to about 110 ms over
 - **They may follow other activity on the Mac.** Of 20 stalls in 50 minutes, 9 came within 3 seconds of activity in the app used for this work, which covered 14% of the time. That is a hint, not proof.
 
 Once, audio from Live fell several seconds behind for about 7 seconds, without lost packets. No control tone was running, so its origin is unknown.
+
+In an hour-long run on 19 December 2026 the same happened for about 35 seconds, up to 3 seconds late.
+
+## Holes in Live's own audio
+
+Live sometimes leaves audio out. The next packet's time is then 13 to 93 ms later than it should be, while the packet numbers go on without a break, so nothing was lost on the way. Recordings of Live's Main show such holes; a control tone sent by another program on the same Mac has none. Receive fades out and in around a hole.
+
+In the hour-long run about 0.8% of Live's audio never came, and only 115 packets of it were lost on the network. 213 of the 291 seconds with gaps had no lost packet and about 200 ms still in reserve, so holes are the likely cause of those. No delay can fill them. The reason Live does it is not known; its audio engine missing its time would look like this.
 
 ## Names when a project opens again
 

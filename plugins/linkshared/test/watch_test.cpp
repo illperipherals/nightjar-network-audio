@@ -37,11 +37,20 @@ int main()
     feed(900, 1.9); CHECK(advice == 0);              // the bunch at the start does not count
     feed(60, 5); CHECK(advice == 0);
     feed(60, 4); CHECK(advice == 100);               // (60 + 5) * 1.1 + 20 = 91.5
-    feed(200, 0.1); CHECK(advice == 250);            // up at once: 245.5
-    feed(60, 40); CHECK(advice == 250);              // remembered
-    feed(60, 25); CHECK(advice == 100);              // forgotten after a minute
+    feed(200, 0.1); CHECK(advice == 250);            // up at once while little is known: 245.5
+    feed(60, 70); CHECK(advice == 100);              // forgotten
     feed(66, 5); CHECK(advice == 100);               // 98.1
-    feed(9999, 0.1); CHECK(advice == 2000);
+    feed(200, 0.1); CHECK(advice == 100);            // one bad second in a minute does not count
+    feed(60, 10); feed(1800, 0.1); feed(60, 10); CHECK(advice == 100);   // nor do two
+    for (int i = 0; i < 6; ++i) { feed(200, 0.1); feed(60, 5); }
+    CHECK(advice == 250);                            // but a stall every five seconds does
+    feed(60, 65); CHECK(advice == 100);
+    // 35 s of audio up to 3 s late, as measured on 19 December 2026: no delay is meant to cover that
+    int top = 0; for (int i = 0; i < 35; ++i) { feed(i % 3 ? 3000 : 900, 1); top = std::max(top, advice); }
+    for (int i = 0; i < 70; ++i) { feed(60, 1); top = std::max(top, advice); }
+    CHECK(top == 100); CHECK(advice == 100);
+    feed(800, 70); CHECK(advice == 910);             // always that late: then it is what it takes (905.5)
+    feed(9999, 70); CHECK(advice == 2000);
     d.restart(now); feed(-500, 12); CHECK(advice == 20);
     d.restart(now); for (int i = 0; i < 400; ++i) advice = d.update(now += 0.05, 5); CHECK(advice == 0);   // nothing came
 

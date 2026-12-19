@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.5.1, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.5.2, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -72,7 +72,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Delay | 20 to 2000 ms | 200 ms | How far behind the session the audio plays |
 | Align | Time, Beat, Bar | Time | How the delay is rounded (see below) |
 | Status | Display only | Off | Shows what Receive is doing (see below). Turning its knob changes nothing |
-| Suggested Delay | Turn it to use it | -- | A Delay that covers the slowest audio of the last minute, plus a margin. Turning it sets Delay to that value (see "Choosing a delay") |
+| Suggested Delay | Turn it to use it | -- | A Delay that covers nearly all audio of the last minute, plus a margin. Turning it sets Delay to that value (see "Choosing a delay") |
 | Signal | Display only | None | Level of the arriving audio, before Level (see "Signal") |
 
 The second page has the details. Press the **right arrow** page button to see it and the **left arrow** to go back, as with any plug-in. This works in the front panel too, which shows "PAGE 1/2" under the title:
@@ -120,7 +120,7 @@ Signal holds its highest reading for about 2 seconds. On Receive, None means sil
 
 Network audio arrives unevenly, so Receive holds some back to stay smooth. A longer delay is safer; a shorter one is closer to live.
 
-**Suggested Delay** measures this for you. Let Receive run for **at least a minute**, then turn **Suggested Delay** to set Delay to the suggestion, or set Delay higher yourself. It starts with a value after about 10 seconds and can rise as slower audio arrives: in one test it went from 240 to 310 ms. It changes Delay only when you turn it, and it can't fix audio that the network loses.
+**Suggested Delay** measures this for you. Let Receive run for **at least a minute**, then turn **Suggested Delay** to set Delay to the suggestion, or set Delay higher yourself. It starts with a value after about 10 seconds and can rise as slower audio arrives: in one test it went from 240 to 310 ms. It leaves out the few worst moments of a minute, so a rare short gap can remain. It changes Delay only when you turn it, and it can't fix audio that the network loses or that Live leaves out.
 
 | Situation | Try |
 |---|---|
@@ -199,6 +199,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 | Status says Tempo differs | See "Tempo differs" above |
 | The channel list looks out of date | Names only appear while Enable is on. If they still look old, try leaving the plug-in's page and opening it again (not confirmed on the device) |
 | Gaps or crackles | Move closer to the router or use a cable. Let it run a minute and set Delay to Suggested Delay or higher. That helps when audio arrives late, but not when Wi-Fi loses it. On a bad connection, sending itself can pause, and no delay covers that |
+| Gaps, though Lost stays at 0 and Reserve stays well above 0 | The sender left audio out, so a longer Delay does not help. In Live, try a larger Buffer Size (Settings > Audio) and close other busy programs. Not confirmed yet |
 | A Mac is in the session and needs a long Delay on Wi-Fi | AirDrop, AirPlay and similar features can pause the Mac's Wi-Fi about twice a second. Connect the Mac by cable. To test on Wi-Fi, run `sudo ifconfig awdl0 down` in Terminal; `up` instead of `down` switches it back. AirDrop, AirPlay and Sidecar may not work meanwhile |
 | The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |
 | Audio takes about 5 seconds to appear on the other device | A known Link delay on joining. Wait, or pick the channel again |
