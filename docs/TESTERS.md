@@ -15,10 +15,18 @@ Thank you for trying Nightjar Send and Nightjar Receive. They carry audio betwee
 - Ableton Live 12.4 or later. Live 12 Lite works. Other apps with Link Audio are welcome too, but untested
 - Both on the same network
 
+## Open the SD card on your computer
+
+1. Save your project, and open a new, empty one. Never do this while a project with these plug-ins is open: Maschine can crash.
+2. Connect the Maschine+ to your computer with a USB cable.
+3. On the Maschine+, press SETTINGS, choose SYSTEM and press STORAGE (button 3 above the displays). The card appears on your computer as a drive.
+4. Copy or delete what you need.
+5. Eject the drive on your computer first. Then press DISCONNECT (button 8) on the Maschine+.
+
 ## Install
 
-1. Save your project, and open a new, empty one.
-2. Copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card.
+1. Download the `.zip` file from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases) and unzip it.
+2. [Open the SD card](#open-the-sd-card-on-your-computer), and copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST`. If there is no `VST` folder, create it. Then eject the card and press DISCONNECT.
 3. On the Maschine+, go to Settings > SYSTEM > ADVANCED > VST, switch it on and press RESCAN.
 4. LIST should now show both, from the vendor Nightjar Solutions.
 
@@ -56,7 +64,7 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 ## Remove
 
 1. Take the plug-ins out of every project that uses them, and save.
-2. Open an empty project, then delete `NightjarSend.vst3` and `NightjarReceive.vst3` from `Native Instruments/VST` on the card.
+2. [Open the SD card](#open-the-sd-card-on-your-computer), and delete `NightjarSend.vst3` and `NightjarReceive.vst3` from `Native Instruments/VST`. Then eject the card and press DISCONNECT.
 3. Press RESCAN.
 
 ## Tell us

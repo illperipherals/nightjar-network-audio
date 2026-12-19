@@ -216,7 +216,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 **Unlock first.** Plug-ins from others need an unlocked Maschine+ (Settings > SYSTEM > ADVANCED). Its unlock page warns that changes to the system are not supported and may void the warranty.
 
-**Install:** copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card. Then go to Settings > SYSTEM > ADVANCED > VST and press RESCAN.
+**Install:** copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card. [For testers](TESTERS.md#open-the-sd-card-on-your-computer) says how to open the card on a computer. Then go to Settings > SYSTEM > ADVANCED > VST and press RESCAN.
 
 **Update:** open a project that doesn't use the plug-ins, replace the files, then press RESCAN.
 
