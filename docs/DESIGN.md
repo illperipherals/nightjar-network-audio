@@ -77,7 +77,7 @@ In an hour-long run on 19 December 2026 the same happened for about 35 seconds, 
 
 Live sometimes leaves audio out. The next packet's time is then 13 to 93 ms later than it should be, while the packet numbers go on without a break, so nothing was lost on the way. Recordings of Live's Main show such holes; a control tone sent by another program on the same Mac has none. Receive fades out and in around a hole.
 
-In the hour-long run about 0.8% of Live's audio never came, and only 115 packets of it were lost on the network. 213 of the 291 seconds with gaps had no lost packet and about 200 ms still in reserve, so holes are the likely cause of those. No delay can fill them. The reason Live does it is not known; its audio engine missing its time would look like this.
+In the hour-long run about 0.8% of Live's audio never came, and only 115 packets of it were lost on the network. 213 of the 291 seconds with gaps had no lost packet and about 200 ms still in reserve, so holes are the likely cause of those. No delay can fill them. The reason Live does it is not known. Its audio engine missing its time would look like this, but doubling Live's Buffer Size to 1024 did not reduce it (one test of 7 minutes each).
 
 ## Names when a project opens again
 

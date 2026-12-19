@@ -199,7 +199,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 | Status says Tempo differs | See "Tempo differs" above |
 | The channel list looks out of date | Names only appear while Enable is on. If they still look old, try leaving the plug-in's page and opening it again (not confirmed on the device) |
 | Gaps or crackles | Move closer to the router or use a cable. Let it run a minute and set Delay to Suggested Delay or higher. That helps when audio arrives late, but not when Wi-Fi loses it. On a bad connection, sending itself can pause, and no delay covers that |
-| Gaps, though Lost stays at 0 and Reserve stays well above 0 | The sender left audio out, so a longer Delay does not help. In Live, try a larger Buffer Size (Settings > Audio) and close other busy programs. Not confirmed yet |
+| Gaps, though Lost stays at 0 and Reserve stays well above 0 | The sender left audio out, so a longer Delay does not help. Closing other busy programs on that computer may help (not confirmed). A larger Buffer Size in Live made no difference in one test |
 | A Mac is in the session and needs a long Delay on Wi-Fi | AirDrop, AirPlay and similar features can pause the Mac's Wi-Fi about twice a second. Connect the Mac by cable. To test on Wi-Fi, run `sudo ifconfig awdl0 down` in Terminal; `up` instead of `down` switches it back. AirDrop, AirPlay and Sidecar may not work meanwhile |
 | The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |
 | Audio takes about 5 seconds to appear on the other device | A known Link delay on joining. Wait, or pick the channel again |

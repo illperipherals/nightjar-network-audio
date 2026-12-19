@@ -31,6 +31,7 @@ Version 0.5.2, December 2026. The Mac tests were done with it; on the Maschine+ 
 | A project saved with 0.5.1, opened with 0.5.2 | Same settings, both directions connect. Suggested Delay rose to 150 ms after a stall and was back at 80 ms about 27 seconds later |
 | Send and Receive for an hour with 0.5.1, playing | No crash or restart, steady memory, 36 to 39 °C, CPU load 48% on average. 3 audio overloads, 2 of them while files on the device were being searched |
 | Audio from Live in that hour, Delay 240 ms | Gaps in 291 of 3,602 seconds; 115 of 1.26 million packets lost. Most gaps are probably audio that Live left out (see DESIGN.md). About 35 seconds came up to 3 seconds late |
+| Live's Buffer Size, 0.5.2 at Delay 60 ms, about 7 minutes each while playing | 512 samples: 85 gaps. 1024: 150 gaps. Most of them in one bad minute each. Live left out about as much audio both times (0.3 and 0.4%), so the larger buffer did not help |
 | Receive for 10 minutes (an earlier version) | 41 very short gaps |
 
 ## Open
@@ -38,4 +39,4 @@ Version 0.5.2, December 2026. The Mac tests were done with it; on the Maschine+ 
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
-- Not tested: wired Ethernet, how Send sounds in Live over an hour, a larger Buffer Size in Live, reconnecting after a real change of address, Push, Move and Note, other versions of Maschine.
+- Not tested: wired Ethernet, how Send sounds in Live over an hour, reconnecting after a real change of address, Push, Move and Note, other versions of Maschine.
