@@ -55,24 +55,48 @@ struct Peer
 
 std::mutex gMutex;                       // never taken on an audio thread
 std::weak_ptr<Peer> gPeer;               // with gMutex held
-std::vector<std::string> gTaken;         // the channel names in use, with gMutex held
-
-/// `base`, or "base 2" and so on while another sender has it. Sets `number` to 0, 2, 3, ...
-std::string takeName(const std::string &base, int &number)
+struct Taken
 {
-    std::string name = base;
-    for (number = 0; std::find(gTaken.begin(), gTaken.end(), name) != gTaken.end();) {
-        number = std::max(number + 1, 2);
-        name = base + " " + std::to_string(number);
-    }
+    int index, number;   // of kNames; 0 for "Drums", 2 for "Drums 2"
+    bool operator==(const Taken &) const = default;
+};
+std::vector<Taken> gTaken;               // the channel names in use, with gMutex held
+
+/// A project that opens starts its senders before the host ends those of the one before, which still
+/// have the names. So for this long a new sender may move up to a name that has become free. After
+/// that it keeps its name: others may listen to it.
+constexpr auto kSettle = 5s;
+
+bool isTaken(const Taken &name) { return std::find(gTaken.begin(), gTaken.end(), name) != gTaken.end(); }
+
+std::string text(const Taken &name)
+{
+    const std::string base = kNames[static_cast<size_t>(name.index)];
+    return name.number == 0 ? base : base + " " + std::to_string(name.number);
+}
+
+/// The name itself, or the first free "name 2", "name 3", ... while another sender has it.
+Taken takeName(int index)
+{
+    Taken name{index, 0};
+    while (isTaken(name))
+        name.number = std::max(name.number + 1, 2);
     gTaken.push_back(name);
     return name;
 }
 
-void giveBack(const std::string &name)
+void giveBack(const Taken &name)
 {
     if (auto it = std::find(gTaken.begin(), gTaken.end(), name); it != gTaken.end())
         gTaken.erase(it);
+}
+
+/// Where a sender belongs once the old ones are gone: behind those before it, so the order stays.
+Taken settled(const Taken &name)
+{
+    const auto before = std::count_if(gTaken.begin(), gTaken.end(), [&](const Taken &other) {
+        return other.index == name.index && other.number < name.number; });
+    return {name.index, before == 0 ? 0 : static_cast<int>(before) + 1};
 }
 } // namespace
 
@@ -95,7 +119,8 @@ struct LinkSender::Engine
     linkshared::TempoWatch tempo;
     uint64_t committedSeen = 0, skippedSeen = 0;
     std::chrono::steady_clock::time_point sentAt{};
-    int nameIndex = 0;
+    Taken taken{};
+    std::chrono::steady_clock::time_point settleUntil{};
     linkshared::MinuteCount skips;
 };
 
@@ -214,16 +239,17 @@ void LinkSender::open(double tempo)
     if (!peer)
         gPeer = peer = std::make_shared<Peer>(tempo);
     const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, static_cast<int>(kNames.size()) - 1);
-    int number = 0;
-    std::string name = takeName(kNames[static_cast<size_t>(index)], number);
+    const Taken taken = takeName(index);
+    const std::string name = text(taken);
     try {
         owned_ = std::make_unique<Engine>(std::move(peer), name, static_cast<size_t>(maxFrames_.load()) * 2);
     } catch (...) {
-        giveBack(name);
+        giveBack(taken);
         throw;
     }
-    owned_->nameIndex = index;
-    number_.store(number, std::memory_order_relaxed);
+    owned_->taken = taken;
+    owned_->settleUntil = std::chrono::steady_clock::now() + kSettle;
+    number_.store(taken.number, std::memory_order_relaxed);
     blocks_ = committed_ = idle_ = oversized_ = resets_ = 0;
     engine_.store(owned_.get(), std::memory_order_seq_cst);
     fprintf(stderr, "NightjarSend: open, channel \"%s\"\n", name.c_str());
@@ -238,7 +264,7 @@ void LinkSender::close()
         std::this_thread::sleep_for(1ms);
     {
         std::lock_guard<std::mutex> lock(gMutex);   // the last one ends the peer: none may start meanwhile
-        giveBack(owned_->name);
+        giveBack(owned_->taken);
         fprintf(stderr, "NightjarSend: closed \"%s\"\n", owned_->name.c_str());
         owned_.reset();
     }
@@ -251,15 +277,26 @@ void LinkSender::close()
 void LinkSender::rename()
 {
     const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, static_cast<int>(kNames.size()) - 1);
-    if (index == owned_->nameIndex)
+    const auto now = std::chrono::steady_clock::now();
+    const bool chosen = index != owned_->taken.index;
+    if (!chosen && (owned_->taken.number == 0 || now >= owned_->settleUntil))
         return;
     std::lock_guard<std::mutex> lock(gMutex);
-    giveBack(owned_->name);
-    int number = 0;
-    owned_->name = takeName(kNames[static_cast<size_t>(index)], number);
-    owned_->nameIndex = index;
+    if (chosen) {
+        giveBack(owned_->taken);
+        owned_->taken = takeName(index);
+        owned_->settleUntil = now + kSettle;
+    } else {
+        const Taken better = settled(owned_->taken);
+        if (isTaken(better))   // its own, or one that isn't free yet
+            return;
+        giveBack(owned_->taken);
+        gTaken.push_back(better);
+        owned_->taken = better;
+    }
+    owned_->name = text(owned_->taken);
     owned_->sink.setName(owned_->name);
-    number_.store(number, std::memory_order_relaxed);
+    number_.store(owned_->taken.number, std::memory_order_relaxed);
     fprintf(stderr, "NightjarSend: renamed to \"%s\"\n", owned_->name.c_str());
 }
 

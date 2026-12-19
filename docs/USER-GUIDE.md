@@ -1,7 +1,7 @@
 # Nightjar Send and Nightjar Receive: user guide
 
 
-Version 0.5.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.5.1, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -139,15 +139,19 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it.
 
-![The front panel of Nightjar Send on the Maschine+: Enable On, Level 0.0 dB, a green lamp for Status Sending, Signal None, Channel Name Maschine+ Send, Devices 1, Link Tempo 120.0, Skipped 0. Group A1 and the CPU load show at the top, the Nightjar logo at the right](images/send-panel.png)
+![The front panel of Nightjar Send on the Maschine+: Enable On, Level 0.0 dB, green lamps for Status Sending and Signal Good, Channel Name Drums, Devices 2, Link Tempo 120.0, Skipped 0. The group B1 Adder Kit and the CPU load show at the top, the Group Output meter and the Nightjar logo at the right](images/send-panel.png)
 
-*Nightjar Send on Group A1. Nothing was playing, so Signal says None. The picture is slightly older: the meter now says GROUP OUTPUT.*
+*Nightjar Send on the group Adder Kit, sending to Live as "Drums".*
 
 Next to the title, the panel shows the group or sound that the plug-in is on, in the same format as Maschine's own top bar: its number on a tile in its colour, then its name. On the master it shows M and the project name. Use it to tell several Sends apart.
 
-![The front panel of Nightjar Receive on the Maschine+, page 1 of 2: Enable On, Channel Main - Live, Delay 480 ms, a green lamp for Status Receiving, Suggested 450 ms, Signal None, and the Sound Output meter](images/receive-panel.png)
+![The front panel of Nightjar Receive on the Maschine+, page 1 of 2: Enable On, Level 0.0 dB, Channel Main - Live, Delay 140 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 140 ms, and the Sound Output meter](images/receive-panel.png)
 
-*Nightjar Receive, connected to Live's Main channel. Nothing was playing, so Signal says None.*
+*Nightjar Receive, playing Live's Main channel in a sound called From Live.*
+
+![Page 2 of 2 of the same panel, the details: Devices 2, Link Tempo 120.0, Lost 3, Gaps 13, Reserve 100 ms, Stream Rate 44.1k](images/receive-panel-details.png)
+
+*Its second page. The gaps are short dropouts over Wi-Fi; a longer Delay can help.*
 
 The bar at the top right, **SOUND OUTPUT**, **GROUP OUTPUT** or **MASTER OUTPUT**, shows the output level of the sound, group or master the plug-in is on. It is not the level on the network; that is Signal.
 

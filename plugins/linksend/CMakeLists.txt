@@ -7,7 +7,7 @@ endif()
 include(${LINK_DIR}/cmake_include/ConfigureAbletonLink.cmake)
 ConfigureAbletonLink(${LINK_DIR})
 
-lab_add_plugin(NightjarSend VERSION 0.5.0
+lab_add_plugin(NightjarSend VERSION 0.5.1
     LinkSender.cpp
     LinkSendPlugin.cpp)
 target_link_libraries(NightjarSend PRIVATE Ableton::Link)

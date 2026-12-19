@@ -70,3 +70,7 @@ With that link off, Live's audio still stalled at times: up to about 110 ms over
 - **They may follow other activity on the Mac.** Of 20 stalls in 50 minutes, 9 came within 3 seconds of activity in the app used for this work, which covered 14% of the time. That is a hint, not proof.
 
 Once, audio from Live fell several seconds behind for about 7 seconds, without lost packets. No control tone was running, so its origin is unknown.
+
+## Names when a project opens again
+
+Maschine starts the plug-ins of the new project before it ends those of the old one. A new Send then finds its name taken and becomes "Drums 2". So for 5 seconds after it takes a name, a Send moves up to one that has become free, and Sends with the same name keep their order. After that it keeps its name, because others may listen to it.

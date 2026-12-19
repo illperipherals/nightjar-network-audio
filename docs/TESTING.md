@@ -1,6 +1,6 @@
 # Testing
 
-Version 0.5.0, December 2026. 0.5.0 only changes names and thumbnails: the Mac tests were repeated with it, and **everything under "On the Maschine+" was done with 0.4.0 or earlier**. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
+Version 0.5.1, December 2026. The Mac tests were done with it. On the Maschine+ it opened a saved project three times; the longer checks are from 0.4.0 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
 
 ## On the Mac
 
@@ -9,6 +9,7 @@ Version 0.5.0, December 2026. 0.5.0 only changes names and thumbnails: the Mac t
 | VST3 validator | 47 of 47 for both plug-ins |
 | Link's unit tests with our changes | 65 test cases pass |
 | Playout simulation | 23 cases pass |
+| Opening a project again: the new Sends take over the names, in order | Pass. Failed before 0.5.1 |
 | Features: names, two Sends, two Receives, details, reconnecting | Pass |
 | As a plug-in host sees them | Pass. Send changes none of the local audio |
 | Longest pause after a lost request | 4.02 s with Link's own timing, 0.10 to 0.15 s with ours |
@@ -21,14 +22,15 @@ Version 0.5.0, December 2026. 0.5.0 only changes names and thumbnails: the Mac t
 | Check | Result |
 |---|---|
 | Two Sends at once, two Receives at once | Work |
+| Opening a project again with 0.5.1 | Send became "Drums 2" for a moment, then took back "Drums" |
+| A project saved with 0.4.0, opened with the renamed 0.5.0 | Finds all three plug-ins, with the same settings |
 | Time Send takes | At most 0.3 ms of the 2.7 ms available, over 4.5 hours |
 | Live and Maschine+, both directions | Work |
-| Panels | Work on a group and on a sound |
+| Panels with 0.5.1, both pages of Receive | Work on a group and on a sound |
 | Receive for 10 minutes (an earlier version) | 41 very short gaps |
 
 ## Open
 
-- **0.5.0 has not run on a Maschine+ yet.** Saved projects store the plug-ins' internal IDs, which are unchanged, and also their old names. Whether Maschine opens them with the renamed plug-ins is not tested.
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.

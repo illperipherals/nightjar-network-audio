@@ -9,7 +9,7 @@ For Maschine+ and for use with Ableton Link. Audio over the network between a st
 
 ![The front panels of both plug-ins](panel/preview.png)
 
-**Version 0.5.0, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
+**Version 0.5.1, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
 
 ## Start here
 

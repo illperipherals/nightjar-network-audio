@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1 (December 2026)
+- Send: opening a project again no longer leaves a Send as "Drums 2" when it should be "Drums". Live lost such a channel until Enable was switched off and on.
+
 ## 0.5.0 (December 2026)
 - **New names: Nightjar Send and Nightjar Receive.**
 - The files are now `NightjarSend.vst3` and `NightjarReceive.vst3`. Delete the old ones from the card.
