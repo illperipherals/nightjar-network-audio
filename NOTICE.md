@@ -15,7 +15,7 @@
 
 Checked in December 2026. This is a reading of the published rules, not legal advice.
 
-- **Names.** [Ableton's guidelines](https://www.ableton.com/en/legal/branding-trademark-guidelines/) don't allow its word marks in a product name, and "Link" is one of them. So since 0.5.0 the plug-ins are called Nightjar Send and Nightjar Receive. A phrase that states compatibility is allowed, such as "for use with Ableton Link", if it is less prominent than the product name. No trademark search was done for "Nightjar".
+- **Names.** [Ableton's guidelines](https://www.ableton.com/en/legal/branding-trademark-guidelines/) don't allow its word marks in a product name, and "Link" is one of them. So the plug-ins are called Nightjar Send and Nightjar Receive. A phrase that states compatibility is allowed, such as "for use with Ableton Link", if it is less prominent than the product name. No trademark search was done for "Nightjar".
 - **Name the technology in full.** In text, write "Ableton Link", as two words and not in capitals.
 - **The badge may stay.** The guidelines that come with Link recommend it for promoting the integration. Don't change it, keep its outline, don't use it in place of text, and keep it away from the Ableton logo. Don't use it as the plug-in's own logo.
 - **"M+" and "Maschine+":** no public rules from Native Instruments were found. Maschine is a trademark of inMusic NI GmbH. Use "for Maschine+" as a description only, and ask them about anything more.

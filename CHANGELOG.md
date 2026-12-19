@@ -9,7 +9,7 @@
 
 ## 0.5.0 (December 2026)
 - **New names: Nightjar Send and Nightjar Receive.**
-- The files are now `NightjarSend.vst3` and `NightjarReceive.vst3`. Delete the old ones from the card.
+- The files are now `NightjarSend.vst3` and `NightjarReceive.vst3`.
 - The thumbnails show the Nightjar logo in place of Ableton's badge.
 
 ## 0.4.0 (December 2026)
@@ -30,7 +30,7 @@
 - Signal and Suggested Delay, front panels with the Link badge, CPU load on the panel.
 
 ## 0.2.0
-- Status in Receive. The vendor is now Nightjar Solutions, so projects saved with 0.1.0 may not find the plug-ins.
+- Status in Receive. The vendor is now Nightjar Solutions.
 
 ## 0.1.0
 - First Send and Receive, one channel each.
