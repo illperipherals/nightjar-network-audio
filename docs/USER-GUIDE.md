@@ -193,7 +193,6 @@ You need Live 12.4 or later. Live 12 Lite works.
 | The other device doesn't list the Send | Enable is on, and both devices are on the same network |
 | Receive is silent | Look at Status, then Signal. None: check the sender. Good: check Level and the sound's own level and mute |
 | A channel shows "Offline: ..." | That device isn't sending now. Start it, or choose another channel or Auto |
-| New controls are missing | The project was saved with an older version. Remove the plug-in and add it again |
 | Audio stops and Receive says Connecting | The Maschine+ may have got a new network address. Receive connects again by itself after about 12 seconds. If it doesn't, turn Enable off and on. If it happens often, use a cable, or reserve a fixed address for the Maschine+ in your router |
 | Status looks out of date on the plug-in page | Press PANEL. If it differs there, the panel is right |
 | Status says Tempo differs | See "Tempo differs" above |
@@ -217,12 +216,6 @@ You need Live 12.4 or later. Live 12 Lite works.
 **Unlock first.** Plug-ins from others need an unlocked Maschine+ (Settings > SYSTEM > ADVANCED). Its unlock page warns that changes to the system are not supported and may void the warranty.
 
 **Install:** copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card. Then go to Settings > SYSTEM > ADVANCED > VST and press RESCAN.
-
-**Updating from 0.1.0:** the vendor name changed, so a project saved with 0.1.0 may not find the new plug-ins. Remove the old ones from the project first, then add them again after the update.
-
-**Updating from 0.2.0:** saved projects open and keep Enable and Level, but Maschine keeps the old knob layout, so Status, Signal and Suggested Delay stay blank or missing. To get them, remove the plug-in, add it again, set it up as before and save the project.
-
-**Updating from 0.3.0:** do the same to get the new controls. 0.4.0 also fixes a rare crash when a plug-in was switched off or a project was closed.
 
 **Update:** open a project that doesn't use the plug-ins, replace the files, then press RESCAN.
 
