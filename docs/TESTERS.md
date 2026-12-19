@@ -1,0 +1,84 @@
+# For testers
+
+Thank you for trying Nightjar Send and Nightjar Receive. They carry audio between a standalone Maschine+ and other devices on your network, for use with Ableton Link. This is a prototype: so far it has run on one Maschine+, on one Wi-Fi network.
+
+## Before you say yes
+
+- **Your warranty.** Other people's plug-ins need the Maschine+ to be unlocked. Its unlock page warns that changes to the system are not supported, may cause hardware, software or security issues, and may void the warranty. Read it and decide for yourself.
+- **Your music.** Back up the SD card, and test with a new project or a copy. Don't use the plug-ins on stage or for work that matters.
+- **A switch-off we can't explain.** The Maschine+ once switched itself off with an early version, while on USB-C power. It hasn't happened since, including an hour with both plug-ins. Please use the original power supply.
+- **The SD card.** Never take it out, or enter USB storage mode, while a project with these plug-ins is open. Maschine can crash.
+
+## You need
+
+- A Maschine+ with system 2.4.0 and Maschine 3.7.3, unlocked under Settings > SYSTEM > ADVANCED
+- Ableton Live 12.4 or later. Live 12 Lite works. Other apps with Link Audio are welcome too, but untested
+- Both on the same network
+
+## Install
+
+1. Save your project, and open a new, empty one.
+2. Copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card.
+3. On the Maschine+, go to Settings > SYSTEM > ADVANCED > VST, switch it on and press RESCAN.
+4. LIST should now show both, from the vendor Nightjar Solutions.
+
+The front panels in the pictures are not part of the download. Without them you use the plug-ins' normal pages, and everything works the same.
+
+## What to try
+
+Set Maschine's tempo first, then turn on Link on both devices. In Live, also turn on Link Audio under Settings > Link. The [user guide](USER-GUIDE.md) explains every setting.
+
+| | Do this | What should happen |
+|---|---|---|
+| 1 | Put Nightjar Send on a drum group and turn Enable on. In Live, set an audio track's input to Link Audio, choose Maschine+ and the Send's name, and set Monitor to In | You hear the group in Live. Status on the Maschine+ says Sending |
+| 2 | Turn Send's Enable off. Put Nightjar Receive on an empty sound, turn Enable on and choose Main - Live | You hear Live on the Maschine+. Status says Receiving |
+| 3 | Let Receive run for a minute, then turn Suggested Delay. If you hear gaps, set Delay 50 to 100 ms higher | The gaps become fewer. Some may remain on Wi-Fi |
+| 4 | Save the project, open another one, then open it again | Channel, name and levels are as before, and the audio comes back by itself |
+| 5 | Play as you normally would, for as long as you like | No crash, no restart |
+
+**Especially useful:** a network cable instead of Wi-Fi, Live on Windows, and more than one Send or Receive. We haven't tried the first two at all.
+
+## What we already know
+
+- Wi-Fi gives short gaps now and then, and sometimes a bad minute.
+- Live sometimes leaves out a little audio by itself. Then Receive shows gaps although nothing is lost, and a longer Delay doesn't help.
+- Muting a sound doesn't mute what its Send sends. Turn Enable off instead.
+- A Receive that plays Live's Main, while Live plays a Send that contains it, makes a feedback loop. Keep the volume low when you try both directions at once.
+- Audio can take about 5 seconds to appear on the other device.
+
+## If something goes wrong
+
+- **Sound problems:** see "If something isn't right" in the [user guide](USER-GUIDE.md).
+- **Maschine crashes when you open a project:** don't open that project again. Open an empty one and remove the plug-ins as described below.
+- **The Maschine+ doesn't start:** switch it off, take out the SD card, and start it again. The plug-ins are on the card, so they can't load without it.
+
+## Remove
+
+1. Take the plug-ins out of every project that uses them, and save.
+2. Open an empty project, then delete `NightjarSend.vst3` and `NightjarReceive.vst3` from `Native Instruments/VST` on the card.
+3. Press RESCAN.
+
+## Tell us
+
+Good news helps as much as faults. Open an issue in this project on GitHub, or answer wherever you were invited. Copy this:
+
+```text
+Plug-in version (from the download's name):
+Maschine+ system and Maschine version:
+Other device and app (such as Windows 11, Live 12.4 Suite):
+Wi-Fi or cable, at which end:
+Power supply: original or other
+
+Which tests worked (1 to 5):
+What went wrong, and about when:
+What you did just before:
+Does it happen again?
+
+Receive's readings at that moment
+  Delay / Suggested Delay:
+  Lost / Gaps / Reserve (second page):
+```
+
+Issues may be public, so leave out anything private, such as project names or network addresses.
+
+Ableton, Live and Link are trademarks of Ableton AG. Maschine is a trademark of inMusic NI GmbH. This project is not made, supported or endorsed by either company.

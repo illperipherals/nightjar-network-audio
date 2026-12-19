@@ -214,6 +214,8 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 ## Install, update and remove
 
+**Unlock first.** Plug-ins from others need an unlocked Maschine+ (Settings > SYSTEM > ADVANCED). Its unlock page warns that changes to the system are not supported and may void the warranty.
+
 **Install:** copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card. Then go to Settings > SYSTEM > ADVANCED > VST and press RESCAN.
 
 **Updating from 0.1.0:** the vendor name changed, so a project saved with 0.1.0 may not find the new plug-ins. Remove the old ones from the project first, then add them again after the update.

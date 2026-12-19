@@ -14,6 +14,7 @@ For Maschine+ and for use with Ableton Link. Audio over the network between a st
 ## Start here
 
 - [User guide](docs/USER-GUIDE.md): install, use, troubleshooting
+- [For testers](docs/TESTERS.md): what to know first, what to try, how to report
 - [Building](docs/BUILDING.md): from source to the device
 - [How it works](docs/DESIGN.md): threads, timing, and what we learned about Maschine and Link
 - [Testing](docs/TESTING.md): results and open questions
