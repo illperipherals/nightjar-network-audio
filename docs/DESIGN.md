@@ -49,7 +49,7 @@ We read [VOID's open source connectors](https://github.com/gluon/Void-LinkAudio)
 
 Tried and not adopted:
 
-- **Larger packets.** Link sends up to 125 stereo frames in a packet, although its receivers take 281. Packets of that size work, also with Live, but made no difference on good Wi-Fi, add about 3 ms of delay, and lose more audio with each lost packet. The code is on the branch `larger-packets`.
+- **Larger packets.** Link sends up to 125 stereo frames in a packet, although its receivers take 281. Packets of that size work, also with Live, but made no difference on good Wi-Fi, add about 3 ms of delay, and lose more audio with each lost packet.
 
 Not built:
 
