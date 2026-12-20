@@ -7,8 +7,8 @@ P={"send":dict(name="SEND",sub="SOUND TO NETWORK",c="#ffb04a",rgb=(255,176,74),l
      notes={5:("Connected","over Link"),6:("BPM of the","Link session"),7:("Blocks not sent,","last minute")}),
    "receive":dict(name="RECEIVE",sub="NETWORK TO SOUND",c="#3dbdf5",rgb=(61,189,245),labels=["ENABLE","LEVEL","CHANNEL","DELAY","ALIGN","STATUS","SUGGESTED","SIGNAL"],out=False,
      notes={6:("Turn to set","Delay to this")}),
-   "receive-details":dict(name="RECEIVE",sub="DETAILS",c="#3dbdf5",rgb=(61,189,245),labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE"],out=False,page=2,
-     notes={0:("Connected","over Link"),1:("BPM of the","Link session"),2:("Packets lost or","late, last minute"),3:("Dropouts,","last minute"),4:("Audio in hand,","lowest"),5:("Sample rate of","the sender")})}
+   "receive-details":dict(name="RECEIVE",sub="DETAILS",c="#3dbdf5",rgb=(61,189,245),labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE","LEFT OUT"],out=False,page=2,
+     notes={0:("Connected","over Link"),1:("BPM of the","Link session"),2:("Packets lost or","late, last minute"),3:("Dropouts,","last minute"),4:("Audio in hand,","lowest"),5:("Sample rate of","the sender"),6:("Skipped by the","sender, last min.")})}
 def svg(w,h,body,scale=1):
     s=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">{body}</svg>'
     return Image.open(io.BytesIO(subprocess.run(["rsvg-convert","-w",str(int(w*scale))],input=s.encode(),capture_output=True,check=True).stdout)).convert("RGBA")
@@ -107,7 +107,7 @@ def preview(key,vals,texts,where):
     return c
 A=preview("send",[("send-switch",1),("send-knob",1),("send-lamp",.5),("signal",.67),("send-knob",.05)],["On","0.0 dB","Sending","Good","Drums","2","120.0","0"],("B1","Adder Kit"))
 B=preview("receive",[("receive-switch",1),("receive-knob",.8),("receive-knob",.13),("receive-knob",.5),("receive-knob",0),("receive-lamp",1),("none",0),("signal",.34)],["On","-3.9 dB","Main - Live","200 ms","Time","Tempo differs","240 ms","Low"],("16","From Live"))
-C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k"],("16","From Live"))
+C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k","60 ms"],("16","From Live"))
 s=Image.new("RGBA",(960,1062),(0,0,0,255)); s.paste(A,(0,0)); s.paste(B,(0,282)); s.paste(C,(0,564))
 for j,key in enumerate(("send","receive")):
     for f,x in (("icon",10),("logo",210)): i=Image.open(pic/f"link-{key}-{f}.png"); s.alpha_composite(i,(x+480*j,852))

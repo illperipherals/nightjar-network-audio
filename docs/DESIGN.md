@@ -12,6 +12,20 @@
 - `Playout.h` plays the audio at a fixed delay behind the session's time, follows small clock differences by resampling, and fades in and out around gaps.
 - Suggested Delay comes from the slowest audio of each of the last 60 seconds plus a margin. It leaves out the 3 worst seconds, and those over 500 ms unless there is hardly anything else. The audio stalls first and the suggestion follows; raising Delay doesn't raise it.
 
+- What the counts mean:
+
+| Count | Meaning |
+|---|---|
+| Lost | Packet numbers that are missing, plus packets that came after a newer one |
+| Left Out | Time the sender skipped although the packet numbers go on. Steps under 10 ms are taken for jitter. Known fault: when the time stamps jump back and forward again, the forward jump counts too |
+| Gaps | Times the sound faded out because audio was missing |
+| `reordered` (log) | Packets that had been counted as missing and came after all, up to 63 places late |
+| `rejected` (log) | Packets in a format that Receive can't play, or from another session |
+| `reconnects` (log) | Audio asked for again on the same peer |
+| `peer_resets` (log) | Fresh Link peers |
+
+- **Fresh connection:** if the chosen channel is there but nothing usable has come for 12 seconds, Receive opens a new Link peer, then again every 60 seconds. Each channel that appears, returns or is newly chosen has the first wait to itself. Silence is audio, so it never triggers this.
+
 Neither plug-in ever sets the session's tempo, start or stop.
 
 ## What we learned about Maschine

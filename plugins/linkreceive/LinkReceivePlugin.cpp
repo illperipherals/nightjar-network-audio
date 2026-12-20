@@ -27,7 +27,7 @@ const FUID kClassId(0x9E1D6A27, 0x53C84B0F, 0x8F42D7A6, 0x1B7CE530);
 
 // Append only. The second page of eight has the details.
 enum Param : ParamID { kEnable, kLevel, kChannel, kDelay, kAlign, kStatus, kSuggested, kSignal,
-                       kDevices, kTempo, kLost, kGaps, kReserve, kRate, kNumParams };
+                       kDevices, kTempo, kLost, kGaps, kReserve, kRate, kLeftOut, kNumParams };
 
 using lab::vst::Display;
 using lab::vst::Scale;
@@ -46,6 +46,7 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Gaps"), STR16("Gaps"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Reserve"), STR16("Reserve"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Stream Rate"), STR16("Rate"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Left Out"), STR16("Left Out"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
 }};
 
 constexpr std::array<const char *, 2> kOffOn = {"Off", "On"};
@@ -55,6 +56,7 @@ constexpr std::array<const char *, 7> kStatuses = {"Off",  "Searching", "Connect
 constexpr std::array<const char *, 4> kSignals = {"None", "Low", "Good", "Clipping"};
 constexpr std::array<const char *, 6> kRates = {"--", "44.1k", "48k", "88.2k", "96k", "Other"};
 constexpr int kReserveStep = 10;   // ms
+constexpr int kLeftOutStep = 10, kMostLeftOut = 5000;   // ms
 constexpr uint32_t kNameMagic = lab::vst::stateMagic('N', 'A', 'M', 'E');
 constexpr uint32_t kMaxName = 256;
 
@@ -77,7 +79,7 @@ public:
         const tresult result = ParamEffect::initialize(context);
         if (result != kResultOk)
             return result;
-        for (ParamID id : {kEnable, kChannel, kAlign, kStatus, kSuggested, kSignal, kDevices, kLost, kGaps, kReserve, kRate})
+        for (ParamID id : {kEnable, kChannel, kAlign, kStatus, kSuggested, kSignal, kDevices, kLost, kGaps, kReserve, kRate, kLeftOut})
             parameters.getParameter(id)->getInfo().stepCount = steps(id);
         addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
         addEventInput(STR16("Event In"), 1);   // makes it an instrument; notes have no effect
@@ -140,7 +142,7 @@ public:
         const int slot = stepOf(normalized(kChannel), steps(kChannel));
         receiver_.setSlot(slot);   // first, or the worker could drop the name with the old slot
         receiver_.pin(slot, name);
-        for (auto *readout : {&status_, &suggested_, &signal_, &devices_, &tempo_, &lost_, &gaps_, &reserve_, &rate_})
+        for (auto *readout : {&status_, &suggested_, &signal_, &devices_, &tempo_, &lost_, &gaps_, &reserve_, &rate_, &leftOut_})
             readout->resend();   // the state put back what they showed when it was saved
         return kResultOk;
     }
@@ -202,6 +204,7 @@ public:
         gaps_.send(receiver_.gaps(), data.inputParameterChanges, data.outputParameterChanges);
         reserve_.send(receiver_.reserve() < 0 ? 0 : 1 + receiver_.reserve() / kReserveStep, data.inputParameterChanges, data.outputParameterChanges);
         rate_.send(rateStep(receiver_.streamRate()), data.inputParameterChanges, data.outputParameterChanges);
+        leftOut_.send(receiver_.leftOut() / kLeftOutStep, data.inputParameterChanges, data.outputParameterChanges);
         if (data.numSamples <= 0 || data.numOutputs < 1 || data.outputs[0].numChannels < 2)
             return kResultOk;
 
@@ -245,6 +248,7 @@ private:
         case kGaps: return linkshared::kMostCounted;
         case kReserve: return 201;   // none, then 0 to 2000 ms
         case kRate: return static_cast<int>(kRates.size()) - 1;
+        case kLeftOut: return kMostLeftOut / kLeftOutStep;
         default: return 0;
         }
     }
@@ -265,6 +269,8 @@ private:
             return linkshared::countText(step);
         if (id == kReserve)
             return step == 0 ? "--" : std::to_string((step - 1) * kReserveStep) + " ms";
+        if (id == kLeftOut)
+            return step * kLeftOutStep >= kMostLeftOut ? "5+ s" : std::to_string(step * kLeftOutStep) + " ms";
         if (id == kRate)
             return kRates[static_cast<size_t>(step)];
         if (id == kSignal)
@@ -307,7 +313,7 @@ private:
     linkshared::Readout status_{kStatus, steps(kStatus)}, suggested_{kSuggested, steps(kSuggested)},
         signal_{kSignal, steps(kSignal)}, devices_{kDevices, steps(kDevices)}, tempo_{kTempo, steps(kTempo)},
         lost_{kLost, steps(kLost)}, gaps_{kGaps, steps(kGaps)}, reserve_{kReserve, steps(kReserve)},
-        rate_{kRate, steps(kRate)};
+        rate_{kRate, steps(kRate)}, leftOut_{kLeftOut, steps(kLeftOut)};
     float gain_ = 1.0f;
 };
 

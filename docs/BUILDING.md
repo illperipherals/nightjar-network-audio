@@ -42,7 +42,9 @@ The plug-ins are then in `dist/`. Install them as the [user guide](USER-GUIDE.md
 scripts/test-mac.sh
 ```
 
-Runs the playout simulation, the status logic, both plug-ins over real Link peers, both as a plug-in host sees them, and Link's own unit tests with our patch. The peers stay inside the Mac on a port of their own.
+Runs the playout simulation, the counts, the status logic, the recovery, a check that the audio code never allocates or locks, both plug-ins over real Link peers, both as a plug-in host sees them, and Link's own unit tests with our patch. The peers stay inside the Mac on a port of their own.
+
+`SANITIZE=thread scripts/test-mac.sh safety` runs the safety test under the thread checker, `SANITIZE=address` under the memory checker.
 
 `tests/mac/stress_close.cpp` closes many peers at Link's rescan. It isn't part of the script.
 

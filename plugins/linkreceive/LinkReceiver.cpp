@@ -37,7 +37,7 @@ void normalPriority()
 
 struct LinkReceiver::Engine
 {
-    explicit Engine(double bpm) : link(bpm, kPeerName) {}
+    Engine(double bpm, std::atomic<uint64_t> &all) : allRejected(all), link(bpm, kPeerName) {}
 
     void subscribe(const ableton::ChannelId &id)
     {
@@ -59,19 +59,24 @@ struct LinkReceiver::Engine
     }
 
     // Link's thread
+    void reject()
+    {
+        unusable.fetch_add(1, std::memory_order_relaxed);
+        allRejected.fetch_add(1, std::memory_order_relaxed);
+    }
     void receive(const ableton::LinkAudioSource::BufferHandle &b, uint32_t stream)
     {
         received.fetch_add(1, std::memory_order_relaxed);
         const auto &info = b.info;
         if (info.numChannels < 1 || info.numChannels > 2 || info.numFrames == 0 || info.sampleRate < 8000
             || info.sampleRate > 192000) {
-            unusable.fetch_add(1, std::memory_order_relaxed);
+            reject();
             return;
         }
         const auto state = link.captureAppSessionState();
         const auto beat = info.beginBeats(state, kQuantum);
         if (!beat) {
-            unusable.fetch_add(1, std::memory_order_relaxed);   // from another session
+            reject();   // from another session
             return;
         }
         const double micros = static_cast<double>(state.timeAtBeat(*beat, kQuantum).count());
@@ -100,6 +105,7 @@ struct LinkReceiver::Engine
 
     Playout playout;   // before `link`: the callback must not outlive it
     std::atomic<uint64_t> received{0}, unusable{0};
+    std::atomic<uint64_t> &allRejected;
     std::atomic<bool> play{true};
     linkshared::DelayAdvisor advisor;
     ableton::LinkAudio link;
@@ -111,11 +117,14 @@ struct LinkReceiver::Engine
     uint64_t packetsAtSubscribe = 0;
     Clock::time_point openedAt = Clock::now(), subscribedAt, subscribeAfter;
     std::chrono::milliseconds patience{400};
+    bool lasting = true;   // the same channel is there all the time since this peer was opened
     ChannelName playing;
     bool found = false;   // the channel asked for exists
+    ChannelName target;   // and its name
+    Clock::time_point foundAt{};   // since when, without a break
     linkshared::TempoWatch tempo;
-    uint64_t usableSeen = 0, troubleSeen = 0, lostSeen = 0, gapsSeen = 0;
-    linkshared::MinuteCount lostCount, gapCount;
+    uint64_t usableSeen = 0, troubleSeen = 0, lostSeen = 0, gapsSeen = 0, leftOutSeen = 0;
+    linkshared::MinuteCount lostCount, gapCount, leftOutCount;
     Clock::time_point heardAt{}, startedAt{}, troubleAt{};
 
     // Audio thread only
@@ -240,7 +249,7 @@ bool LinkReceiver::process(float *left, float *right, int frames, double delaySe
 
 void LinkReceiver::open(double tempo)
 {
-    owned_ = std::make_unique<Engine>(tempo);
+    owned_ = std::make_unique<Engine>(tempo, rejected_);
     owned_->link.callOnLinkThread([] { normalPriority(); });
     owned_->link.enable(true);
     owned_->link.enableLinkAudio(true);
@@ -268,7 +277,7 @@ void LinkReceiver::close()
         list_.clear();
         listed_ = false;
     }
-    for (auto *value : {&suggested_, &peers_, &lost_, &gaps_, &streamRate_})
+    for (auto *value : {&suggested_, &peers_, &lost_, &gaps_, &leftOut_, &streamRate_})
         value->store(0, std::memory_order_relaxed);
     reserve_.store(-1, std::memory_order_relaxed);
     sessionTempo_.store(0.0, std::memory_order_relaxed);
@@ -300,6 +309,14 @@ void LinkReceiver::choose(const ChannelName &wanted)
     if (!pick)
         pick = find(fits);
 
+    if (pick && (!e.found || !(e.target == nameOf(*pick)))) {
+        if (!e.target.empty())
+            e.lasting = false;
+        e.target = nameOf(*pick);
+        e.foundAt = Clock::now();
+    } else if (!pick && (e.found || Clock::now() - e.openedAt > 10s)) {
+        e.lasting = false;
+    }
     e.found = pick != nullptr;
     if (!pick) {
         if (e.source) {
@@ -323,6 +340,7 @@ void LinkReceiver::choose(const ChannelName &wanted)
         if (e.received.load() == e.packetsAtSubscribe) {
             e.patience = std::min<std::chrono::milliseconds>(e.patience * 2, 5000ms);
             e.unsubscribe();
+            reconnects_.fetch_add(1, std::memory_order_relaxed);
         } else {
             e.packetsAtSubscribe = e.received.load();
             e.subscribedAt = Clock::now();
@@ -379,6 +397,9 @@ void LinkReceiver::updateDetails()   // once a second
     gaps_.store(e.gapCount.update(now, gaps - e.gapsSeen), std::memory_order_relaxed);
     e.lostSeen = lost;
     e.gapsSeen = gaps;
+    const uint64_t leftOut = s.leftOutMicros.load() / 1000;
+    leftOut_.store(e.leftOutCount.update(now, leftOut - e.leftOutSeen), std::memory_order_relaxed);
+    e.leftOutSeen = leftOut;
     const float low = s.minFillMs.load();
     reserve_.store(playing && low < 1e8f ? std::max(0, static_cast<int>(low)) : -1, std::memory_order_relaxed);
     streamRate_.store(playing ? static_cast<int>(s.rate.load()) : 0, std::memory_order_relaxed);
@@ -392,23 +413,25 @@ void LinkReceiver::report()
     const float low = s.minFillMs.exchange(1e9f);
     fprintf(stderr,
             "NightjarReceive: peers=%zu linkTempo=%.3f hostTempo=%.3f rate=%u>%.0f frames=%d latency=%u blocks=%llu "
-            "packets=%llu lost=%llu late=%llu unusable=%llu overflow=%llu dropouts=%llu seeks=%llu resets=%u "
-            "fill_ms=%.1f minfill_ms=%.1f error_us=%.0f subs=%u suggest=%d worst_us=%.1f\n",
+            "packets=%llu lost=%llu late=%llu reordered=%llu leftout_ms=%llu rejected=%llu overflow=%llu dropouts=%llu "
+            "seeks=%llu resets=%u fill_ms=%.1f minfill_ms=%.1f error_us=%.0f reconnects=%d peer_resets=%d suggest=%d "
+            "worst_us=%.1f\n",
             owned_->link.numPeers(), owned_->link.captureAppSessionState().tempo(), hostTempo_.load(), s.rate.load(),
             rate_.load(), lastFrames_.load(), latency_.load(), static_cast<unsigned long long>(blocks_.load()),
             static_cast<unsigned long long>(s.packets.load()), static_cast<unsigned long long>(s.lost.load()),
-            static_cast<unsigned long long>(s.late.load()), static_cast<unsigned long long>(owned_->unusable.load()),
+            static_cast<unsigned long long>(s.late.load()), static_cast<unsigned long long>(s.reordered.load()),
+            static_cast<unsigned long long>(s.leftOutMicros.load() / 1000), static_cast<unsigned long long>(rejected_.load()),
             static_cast<unsigned long long>(owned_->playout.overflow()),
             static_cast<unsigned long long>(s.dropouts.load()), static_cast<unsigned long long>(s.seeks.load()),
             resets_.load(), static_cast<double>(s.fillMs.load()), low > 1e8f ? -1.0 : static_cast<double>(low),
-            1e3 * static_cast<double>(s.errorMs.load()), owned_->streams, suggested_.load(), worstNanos_.exchange(0) / 1000.0);
+            1e3 * static_cast<double>(s.errorMs.load()), reconnects_.load(), peerResets_.load(), suggested_.load(), worstNanos_.exchange(0) / 1000.0);
 }
 
 void LinkReceiver::run()
 {
     normalPriority();
     pthread_setname_np(pthread_self(), "nightjar-recv");
-    bool refused = false, missing = false;   // missing: the stream ended though its channel is there
+    bool refused = false, missing = false;   // missing: no usable audio though the channel is there, also from a new peer
     int tempoWait = 0;
     auto nextReport = Clock::now();
 
@@ -438,15 +461,16 @@ void LinkReceiver::run()
                     nextReport += 1s;
                 }
                 // After a change of this device's address the sender can go on sending to the old
-                // one. A new peer, with a new id, is not mixed up with the old one.
+                // one. A new peer, with a new id, is not mixed up with the old one. A channel that comes
+                // back, or another one, has the whole wait to itself, whatever was heard before.
                 const auto now = Clock::now();
-                const bool heard = owned_->heardAt != Clock::time_point{};
-                if (heard && now - owned_->heardAt < 1s)
+                if (now - owned_->heardAt < 1s || !owned_->lasting)
                     missing = false;
-                if (owned_->current && (heard || missing)
-                    && now - (heard ? owned_->heardAt : owned_->openedAt) > (missing ? 60s : 12s)) {
-                    fprintf(stderr, "NightjarReceive: the stream is gone, connecting afresh\n");
+                const auto since = std::max(owned_->heardAt, owned_->foundAt);
+                if (owned_->current && now - since > (missing ? waits.next : waits.first)) {
+                    fprintf(stderr, "NightjarReceive: no usable audio, connecting afresh\n");
                     missing = true;
+                    peerResets_.fetch_add(1, std::memory_order_relaxed);
                     close();   // and open again in the next round
                 }
             }

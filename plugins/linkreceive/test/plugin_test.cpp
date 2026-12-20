@@ -30,12 +30,13 @@ using namespace Steinberg::Vst;
 using namespace std::chrono;
 FUnknown *newSend();   // plugin_test_send.cpp
 FUnknown *newReceive();
+extern "C" { void guardEnter(); void guardLeave(); int guardCount(); void guardPrint(); }   // tests/mac/realtime_guard.cpp
 static int bad = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); ++bad; } } while (0)
 
 struct Host {
     IPtr<IComponent> component; FUnknownPtr<IAudioProcessor> audio{nullptr}; FUnknownPtr<IEditController> edit{nullptr};
-    ParameterChanges in{32}, out{32}; float a[2][128]{}, b[2][128]{}; bool effect; std::vector<double> value = std::vector<double>(32, 0.); double tempo = 120;
+    ParameterChanges in{32}, out{32}; float a[2][128]{}, b[2][128]{}; bool effect; unsigned counted = 0; std::vector<double> value = std::vector<double>(32, 0.); double tempo = 120;
     Host(FUnknown *u, bool fx) : effect(fx)
     {
         IComponent *c = nullptr; u->queryInterface(IComponent::iid, reinterpret_cast<void **>(&c)); u->release(); component = owned(c);
@@ -54,7 +55,9 @@ struct Host {
         float *pi[2] = {a[0], a[1]}, *po[2] = {b[0], b[1]}; AudioBusBuffers bi, bo; bi.numChannels = bo.numChannels = 2; bi.channelBuffers32 = pi; bo.channelBuffers32 = po;
         ProcessData d; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = 128; d.numInputs = effect; d.numOutputs = 1; d.inputs = effect ? &bi : nullptr; d.outputs = &bo;
         d.inputParameterChanges = &in; d.outputParameterChanges = &out; d.processContext = &c;
-        out.clearQueue(); audio->process(d); in.clearQueue();
+        // Every fourth block without the host's lists, which allocate, and watched by the guard
+        const bool watched = in.getParameterCount() == 0 && ++counted % 4 == 0; if (watched) d.outputParameterChanges = nullptr;
+        out.clearQueue(); if (watched) guardEnter(); audio->process(d); if (watched) guardLeave(); in.clearQueue();
         for (int32 i = 0; i < out.getParameterCount(); ++i) { auto *q = out.getParameterData(i); int32 o; ParamValue v; q->getPoint(q->getPointCount() - 1, o, v); value[q->getParameterId()] = v; }
     }
     std::string text(ParamID id) { String128 s; char t[128]; edit->getParamStringByValue(id, value[id], s); UString(s, 128).toAscii(t, 128); return t; }
@@ -64,9 +67,9 @@ static IPtr<MemoryStream> save(Host &h) { auto s = owned(new MemoryStream); h.co
 int main()
 {
     enum { Enable, Level, Status, Signal, Name, Devices, Tempo, Skipped };
-    enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate };
+    enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate, LeftOut };
     Host tx(newSend(), true), tx2(newSend(), true); Host rx(newReceive(), false);
-    CHECK(tx.edit->getParameterCount() == 8); CHECK(rx.edit->getParameterCount() == 14);
+    CHECK(tx.edit->getParameterCount() == 8); CHECK(rx.edit->getParameterCount() == 15);
 #ifdef __APPLE__
     {   // as a host's audio thread: 128 frames at 48 kHz
         mach_timebase_info_data_t b; mach_timebase_info(&b); const auto ms = [&](double v) { return uint32_t(v * 1e6 * b.denom / b.numer); };
@@ -114,16 +117,28 @@ int main()
     CHECK(run(20, [&] { return rx.text(Suggested) != "--"; }));
     run(1, nullptr); rx.turn(Suggested, rx.value[Suggested]); run(.1, nullptr); CHECK(rx.value[Delay] == before);
     printf("this computer ran up to %.0f ms late, a thread of normal priority up to %.0f ms\n", worst, held.load()); printf("suggested %s, delay %s, devices %s, tempo %s, lost %s, gaps %s, reserve %s, rate %s\n", rx.text(Suggested).c_str(), rx.text(Delay).c_str(), rx.text(RDevices).c_str(), rx.text(RTempo).c_str(), rx.text(Lost).c_str(), rx.text(Gaps).c_str(), rx.text(Reserve).c_str(), rx.text(Rate).c_str());
-    CHECK(rx.text(RTempo) == "120.0" && rx.text(Rate) == "48k" && rx.text(RDevices) != "0" && rx.text(Reserve) != "--");
+    CHECK(rx.text(RTempo) == "120.0" && rx.text(Rate) == "48k" && rx.text(RDevices) != "0" && rx.text(Reserve) != "--" && rx.text(LeftOut).ends_with(" ms"));
     const std::string advised = rx.text(Suggested); rx.turn(Suggested, rx.value[Suggested] + .02); rx.block();
     CHECK(rx.text(Suggested) == advised); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
     printf("after a turn: suggested %s, delay %s\n", advised.c_str(), rx.text(Delay).c_str());
-    // states: the new ones, and one of 0.3.0, which had four parameters on Send
+    {   // what the new readout says, and that the user can't set it
+        const double keep = rx.value[LeftOut]; rx.value[LeftOut] = 0; CHECK(rx.text(LeftOut) == "0 ms"); rx.value[LeftOut] = 13. / 500; CHECK(rx.text(LeftOut) == "130 ms"); rx.value[LeftOut] = 1; CHECK(rx.text(LeftOut) == "5+ s");
+        rx.value[LeftOut] = keep; rx.turn(LeftOut, .9); run(.1, nullptr); CHECK(rx.value[LeftOut] < .5);
+    }
+    {   // a state of 0.5.2, without Left Out: 14 entries of 12 bytes after the 12 of the head, then the channel's name
+        rx.turn(Level, .6); run(.1, nullptr); auto now = save(rx); const std::string s(now->getData(), size_t(now->getSize())); CHECK(uint8_t(s[8]) == 15);
+        std::string old = s.substr(0, 12 + 14 * 12) + s.substr(12 + 15 * 12); old[8] = 14; MemoryStream m(old.data(), TSize(old.size()));
+        const double delay = rx.value[Delay]; rx.turn(Level, .1); rx.turn(Delay, .9); run(.1, nullptr); CHECK(rx.component->setState(&m) == kResultOk);
+        CHECK(std::fabs(rx.edit->getParamNormalized(Level) - .6) < 1e-6 && std::fabs(rx.edit->getParamNormalized(Delay) - delay) < 1e-6);
+        rx.value[Delay] = delay; rx.value[Level] = .6; run(.5, nullptr); CHECK(rx.text(Channel) == "Drums - Maschine+" && rx.text(Rate) == "48k");
+    }
+    // states: the new ones
     tx.turn(Level, .5); run(.1, nullptr); auto state = save(tx); tx2.component->setState(state); CHECK(std::fabs(tx2.edit->getParamNormalized(Level) - .5) < 1e-6);
     CHECK(std::fabs(tx2.edit->getParamNormalized(Name) - 1. / 19) < 1e-6);
     auto rs = save(rx); CHECK(rx.component->setState(rs) == kResultOk); run(.5, nullptr); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
     CHECK(wrong == 0); printf("local sound: %ld of %ld blocks changed\n", wrong, 2 * k);
     tx.turn(Enable, 0); tx2.turn(Enable, 0); rx.turn(Enable, 0); run(1, nullptr); CHECK(tx.text(Status) == "Off" && rx.text(RStatus) == "Off" && rx.text(Suggested) == "--");
     over = true; plain.join();
+    printf("forbidden calls in process(): %d\n", guardCount()); guardPrint(); CHECK(guardCount() == 0);
     puts(bad ? "plug-in test FAILED" : "plug-in test passed"); return bad;
 }

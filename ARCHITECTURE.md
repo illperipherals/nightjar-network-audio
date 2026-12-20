@@ -2,7 +2,7 @@
 
 You are reading a self-contained description of a working C++20 project. Use it to understand the design before you read or change code. Where this brief and the code disagree, the code is right.
 
-- **Source:** https://github.com/illperipherals/nightjar-network-audio (public), described at commit `cf7325a` (0.5.2 plus a build check and a documentation fix), a prototype, December 2026
+- **Source:** https://github.com/illperipherals/nightjar-network-audio (public), version 0.5.3 in development, a prototype, December 2026. The released version is 0.5.2
 - **Licence:** plug-ins GPL-2.0-or-later (they contain Ableton Link); `panel/` Apache-2.0; logos excluded (`NOTICE.md`)
 
 Statements are marked **[code]** (read from the source), **[measured]** (seen on real hardware, one device and one network) or **[inferred]** where that matters.
@@ -126,7 +126,7 @@ Details:
 **Recovery**
 - No packets after subscribing: unsubscribe and try again after 400 ms, doubling up to 5 s. Once packets have come, the wait is 2 s. This counts **all** packets, also unusable ones (wrong format or another session).
 - Wait 100 ms between unsubscribing and subscribing, because Link sends the stop request late and it could end the new subscription.
-- **Usable** audio played before and then stopped for 12 s, although the channel exists: close the whole Link peer and open a new one. If that doesn't help, try again every 60 s. A first connection that never delivered usable audio only gets the retry above.
+- No **usable** audio for 12 s although the channel exists: close the whole Link peer and open a new one. If that doesn't help, try again every 60 s. The wait counts from the last usable audio or from when the channel was found, whichever is later, so a channel that returns or is newly chosen has the first wait to itself. Success clears the history. Up to 0.5.2 this needed audio that had played before. Silence is audio.
 
 **Suggested Delay** (`DelayAdvisor`): the worst lateness of each of the last 60 seconds, leaving out stalls over 500 ms as long as at least 10% of the seconds with audio are *not* such stalls, and then the worst 5% of what remains (3 of 60). Then `(need + host extra) x 1.1 + 20 ms`, rounded up to 10 ms, clamped to 20-2,000 ms. It doesn't depend on the delay in use. Turning the parameter applies it.
 
@@ -138,7 +138,7 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 |---|---|---|
 | 0-3 | Enable, Send Level, Status, Signal | Enable, Level, Channel, Delay (20-2,000 ms, default 200) |
 | 4-7 | Channel Name, Devices, Link Tempo, Skipped | Align, Status, Suggested Delay, Signal |
-| 8-13 | | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate |
+| 8-14 | | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
 
 - **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
 - **State.** Magic numbers `MPLS` (Send) and `MPLR` (Receive), version 1. Receive appends magic `NAME`, the peer name and the channel name, each with a length and at most 256 bytes. Older states without it still load.
@@ -164,11 +164,11 @@ Known and not fixed: joining sometimes takes about 5 seconds.
 ## 10. Build and test
 
 - `scripts/setup.sh` fetches and patches the sources. `scripts/build.sh` cross-compiles in a Docker image made from NI's SDK and runs the VST3 validator (47 of 47 for each). Output: `dist/*.vst3`.
-- `scripts/test-mac.sh [playout watch names feature plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature` and `plugin` alone; they are sensitive to timing.
+- `scripts/test-mac.sh [playout counts watch names feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
 - `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
 - `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
 
-Both plug-ins log one line a second to stderr, which lands in the device's `maschine` journal. Useful fields: Send `committed`, `idle`, `resets`, `worst_us`; Receive `lost`, `late`, `dropouts`, `seeks`, `minfill_ms`, `suggest`, `worst_us`.
+Both plug-ins log one line a second to stderr, which lands in the device's `maschine` journal. Useful fields: Send `committed`, `idle`, `resets`, `worst_us`; Receive `lost`, `late`, `reordered`, `leftout_ms`, `rejected`, `dropouts`, `seeks`, `reconnects`, `peer_resets`, `minfill_ms`, `suggest`, `worst_us`.
 
 ## 11. Evidence and known limits
 

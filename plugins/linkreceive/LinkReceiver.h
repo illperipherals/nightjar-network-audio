@@ -2,6 +2,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
@@ -35,6 +36,14 @@ class LinkReceiver
 public:
     static constexpr int kSlots = 16;
 
+    /// How long a channel may be there without usable audio before Receive opens a new Link peer: the
+    /// first time, and each time after that. Only tests change them.
+    struct Waits
+    {
+        std::chrono::milliseconds first, next;
+    };
+    static inline Waits waits{std::chrono::seconds(12), std::chrono::seconds(60)};
+
     LinkReceiver();
     ~LinkReceiver();
     LinkReceiver(const LinkReceiver &) = delete;
@@ -62,9 +71,14 @@ public:
     int peers() const { return peers_.load(std::memory_order_relaxed); }
     int lost() const { return lost_.load(std::memory_order_relaxed); }
     int gaps() const { return gaps_.load(std::memory_order_relaxed); }
+    int leftOut() const { return leftOut_.load(std::memory_order_relaxed); }   // ms that the sender skipped
     int reserve() const { return reserve_.load(std::memory_order_relaxed); }   // ms, lowest of the last second; -1: nothing plays
     int streamRate() const { return streamRate_.load(std::memory_order_relaxed); }   // Hz
     double sessionTempo() const { return sessionTempo_.load(std::memory_order_relaxed); }
+    // Since start(), for the log and the tests
+    uint64_t rejected() const { return rejected_.load(std::memory_order_relaxed); }     // packets: format, or another session
+    int reconnects() const { return reconnects_.load(std::memory_order_relaxed); }      // audio asked for again
+    int peerResets() const { return peerResets_.load(std::memory_order_relaxed); }      // new Link peers
     bool process(float *left, float *right, int frames, double delaySeconds, Align align);
 
 private:
@@ -88,7 +102,9 @@ private:
     std::atomic<bool> enabled_{false}, inProcess_{false};
     std::atomic<int> slot_{0};
     std::atomic<Status> status_{Status::Off};
-    std::atomic<int> suggested_{0}, peers_{0}, lost_{0}, gaps_{0}, reserve_{-1}, streamRate_{0};
+    std::atomic<int> suggested_{0}, peers_{0}, lost_{0}, gaps_{0}, leftOut_{0}, reserve_{-1}, streamRate_{0};
+    std::atomic<uint64_t> rejected_{0};
+    std::atomic<int> reconnects_{0}, peerResets_{0};
     std::atomic<double> sessionTempo_{0.0};
     std::atomic<Engine *> engine_{nullptr};
     std::unique_ptr<Engine> owned_;   // worker thread only

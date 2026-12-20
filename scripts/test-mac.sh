@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and runs the tests on a Mac. Needs Xcode's command line tools and scripts/setup.sh.
 # The peers of these tests stay inside this computer and use a port of their own: they don't meet Live or a Maschine+.
-#   scripts/test-mac.sh [playout watch names feature plugin link]     default: all
+#   scripts/test-mac.sh [playout counts watch names feature recovery safety plugin link]     default: all
 . "$(dirname "$0")/common.sh"
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
@@ -15,16 +15,33 @@ for f in linksend/LinkSender.h linksend/LinkSender.cpp linkreceive/LinkReceiver.
 done
 
 playout() { "${CXX[@]}" -std=c++20 linkreceive/test/playout_test.cpp -o "$OUT/playout"; "$OUT/playout"; }
+counts() { "${CXX[@]}" -std=c++20 linkreceive/test/count_test.cpp -o "$OUT/counts"; "$OUT/counts"; }
 watch() { "${CXX[@]}" -std=c++20 linkshared/test/watch_test.cpp -o "$OUT/watch"; "$OUT/watch"; }
 feature() {
     "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/feature_test.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp -o "$OUT/feature"
     "$OUT/feature" 2> "$OUT/feature.log"
+}
+guard() { "${CXX[@]}" -std=c++20 -dynamiclib "$REPO/tests/mac/realtime_guard.cpp" -install_name "$OUT/guard.dylib" -o "$OUT/guard.dylib"; }
+# SANITIZE=thread or address: with that checker instead of the guard
+safety() {
+    if [ -n "${SANITIZE:-}" ]; then
+        "${CXX[@]}" -std=c++20 "${NET[@]}" -fsanitize="$SANITIZE" -DWITHOUT_GUARD linkreceive/test/safety_test.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp -o "$OUT/safety_$SANITIZE"
+        "$OUT/safety_$SANITIZE" 2> "$OUT/safety_$SANITIZE.log"; return
+    fi
+    guard
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/safety_test.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp "$OUT/guard.dylib" -o "$OUT/safety"
+    "$OUT/safety" 2> "$OUT/safety.log"
+}
+recovery() {
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/recovery_test.cpp linkreceive/LinkReceiver.cpp -o "$OUT/recovery"
+    "$OUT/recovery" 2> "$OUT/recovery.log"
 }
 names() {
     "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/name_test.cpp linksend/LinkSender.cpp -o "$OUT/names"; "$OUT/names" 2> "$OUT/names.log"
 }
 plugin() {
     local V=$WORK/vst3sdk N=$WORK/ni/common
+    guard
     if [ ! -d "$V" ]; then
         git -c advice.detachedHead=false clone -q --depth 1 --branch $VST3_TAG https://github.com/steinbergmedia/vst3sdk.git "$V"
         git -C "$V" submodule -q update --init --depth 1 base cmake pluginterfaces public.sdk
@@ -36,9 +53,9 @@ plugin() {
         public.sdk/source/vst/{vstinitiids,vstbus,vstparameters,vstcomponent,vstcomponentbase,vstaudioeffect,vstsinglecomponenteffect}.cpp \
         public.sdk/source/vst/hosting/{hostclasses,parameterchanges,pluginterfacesupport}.cpp public.sdk/source/vst/utility/stringconvert.cpp) |
         xargs -P 4 -n 1 bash -c 'o=$OUT/vst/$(basename "$1" .cpp).o; [ -f "$o" ] || xcrun clang++ -isysroot "$SDK" -std=c++20 -O1 -DRELEASE=1 -w -I"$V" -c "$V/$1" -o "$o"' _
-    "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.2"' -framework CoreFoundation \
+    "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.3"' -framework CoreFoundation \
         linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp \
-        "$N"/vst/{ParamEffect,ParamTable,State}.cpp "$OUT"/vst/*.o -o "$OUT/plugin"
+        "$N"/vst/{ParamEffect,ParamTable,State}.cpp "$OUT"/vst/*.o "$OUT/guard.dylib" -o "$OUT/plugin"
     "$OUT/plugin" 2> "$OUT/plugin.log"
 }
 # Link's own unit tests, with our changes. Two programs: both parts of Link have a test case named "PeerGateways".
@@ -61,6 +78,6 @@ link() {
         xcrun clang++ -isysroot "$SDK" "${o[@]}" -o "$OUT/link_$part"; echo "Link, $part:"; "$OUT/link_$part" | tail -n 3
     done
 }
-[ $# -gt 0 ] || set -- playout watch names feature plugin link
+[ $# -gt 0 ] || set -- playout counts watch names feature recovery safety plugin link
 for t in "$@"; do echo "== $t"; $t; done
 echo "All passed"

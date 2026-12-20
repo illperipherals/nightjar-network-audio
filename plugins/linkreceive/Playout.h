@@ -36,7 +36,10 @@ public:
 
     struct Stats   // written by the audio thread
     {
-        std::atomic<uint64_t> packets{0}, lost{0}, late{0}, dropouts{0}, seeks{0};
+        std::atomic<uint64_t> packets{0}, lost{0}, dropouts{0}, seeks{0};
+        std::atomic<uint64_t> late{0};           // came after a newer one, or twice, and were not used
+        std::atomic<uint64_t> reordered{0};      // of those: had been taken for lost. So they count in `lost` too
+        std::atomic<uint64_t> leftOutMicros{0};  // time that the sender skipped although no packet is missing
         std::atomic<float> fillMs{0}, minFillMs{1e9f}, errorMs{0};
         std::atomic<uint32_t> rate{0};
     };
@@ -129,6 +132,7 @@ private:
     static constexpr double kSeekSeconds = 0.010;        // further off than this: fade, jump, fade
     static constexpr double kPullSeconds = 1.0, kMaxTrim = 0.003;   // closer: bend the speed, 5 cents at most
     static constexpr double kBreakMicros = 20000.0;
+    static constexpr double kHoleMicros = 10000.0;       // a smaller step may be jitter of the time stamps
     static constexpr std::array<double, 3> kCutoff = {1.0, 0.91, 0.48};
     using Table = std::array<float, (kPhases + 1) * kTaps>;
 
@@ -191,14 +195,22 @@ private:
             end_ = start;
             offset_ = p.micros - 1e6 * static_cast<double>(start) / rate_;
             settled_ = 0.0;
+            seen_ = ~uint64_t{0};   // what came before the stream is not missed
             env_ = 0.0f;
             seeking_ = switching_ = falling_ = false;
         } else {
             if (p.count <= count_) {
                 stats.late.fetch_add(1, std::memory_order_relaxed);
+                if (const uint64_t back = count_ - p.count; back < 64 && (seen_ >> back & 1) == 0) {
+                    seen_ |= uint64_t{1} << back;
+                    stats.reordered.fetch_add(1, std::memory_order_relaxed);
+                }
                 return;
             }
             const uint64_t missing = p.count - count_ - 1;
+            seen_ = missing < 63 ? seen_ << (missing + 1) | 1 : 1;
+            if (const double skipped = p.micros - next_; missing == 0 && skipped > kHoleMicros)
+                stats.leftOutMicros.fetch_add(static_cast<uint64_t>(skipped), std::memory_order_relaxed);
             const int64_t expected = std::llround((p.micros - offset_) * rate_ / 1e6);
             const double ahead = static_cast<double>(expected - end_) / rate_ * 1e6;
             if (missing > 0) {
@@ -221,6 +233,7 @@ private:
         }
         count_ = p.count;
         frames_ = p.frames;
+        next_ = p.micros + 1e6 * p.frames / rate_;
         for (int i = 0; i < p.frames; ++i) {
             const auto at = static_cast<size_t>(wrap(end_ + i));
             const float l = static_cast<float>(p.samples[static_cast<size_t>(2 * i)]) / 32768.0f;
@@ -287,6 +300,8 @@ private:
     uint32_t stream_ = 0;
     double rate_ = 48000.0;
     uint64_t count_ = 0;
+    uint64_t seen_ = 0;      // bit n: packet count_ - n came
+    double next_ = 0.0;      // the time stamp that the next packet should have
     int frames_ = 0;
     int64_t end_ = 0;        // the frame after the newest one
     double offset_ = 0.0;    // host time of frame 0

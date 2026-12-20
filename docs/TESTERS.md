@@ -85,7 +85,7 @@ Does it happen again?
 
 Receive's readings at that moment
   Delay / Suggested Delay:
-  Lost / Gaps / Reserve (second page):
+  Lost / Gaps / Reserve / Left Out (second page):
 
 Live's Settings > Link at that moment
   Latency / Buffered for the Maschine+:

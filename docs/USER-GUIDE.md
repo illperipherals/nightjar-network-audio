@@ -85,6 +85,7 @@ The second page has the details. Press the **right arrow** page button to see it
 | Gaps | Dropouts in the last minute |
 | Reserve | Lowest amount of audio in hand. Near 0 means Delay is too short |
 | Stream Rate | Sample rate of the sender |
+| Left Out | From 0.5.3: how much audio the sender skipped in the last minute, in ms. Nothing was lost on the network, so a longer Delay doesn't help. It can read far too high for a minute when the session's time jumps |
 
 You can use several Receives at once, one for each channel you want to hear. Receive plays without any notes or patterns, and keeps playing when you press Stop. Your project remembers the chosen channel by name, so it reconnects when that device comes back. Until then the channel shows as **Offline:** and its name.
 
@@ -193,12 +194,12 @@ You need Live 12.4 or later. Live 12 Lite works.
 | The other device doesn't list the Send | Enable is on, and both devices are on the same network |
 | Receive is silent | Look at Status, then Signal. None: check the sender. Good: check Level and the sound's own level and mute |
 | A channel shows "Offline: ..." | That device isn't sending now. Start it, or choose another channel or Auto |
-| Audio stops and Receive says Connecting | The Maschine+ may have got a new network address. Receive connects again by itself after about 12 seconds. If it doesn't, turn Enable off and on. If it happens often, use a cable, or reserve a fixed address for the Maschine+ in your router |
+| Audio stops and Receive says Connecting | The Maschine+ may have got a new network address. Receive connects again by itself after about 12 seconds, then tries every minute. If it doesn't, turn Enable off and on. If it happens often, use a cable, or reserve a fixed address for the Maschine+ in your router |
 | Status looks out of date on the plug-in page | Press PANEL. If it differs there, the panel is right |
 | Status says Tempo differs | See "Tempo differs" above |
 | The channel list looks out of date | Names only appear while Enable is on. If they still look old, try leaving the plug-in's page and opening it again (not confirmed on the device) |
 | Gaps or crackles | Move closer to the router or use a cable. Let it run a minute and set Delay to Suggested Delay or higher. That helps when audio arrives late, but not when Wi-Fi loses it. On a bad connection, sending itself can pause, and no delay covers that |
-| Gaps, though Lost stays at 0 and Reserve stays well above 0 | The sender left audio out, so a longer Delay does not help. Closing other busy programs on that computer may help (not confirmed). A larger Buffer Size in Live made no difference in one test |
+| Gaps, though Lost stays at 0 and Reserve stays well above 0. From 0.5.3, Left Out shows it | The sender left audio out, so a longer Delay does not help. Closing other busy programs on that computer may help (not confirmed). A larger Buffer Size in Live made no difference in one test |
 | Live's Link button turns red and the Maschine+ breaks up in Live | Live is missing audio. Under Settings > Link, raise Latency to 300 ms or more. If that doesn't help, or Buffered stays at 0 ms for the Maschine+, Live itself may be overloaded. Open an empty Live Set with only the Maschine+ track. If that is clean, look for a heavy plug-in in your own Set: in one test, closing a single instrument plug-in fixed it. Freezing its track can help too |
 | A Mac is in the session and needs a long Delay on Wi-Fi | AirDrop, AirPlay and similar features can pause the Mac's Wi-Fi about twice a second. Connect the Mac by cable. To test on Wi-Fi, run `sudo ifconfig awdl0 down` in Terminal; `up` instead of `down` switches it back. AirDrop, AirPlay and Sidecar may not work meanwhile |
 | The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |
