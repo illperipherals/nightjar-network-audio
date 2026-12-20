@@ -57,16 +57,16 @@ local LAMPS = {
 local DETAILS = { nightjarreceive = "nightjarreceivedetails" }
 
 -- The level meter shows what Maschine measures at the output of the sound, the group or the master the plug-in is on
-local METER_X, METER_Y = 200, 72    -- on the right display, below the head row
-local METER_TITLE_Y = 52             -- its title says which of the three it is
+local METER_X, METER_Y = 136, 67     -- on the right display, below the head row
+local METER_TITLE_X, METER_TITLE_Y = 20, 66 -- in front of it: its title says which of the three it is
 local METER_RANGE = 60              -- dB
 
 -- One row in the format of Maschine's own info bar (InfoBarStudio.lua, InfoBar.txt): the number of the sound or the
 -- group on a tile of its colour, its name in that colour, and the CPU load. On the left display, below the head row.
 local INFO_Y = 15
-local NUMBER_X, NAME_X = 234, 264
-local CPU_X, CPU_TITLE_X = 386, 436
-local PAGE_X, PAGE_Y = 176, 41      -- behind the subtitle, for a plug-in with more than one page
+local NUMBER_X, NAME_X = 230, 260
+local CPU_X, CPU_TITLE_X = 384, 433
+local PAGE_X, PAGE_Y = 402, 66      -- at the end of the subtitle's row, for a plug-in with more than one page
 local CPU_TICKS = 24                -- about twice a second; a multiple of POLL_TICKS
 local ATTR_HIGH = NI.UTILS.Symbol("high")
 
@@ -285,7 +285,7 @@ function PanelPage:placeWidgets()
     end
 
     self.Meter:setPos(METER_X, HEAD_HEIGHT + METER_Y)
-    self.MeterTitle:setPos(METER_X, HEAD_HEIGHT + METER_TITLE_Y)
+    self.MeterTitle:setPos(METER_TITLE_X, HEAD_HEIGHT + METER_TITLE_Y)
     self.PageNumber:setPos(PAGE_X, HEAD_HEIGHT + PAGE_Y)
     self.WhereNumber:setPos(NUMBER_X, HEAD_HEIGHT + INFO_Y)
     self.WhereName:setPos(NAME_X, HEAD_HEIGHT + INFO_Y + 3)

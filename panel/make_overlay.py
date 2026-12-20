@@ -36,20 +36,22 @@ CONTROL_PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua"
 # The panels. The key is the plug-in's name as Maschine shows it, in lower case, letters and digits only.
 #   background: <name>-left.png and <name>-right.png, 480 x 237 each
 #   knobs:      the strip of each of the eight knobs, FRAMES frames of FRAME x FRAME pixels
-#   text:       the colour of the value texts
+#   turn:       the numbers of the knobs that change something. Their values are brass, readings are cream
 PANELS = {
     "nightjarsend": {"background": "link-send",
-                  "knobs": ["link-send-switch", "link-send-knob", "link-send-lamp", "link-signal", "link-send-knob"]
+                  "knobs": ["link-switch", "link-knob", "link-send-lamp", "link-signal", "link-knob"]
                            + ["link-none"] * 3,
-                  "text": "rgb(255, 176, 74)"},
+                  "turn": {1, 2, 5}},
     "nightjarreceive": {"background": "link-receive",
-                     "knobs": ["link-receive-switch"] + ["link-receive-knob"] * 4
+                     "knobs": ["link-switch"] + ["link-knob"] * 4
                               + ["link-receive-lamp", "link-none", "link-signal"],
-                     "text": "rgb(61, 189, 245)"},
+                     "turn": {1, 2, 3, 4, 5, 7}},
     # The second page of a plug-in's parameters (DETAILS in PanelPage.lua), not a plug-in of its own
     "nightjarreceivedetails": {"background": "link-receive-details", "knobs": ["link-none"] * 8,
-                            "text": "rgb(61, 189, 245)", "page": True},
+                            "turn": set(), "page": True},
 }
+
+BRASS, CREAM, LABEL = "rgb(255, 195, 106)", "rgb(241, 231, 204)", "rgb(193, 195, 173)"   # as in design.py
 
 # Page ids that exist in Maschine and that no page of Maschine+ uses. The first one that the controller script does
 # not register yet is taken, so the PANEL page works next to other added pages.
@@ -98,9 +100,9 @@ css += ["}", "",
         "Label.PanelBackground", "{", "    width: 480;", "    height: 237;", "}", "",
         "Label.PanelKnob", "{", f"    width: {FRAME};", f"    height: {FRAME};", "}", "",
         "Label.PanelValue", "{", "    width: 108;", "    height: 24;", "    font-name: $fontPragmatica;",
-        "    font-size: 15;", "    foreground-color: rgb(255, 255, 255);", "    horizontal-alignment: center;",
+        "    font-size: 15;", "    foreground-color: " + CREAM + ";", "    horizontal-alignment: center;",
         "    vertical-alignment: center;", "}", ""]
-css += ["Label.PanelMeter", "{", "    width: 264;", "    height: 14;", f'    image: url("{PICTURES}link-meter.png");',
+css += ["Label.PanelMeter", "{", "    width: 330;", "    height: 15;", f'    image: url("{PICTURES}link-meter.png");',
         f"    animations: {FRAMES};", "}", ""]
 # the row in the format of Maschine's own info bar: the values of stylesheets/Shared/HW/MaschineStudio/Panels/InfoBar.txt
 def info(name, width, height, size, align, vertical, *colors):
@@ -111,9 +113,9 @@ css += info("PanelWhereNumber", 24, 24, 13, "center", "center", "background-colo
 css += info("PanelWhereName", 118, 18, 14, "left", "bottom", "foreground-color-palette: 1", "foreground-color: $colorWhite")
 css += info("PanelCpu", 46, 18, 14, "right", "bottom", "foreground-color: $colorWhite")
 css += info("PanelCpuTitle", 28, 16, 11, "right", "bottom", "foreground-color: $colorWhite50")
-css += info("PanelPageNumber", 60, 16, 11, "left", "bottom", "foreground-color: $colorWhite50")
-css += info("PanelMeterTitle", 170, 16, 11, "left", "bottom", "foreground-color: rgb(196, 194, 222)")
-css += ["Label.PanelCpu[high=yes] { foreground-color: rgb(255, 70, 80); }", "",
+css += info("PanelPageNumber", 60, 16, 11, "right", "bottom", f"foreground-color: {LABEL}")
+css += info("PanelMeterTitle", 112, 16, 11, "left", "bottom", f"foreground-color: {LABEL}")
+css += ["Label.PanelCpu[high=yes] { foreground-color: rgb(240, 76, 64); }", "",
         "// Long values in a smaller size, so that they fit the value window",
         "// (a rule with a font size needs the font name too, or Maschine falls back to a pixel font)",
         "Label.PanelValue[size=medium] { font-name: $fontPragmatica; font-size: 13; }",
@@ -131,7 +133,8 @@ for key, panel in PANELS.items():
         # no animation-index here: a rule this specific would win over the [frame=...] rules below
         css += [f"Label#PanelKnob{index}[panel={key}]", "{", f'    image: url("{PICTURES}{strip}.png");',
                 f"    animations: {FRAMES};", "}", ""]
-    css += [f"Label.PanelValue[panel={key}] {{ foreground-color: {panel['text']}; }}", ""]
+    css += [f"Label#PanelValue{n}[panel={key}] {{ foreground-color: {BRASS if n in panel['turn'] else CREAM}; }}"
+            for n in range(1, 9)] + [""]
 css += ["// One rule per frame. Attribute values must be identifiers, hence f0 .. f63."]
 css += [f"Label.PanelKnob[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
 css += [f"Label.PanelMeter[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]

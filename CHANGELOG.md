@@ -1,5 +1,8 @@
 # Changelog
 
+## Not released yet
+- Panels: a new look. Brass is what you can change and the network, cream is a reading, and green, yellow and red are only for lamps and the meter. A small drawing shows where the sound goes, and the level meter is wider.
+
 ## 0.5.3 (December 2026)
 - Receive: connects afresh also when a channel has never delivered usable audio. Before, it did so only if audio had played. The first time after 12 seconds, then every 60.
 - Receive: a channel that comes back after more than 12 seconds no longer loses its new connection at once. It gets the whole wait to itself.
