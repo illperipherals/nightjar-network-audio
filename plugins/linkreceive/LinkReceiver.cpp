@@ -22,6 +22,10 @@ constexpr double kQuantum = 4.0;
 constexpr const char *kPeerName = "Maschine+ Receive";
 constexpr const char *kOwnSender = "Maschine+";   // Nightjar Send: never picked automatically, it could feed back
 
+// receive() numbers the pieces of a buffer as if every buffer had as many. With one piece for the largest that
+// Link can send, which is mono, that holds.
+static_assert(ableton::link_audio::AudioBuffer::kMaxAudioBytes / sizeof(int16_t) <= Packet::kMaxFrames);
+
 double seconds(Clock::time_point t) { return std::chrono::duration<double>(t.time_since_epoch()).count(); }
 
 void normalPriority()

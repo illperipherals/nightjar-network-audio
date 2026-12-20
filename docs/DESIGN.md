@@ -25,7 +25,7 @@ Neither plug-in ever sets the session's tempo, start or stop.
 
 ## Our changes to Link 5.0b4
 
-In `patches/link-5.0b4.patch`, with unit tests:
+In `patches/link-5.0b4.patch`. The first two have unit tests; the third has a stress test, `tests/mac/stress_close.cpp`, that is run by hand:
 
 - **Receiver ID:** a peer that resets takes a new ID but keeps its address. 5.0b4 kept the old ID and refused valid audio for seconds.
 - **Lost requests:** asking for audio is repeated sooner, so one lost packet no longer causes a pause of about 4 seconds.
