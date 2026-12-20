@@ -1,6 +1,6 @@
 # Testing
 
-Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, and has run for 11 minutes on the Maschine+; a build just before it ran for 10 (both marked 0.5.3).** Its recovery has been seen only on the Mac. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
+Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, and has run for 11 minutes on the Maschine+; a build just before it ran for 10 (both marked 0.5.3).** Its recovery works there too, with a test sender. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
 
 ## On the Mac
 
@@ -34,6 +34,7 @@ Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, a
 | 0.5.3, Send and Receive together in a new project, over Wi-Fi, about 10 minutes | Both load and connect to Live, no restart. Receive took at most 83 µs of the 2,667 µs a block lasts. 118 packets lost, 126 gaps. Page 2 of the panel shows Left Out |
 | 0.5.3, Left Out in that run | **Wrong once:** within 12 seconds it added 16.5 s that nobody had left out. The time stamps of Live's audio jumped back and forward again while packets kept arriving: Live was sending old audio (next row but one). Fixed since |
 | 0.5.3 with that fix, 11 minutes on the Maschine+ | Left Out stayed at 0, although Live sent audio that was 20 and 31 s old. No restart, no fresh connection |
+| 0.5.3, recovery on the Maschine+, with a test sender on the Mac over Wi-Fi | Pass. Channel that sends nothing: fresh connection after 12 s and again 60 s later, then sound as soon as the sender began. Same channel sending a rate Receive can't play: fresh connection after 12 s, then sound again. No restart. Not seen: a connection that is really stuck, which only a fresh one cures |
 | Old audio from Live, measured on the Mac: five to eight subscriptions each to three channels of Live 12.4 | Two channels, returns A and B, began with audio from before the last unsubscribe every time, for up to 1.49 s, the length of 128 buffers of 512 frames. Main never did. In a simulation with Delay at 500 ms or less, Receive plays none of it and stays silent until the new audio comes |
 | The same with our own sender on Link 5.0b4 | One old packet of up to 120 frames, then new audio: 7 of 7 times |
 | Opening a saved project with 0.5.2 | Same settings, both directions connect. Suggested Delay rose to 150 ms after a stall and was back at 80 ms about 27 seconds later |
