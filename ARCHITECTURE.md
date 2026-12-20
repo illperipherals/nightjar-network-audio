@@ -1,0 +1,207 @@
+# Nightjar Send / Nightjar Receive: architecture brief for an AI agent
+
+You are reading a self-contained description of a working C++20 project. Use it to understand the design before you read or change code. Where this brief and the code disagree, the code is right.
+
+- **Source:** https://github.com/illperipherals/nightjar-network-audio (public), described at commit `cf7325a` (0.5.2 plus a build check and a documentation fix), a prototype, December 2026
+- **Licence:** plug-ins GPL-2.0-or-later (they contain Ableton Link); `panel/` Apache-2.0; logos excluded (`NOTICE.md`)
+
+Statements are marked **[code]** (read from the source), **[measured]** (seen on real hardware, one device and one network) or **[inferred]** where that matters.
+
+## 1. What it is
+
+Two VST3 plug-ins that carry stereo audio over a local network between a standalone Native Instruments **Maschine+** and other **Ableton Link Audio** peers, such as Ableton Live 12.4.
+
+| | Nightjar Send | Nightjar Receive |
+|---|---|---|
+| VST3 type | Effect (`Fx\|Network`) | Instrument (`Instrument\|Network`); ignores notes |
+| Job | Passes audio through unchanged and publishes a copy as a Link Audio channel | Subscribes to one channel and plays it at a fixed delay |
+| Class ID | `4C5B59032ADE4E68A790B058C40B0E28` | `9E1D6A2753C84B0F8F42D7A61B7CE530` |
+| Link peer name | `Maschine+`, shared by all Sends | `Maschine+ Receive`, one peer for each instance |
+
+**Non-goals, on purpose:** neither plug-in sets the session's tempo, start or stop. Both only read it.
+
+```text
+ Maschine+ (Linux x86-64, real-time kernel)               LAN (UDP)         Other peer (Live, ...)
+
+ sound/group audio -> [Nightjar Send] -> local output
+                           | 16-bit copy + beat time
+                           v
+                     shared Link peer "Maschine+"  ------------------->  Link Audio input
+
+ [Nightjar Receive] <- own Link peer  <-------------------------------  Link Audio channel
+        |              "Maschine+ Receive"
+        v
+ Playout (fixed delay, resampling, fades) -> sound's output
+```
+
+## 2. Platform constraints
+
+- Target: Maschine+ with system 2.4.0 and Maschine 3.7.3, unlocked by its owner. Intel Atom E3940, 4 cores, glibc 2.35 or older ABI.
+- The plug-ins run **inside the Maschine process**. A crash takes Maschine down. They are memory-mapped from the SD card: never replace a file, or remove the card, while a project uses it.
+- Usual format: 48 kHz, blocks of 128 frames, so 2.67 ms per block **[measured]**.
+- Maschine has its **own copy of Ableton Link in the same process**. Ours is isolated with hidden visibility, `-fno-gnu-unique`, `-Bsymbolic` and a version script (`exports.map`). Keep all of these.
+- There is no plug-in window. The user interface is the parameter list, eight to a page, plus an optional Lua front panel (section 8).
+
+## 3. Source map
+
+| Path | Responsibility |
+|---|---|
+| `plugins/linksend/LinkSendPlugin.cpp` | VST3 shell of Send: parameters, state, pass-through, readouts |
+| `plugins/linksend/LinkSender.{h,cpp}` | Send's engine: shared peer, channel names, worker thread, real-time `process()` |
+| `plugins/linkreceive/LinkReceivePlugin.cpp` | VST3 shell of Receive: parameters, state with the channel's name, level |
+| `plugins/linkreceive/LinkReceiver.{h,cpp}` | Receive's engine: discovery, choice of channel, subscription, recovery, status |
+| `plugins/linkreceive/Playout.h` | Jitter buffer, clock-drift correction, resampler, fades. Knows nothing of Link or beats |
+| `plugins/linkshared/Watch.h` | Pure logic: `SignalWatch`, `TempoWatch`, `DelayAdvisor`, `MinuteCount` |
+| `plugins/linkshared/Readouts.h` | `Readout`: display-only values shown through ordinary VST3 parameters |
+| `patches/link-5.0b4.patch` | Four local fixes to Ableton Link; unit tests for three, a stress test for the fourth |
+| `patches/ni-examples.patch` | Adds both plug-ins to NI's example build, and `setNormalized()` |
+| `panel/` | Front panels for the displays: Lua page, pictures, overlay generator |
+| `probe/main.cpp` | Command-line Link Audio peer: list, send, record with timing statistics |
+| `scripts/`, `tests/mac/` | Fetch, build, test; headers that keep Mac tests away from real Link sessions |
+
+Not in the repository: NI's SDK and examples (`lab::vst::ParamEffect`, `lab_add_plugin`, ...), the VST3 SDK and Link. `scripts/setup.sh` fetches NI's examples and Link at fixed revisions. NI's SDK installer must be obtained separately. NI's own Maschine scripts must never be committed.
+
+## 4. Threads and ownership
+
+| Thread | Does | Must not |
+|---|---|---|
+| **Host audio thread** (real-time; Maschine uses several) | `process()`; reads atomics and one engine pointer | Allocate, lock, do I/O, create or destroy Link objects |
+| **Worker**, one for each plug-in instance (`nightjar-send`, `nightjar-recv`), normal priority, wakes every 50 ms | Owns the engine: opens and closes Link, renames, chooses channels, recovers, updates status, logs once a second to stderr | |
+| **Link's thread** (one for each peer), lowered to normal priority | Network I/O. For Receive it also calls `Engine::receive()` | Touch audio-thread state |
+| **Host controller threads** | Parameter text, `getState`/`setState` | |
+
+**Lifetime handshake (both plug-ins)** **[code]**
+1. The worker builds the `Engine`, then publishes it with `engine_.store(ptr)`.
+2. `process()` sets `inProcess_ = true`, loads `engine_`, uses it, then sets `inProcess_ = false`.
+3. To close, the worker stores `nullptr`, waits until `inProcess_` is false, then destroys the engine.
+
+All of these use `seq_cst`; the order matters (set the flag, then load the pointer). Receive first asks for a fade (48 source frames, about 1 ms) and waits 30 ms so that it can finish. Receive has no socket while it is off; Send's shared socket exists until the last Send is off. Both close shortly after Enable changes, not at once. The worker starts at `setActive(true)` and survives deactivation, so peers keep the channel; it ends in `terminate()`.
+
+**Locks:** `mutex_` (worker sleep and quit), `gMutex` (Send's shared peer and names), `names_` (Receive's channel list). None is ever taken on an audio thread.
+
+## 5. Send
+
+**Audio path, each block**
+1. The plug-in shell copies input to output bit for bit.
+2. `HostTimeFilter` turns the running sample count into a smooth host time, and the host's presentation latency is added. Maschine reported a latency of 0 **[measured]**.
+3. Samples are scaled by Send Level and converted to interleaved 16-bit in a buffer from `LinkAudioSink`.
+4. `commit()` stamps the buffer with the **session's** beat at that time, quantum 4. The timing comes from Link's tempo, not from Maschine's.
+
+Details:
+- Silence is sent as well, so the stream has no holes.
+- A pause of more than 100 ms resets the clock filter.
+- If no buffer is available (for example, nobody listens) the block counts as `idle`. If the buffer is too small it counts as `oversized` and a larger one is requested.
+- Link allows one audio thread at a time to capture the session state. An `atomic_flag` try-lock guards it; a thread that loses reuses its last state.
+
+**One shared peer.** All Sends share a `Peer` through a `weak_ptr`. The last Send to close ends it. One peer each would add tempo participants, threads and duplicate "Maschine+" entries.
+
+**Names.** Maschine never tells a plug-in the name of its sound or group **[measured]**, so there is a fixed, append-only list of 20 names. Duplicates become "Drums 2", "Drums 3". When a project opens, Maschine starts new plug-ins before it ends the old ones, so a new Send may move up to a freed name for 5 seconds; after that its name is stable.
+
+## 6. Receive
+
+**Link thread: `Engine::receive()`**
+- Rejects bad formats, and audio from another Link session (`beginBeats()` returns nothing).
+- Converts the packet's beat to a local host time **at once**. From there on, nothing knows about beats.
+- Tells `DelayAdvisor` how late the packet was.
+- Splits it into pieces of at most 640 frames, makes mono stereo, and pushes them into a lock-free queue for one producer and one consumer (2,048 packets). The piece numbering assumes the same number of pieces for every buffer. That holds with Link 5.0b4, whose packets hold at most 281 stereo or 563 mono frames, so there is always one piece. A `static_assert` in `LinkReceiver.cpp` stops the build if Link's packets ever outgrow one piece.
+
+**Audio thread: `Playout::render()`**
+- Takes at most 32 packets from the queue for each block, which bounds the work after a stall.
+- Writes them to a ring of 2^19 frames. `tag_` records which absolute frame each slot holds, so stale audio can never be played.
+- Plays at `host time - delay`. The position error decides what happens:
+
+| Error | Action |
+|---|---|
+| Up to 10 ms | Bend the speed by at most 0.3% (about 5 cents) |
+| More than 10 ms | Fade out, jump, fade in |
+| Missing audio ahead | Fade to silence over about 48 source frames; fade in when enough audio exists |
+
+- Resamples with a 32-tap Kaiser-windowed sinc, 512 phases with linear interpolation, and three cutoff tables: source at the output's rate or below, slightly above it (48 to 44.1 kHz), and about double (96 to 48 kHz).
+- Packet time stamps have jitter but frame counts do not, so the stream's clock offset is averaged over a second.
+
+**Align.** *Time* uses the set delay. *Beat* and *Bar* round the delay **up** to whole beats or bars at the session's tempo, so that a loop lands on the local grid. `Playout` limits any delay to the ring's length minus 0.5 s: 10.4 s at 48 kHz, 5.0 s at 96 kHz, 2.2 s at 192 kHz. A longer bar (below 23, 48 or 108 BPM) would not line up.
+
+**Choosing a channel.** Channel IDs don't survive a restart of the peer, so projects store the **peer name and channel name**. The Channel parameter has 17 positions: Auto, then the channels that exist, repeated so that no position is empty. The position in use keeps its meaning while others come and go. Auto skips the peer `Maschine+`, to avoid feedback.
+
+**Recovery**
+- No packets after subscribing: unsubscribe and try again after 400 ms, doubling up to 5 s. Once packets have come, the wait is 2 s. This counts **all** packets, also unusable ones (wrong format or another session).
+- Wait 100 ms between unsubscribing and subscribing, because Link sends the stop request late and it could end the new subscription.
+- **Usable** audio played before and then stopped for 12 s, although the channel exists: close the whole Link peer and open a new one. If that doesn't help, try again every 60 s. A first connection that never delivered usable audio only gets the retry above.
+
+**Suggested Delay** (`DelayAdvisor`): the worst lateness of each of the last 60 seconds, leaving out stalls over 500 ms as long as at least 10% of the seconds with audio are *not* such stalls, and then the worst 5% of what remains (3 of 60). Then `(need + host extra) x 1.1 + 20 ms`, rounded up to 10 ms, clamped to 20-2,000 ms. It doesn't depend on the delay in use. Turning the parameter applies it.
+
+## 7. Parameters and saved state
+
+IDs are positions in an enum and are **append-only**: projects store the numbers.
+
+| ID | Send | Receive |
+|---|---|---|
+| 0-3 | Enable, Send Level, Status, Signal | Enable, Level, Channel, Delay (20-2,000 ms, default 200) |
+| 4-7 | Channel Name, Devices, Link Tempo, Skipped | Align, Status, Suggested Delay, Signal |
+| 8-13 | | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate |
+
+- **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
+- **State.** Magic numbers `MPLS` (Send) and `MPLR` (Receive), version 1. Receive appends magic `NAME`, the peer name and the channel name, each with a length and at most 256 bytes. Older states without it still load.
+- **Status enums are append-only** too. `InUse` is obsolete but keeps its number.
+
+## 8. Front panel (optional)
+
+`panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`PanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.
+
+- Panels are found by the plug-in's **display name** in lower case without spaces (`nightjarsend`, `nightjarreceive`). Renaming a plug-in breaks its panel.
+- The overlay belongs to one Maschine version. A Lua error while loading can crash Maschine.
+- The changed NI files are NI's property. Publish the generator, never its output.
+
+## 9. Local fixes to Ableton Link 5.0b4
+
+1. **`InterfaceScanner`**: a queued timer handler could bring gateways back after shutdown and crash. An enabled flag stops it. It has no unit test; `tests/mac/stress_close.cpp` covers it and is run by hand.
+2. **`Receivers`**: the sender keeps every receiver for the longest allowed time (`kMaxTtl`, 10 s), whatever time the peer asked for.
+3. **`SourceProcessor`**: requests are repeated every 2 s instead of 5 s. With fix 2, one lost request no longer silences a stream for seconds.
+4. **`UdpMessenger`**: a peer that resets its ID but keeps its address is accepted at once.
+
+Known and not fixed: joining sometimes takes about 5 seconds.
+
+## 10. Build and test
+
+- `scripts/setup.sh` fetches and patches the sources. `scripts/build.sh` cross-compiles in a Docker image made from NI's SDK and runs the VST3 validator (47 of 47 for each). Output: `dist/*.vst3`.
+- `scripts/test-mac.sh [playout watch names feature plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature` and `plugin` alone; they are sensitive to timing.
+- `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
+- `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
+
+Both plug-ins log one line a second to stderr, which lands in the device's `maschine` journal. Useful fields: Send `committed`, `idle`, `resets`, `worst_us`; Receive `lost`, `late`, `dropouts`, `seeks`, `minfill_ms`, `suggest`, `worst_us`.
+
+## 11. Evidence and known limits
+
+Tested with one Maschine+, one Wi-Fi network and Live 12 Lite 12.4.17 on one Mac.
+
+- An hour with Send and Receive: no crash or restart, steady memory, about 48% CPU for the whole project **[measured]**. Send's `process()` took at most 0.3 ms **[measured]**.
+- Live sometimes leaves audio out: time stamps jump while packet numbers go on. No receive delay can fill that **[measured; cause unknown]**.
+- An overloaded Live looks like a network fault. With one heavy instrument plug-in loaded, Live's own channel arrived at about half speed while Send's stream was complete. Closing the plug-in fixed it **[measured once]**.
+- Apple's AWDL (AirDrop) can pause a Mac's Wi-Fi about every 0.5 s **[measured]**.
+- The Maschine+ switched itself off once with an early version on USB-C power. The cause is unknown.
+- Not tested: wired Ethernet, Live on Windows, other Maschine versions, Send's sound in Live over an hour.
+
+## 12. Rules for changes
+
+1. Nothing on the audio thread may allocate, lock, block, log, or create or destroy Link objects.
+2. Never change class IDs, parameter order, enum numbers, name order or state magic. Only append.
+3. Don't set the session's tempo or transport.
+4. Keep Link's symbols hidden, and keep `Playout` before `link` in `Engine`: its callback must not outlive it.
+5. Keep `Playout` and `Watch.h` free of Link and VST3, so they can be tested alone. Add a failing test before a fix.
+6. A new Link version means checking all four patches again.
+7. Keep display texts short; Maschine squeezes wide ones ("120.0 BPM" became "1200BPM").
+8. Maschine keeps the knob layout a project was saved with. New parameters appear only after the plug-in is removed and added again.
+9. Don't use "Link" or other Ableton marks in product names. "For use with Ableton Link" is allowed.
+10. Don't claim hardware results without running them on the device.
+
+## 13. Open design questions
+
+- **One Link peer for all Receives** would mean fewer threads and devices. Recovery currently replaces the whole peer, so it would need a way that doesn't disturb the other Receives.
+- **An easy panel installer**, without publishing NI's files.
+- **The occasional 5-second join**, inside Link's own retry.
+
+## 14. Suggested reading order
+
+`docs/DESIGN.md`, `LinkSender.h`, `LinkSender.cpp`, `Watch.h`, `Playout.h`, `LinkReceiver.h`, `LinkReceiver.cpp`, the two `*Plugin.cpp` files, `Readouts.h`, `patches/link-5.0b4.patch`, then the tests.
+
+Ableton, Live and Link are trademarks of Ableton AG. Maschine is a trademark of inMusic NI GmbH. This project is not made, supported or endorsed by either company.

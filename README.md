@@ -2,6 +2,8 @@
 
 For Maschine+ and for use with Ableton Link. Audio over the network between a standalone **Maschine+** and other devices, such as Ableton Live 12.4, using Ableton Link Audio. By Nightjar Solutions.
 
+Nightjar Network Audio brings together two developments in 2026: Ableton Link Audio, released with Live 12.4 on May 5, and Maschine Plus Lab, introduced with system update 2.4.0 on December 16. The former provides synchronized audio transport over a local network; the latter provides documented tools for native third-party plug-ins and hardware interface extensions. Together they make it possible for standalone Maschine+ to send and receive synchronized network audio through its own signal path, without modifying its proprietary audio engine. Nightjar is an independent implementation for use with Ableton Link.
+
 | Plug-in | Type | What it does |
 |---|---|---|
 | **Nightjar Send** | VST3 effect | Publishes a sound or group as a Link Audio channel. The sound still plays on the Maschine+ |
@@ -16,7 +18,9 @@ For Maschine+ and for use with Ableton Link. Audio over the network between a st
 - [User guide](docs/USER-GUIDE.md): install, use, troubleshooting
 - [For testers](docs/TESTERS.md): what to know first, what to try, how to report
 - [Building](docs/BUILDING.md): from source to the device
+- [Background](docs/BACKGROUND.md): the history of Ableton Link Audio, Maschine Plus Lab, and the project
 - [How it works](docs/DESIGN.md): threads, timing, and what we learned about Maschine and Link
+- [Architecture](ARCHITECTURE.md): the whole design in one document, also for AI agents
 - [Testing](docs/TESTING.md): results and open questions
 - [Changelog](CHANGELOG.md)
 
