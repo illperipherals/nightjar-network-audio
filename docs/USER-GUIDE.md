@@ -29,7 +29,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 Add a Send to each sound or group you want to send. Each one is a channel of its own. If a name is taken, the next one becomes "Drums 2".
 
-![The plug-in page on the Maschine+: Nightjar Send selected after Perform FX and a Limiter on the group Adder Kit, with Enable On, Send Level 0.0 dB, Status Sending, Signal Good, Channel Name Drums, Devices 2, Link Tempo 120.0 and Skipped 0](images/send-plugin-page.png)
+![The plug-in page on the Maschine+: Nightjar Send selected after Perform FX and a Limiter on the group Adder Kit, with Enable On, Send Level -0.2 dB, Status Sending, Signal Good, Channel Name Maschine+ Send in short form, Devices 2, Link Tempo 120.0 and Skipped 0](images/send-plugin-page.png)
 
 *Nightjar Send on a group, after its other effects. Maschine shortens long channel names here: Maschine+ Send shows as "MschnSnd".*
 
@@ -60,7 +60,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 3. Turn **Enable** on. Audio normally starts within a second or two.
 4. Turn **Channel** to pick a source, or leave it on Auto.
 
-![The plug-in page on the Maschine+ with Nightjar Receive on the sound From Live: Enable On, Level 0.0 dB, Channel Main - Live, Delay 240 ms, Align Time, Status Receiving, Suggested Delay 220 ms, Signal Good](images/receive-plugin-page.png)
+![The plug-in page on the Maschine+ with Nightjar Receive on sound 1: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, Status Receiving, Suggested Delay 70 ms, Signal Good](images/receive-plugin-page.png)
 
 *Nightjar Receive playing Live's Main channel.*
 
@@ -75,7 +75,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Suggested Delay | Turn it to use it | -- | A Delay that covers nearly all audio of the last minute, plus a margin. Turning it sets Delay to that value (see "Choosing a delay") |
 | Signal | Display only | None | Level of the arriving audio, before Level (see "Signal") |
 
-The second page has the details. Press the **right arrow** page button to see it and the **left arrow** to go back, as with any plug-in. This works in the front panel too, which shows "PAGE 1/2" under the title:
+The second page has the details. Press the **right arrow** page button to see it and the **left arrow** to go back, as with any plug-in. This works in the front panel too, which shows "PAGE 1/2" below the CPU load:
 
 | Detail | What it shows |
 |---|---|
@@ -139,32 +139,34 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it.
 
-![The front panel of Nightjar Send on the Maschine+: Enable On, Level 0.0 dB, green lamps for Status Sending and Signal Good, Channel Name Drums, Devices 2, Link Tempo 120.0, Skipped 0. The group B1 Adder Kit and the CPU load show at the top, the Group Output meter and the Nightjar logo at the right](images/send-panel.png)
+![The front panel of Nightjar Send on the Maschine+: Enable On, Level -0.2 dB, green lamps for Status Sending and Signal Good, Channel Name Maschine+ Send, Devices 2, Link Tempo 120.0, Skipped 0. At the top are the group B1 Adder Kit, the CPU load, a drawing of the signal path and the Nightjar logo, and below them the Group Output meter](images/send-panel.png)
 
-*Nightjar Send on the group Adder Kit, sending to Live as "Drums".*
+*Nightjar Send on the group Adder Kit, sending to Live under its first name, "Maschine+ Send".*
 
 Next to the title, the panel shows the group or sound that the plug-in is on, in the same format as Maschine's own top bar: its number on a tile in its colour, then its name. On the master it shows M and the project name. Use it to tell several Sends apart.
 
-![The front panel of Nightjar Receive on the Maschine+, page 1 of 2: Enable On, Level 0.0 dB, Channel Main - Live, Delay 140 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 140 ms, and the Sound Output meter](images/receive-panel.png)
+![The front panel of Nightjar Receive on the Maschine+, page 1 of 2: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 60 ms, and the Sound Output meter](images/receive-panel.png)
 
-*Nightjar Receive, playing Live's Main channel in a sound called From Live.*
+*Nightjar Receive, playing Live's Main channel in sound 1.*
 
-![Page 2 of 2 of the same panel, the details: Devices 2, Link Tempo 120.0, Lost 3, Gaps 13, Reserve 100 ms, Stream Rate 44.1k](images/receive-panel-details.png)
+![Page 2 of 2 of the same panel, the details: Devices 2, Link Tempo 120.0, Lost 0, Gaps 0, Reserve 250 ms, Stream Rate 44.1k, Left Out 0 ms](images/receive-panel-details.png)
 
-*Its second page. The gaps are short dropouts over Wi-Fi; a longer Delay can help.*
+*Its second page: nothing lost in the last minute. Over Wi-Fi, Lost and Gaps often go up for a while.*
 
-The bar at the top right, **SOUND OUTPUT**, **GROUP OUTPUT** or **MASTER OUTPUT**, shows the output level of the sound, group or master the plug-in is on. It is not the level on the network; that is Signal.
+**The colours:** brass is what you can change, and the network. Cream is a reading, and the sound on the Maschine+. The small drawing at the top shows where the sound goes.
+
+The bar on the right, **SOUND OUTPUT**, **GROUP OUTPUT** or **MASTER OUTPUT**, shows the output level of the sound, group or master the plug-in is on. It is not the level on the network; that is Signal.
 
 **CPU** at the top of the left screen is Maschine's own CPU load. It turns red above 90%, when audio may start to break up.
 
 | Lamp | Send's Status | Receive's Status | Signal |
 |---|---|---|---|
 | Grey | Off | Off | None |
-| Blue | Waiting | Searching | Low |
+| White | Waiting | Searching | Low |
 | Green | Sending | Receiving | Good |
 | Yellow | Tempo differs | Connecting, Tempo differs | |
 | Orange | | Gaps | |
-| Red | | | Clipping |
+| Red | In use | In use | Clipping |
 
 The panel, thumbnail and name are a separate add-on for **Custom Resources** on Maschine 3.7.3. [Building](BUILDING.md) says how to make it. The plug-ins work without it. After a Maschine update, the add-on has to be made again for the new version.
 
