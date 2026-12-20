@@ -1,4 +1,4 @@
-"""Draws the panels, knob strips, thumbnails and names in the Crossbox look. Needs Pillow and rsvg-convert.
+"""Draws the panels, knob strips, thumbnails and names. Needs Pillow and rsvg-convert.
 
 Brass is what you can change, and the network. Cream is a reading, and the local sound. Green, yellow and red are
 for lamps and the meter only. make_overlay.py has the same two colours for the value texts.
