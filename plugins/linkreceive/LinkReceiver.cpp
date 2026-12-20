@@ -80,7 +80,8 @@ struct LinkReceiver::Engine
             return;
         }
         const double micros = static_cast<double>(state.timeAtBeat(*beat, kQuantum).count());
-        advisor.note((static_cast<double>(link.clock().micros().count()) - micros) / 1e3);
+        const double arrived = static_cast<double>(link.clock().micros().count());
+        advisor.note((arrived - micros) / 1e3);
         // The playout wants consecutive counts, and a large buffer takes several packets.
         const auto pieces = static_cast<uint64_t>((info.numFrames - 1) / Packet::kMaxFrames + 1);
         for (uint64_t k = 0; k < pieces; ++k) {
@@ -92,6 +93,7 @@ struct LinkReceiver::Engine
             p->stream = stream;
             p->count = (info.count + 1) * pieces + k;
             p->micros = micros + 1e6 * static_cast<double>(from) / info.sampleRate;
+            p->arrived = arrived;
             p->rate = info.sampleRate;
             p->frames = static_cast<int>(frames);
             const int16_t *in = b.samples + from * info.numChannels;

@@ -20,6 +20,7 @@ struct Packet
     uint32_t stream = 0;     // changes with every subscription
     uint64_t count = 0;      // consecutive in a stream without loss
     double micros = 0.0;
+    double arrived = 0.0;    // local host time at which it came
     uint32_t rate = 0;
     int frames = 0;
     std::array<int16_t, kMaxFrames * 2> samples;   // always stereo
@@ -196,6 +197,7 @@ private:
             offset_ = p.micros - 1e6 * static_cast<double>(start) / rate_;
             settled_ = 0.0;
             seen_ = ~uint64_t{0};   // what came before the stream is not missed
+            lag_ = p.arrived - p.micros;
             env_ = 0.0f;
             seeking_ = switching_ = falling_ = false;
         } else {
@@ -209,8 +211,13 @@ private:
             }
             const uint64_t missing = p.count - count_ - 1;
             seen_ = missing < 63 ? seen_ << (missing + 1) | 1 : 1;
-            if (const double skipped = p.micros - next_; missing == 0 && skipped > kHoleMicros)
+            // After a hole the packets lag behind their time stamps as before. If the session's time moved
+            // forward instead, they come sooner after them than any since it last moved back.
+            const double lag = p.arrived - p.micros;
+            const double skipped = p.micros - next_ - static_cast<double>(missing) * 1e6 * frames_ / rate_;
+            if (missing == 0 && skipped > kHoleMicros && lag > lag_ - skipped / 2)
                 stats.leftOutMicros.fetch_add(static_cast<uint64_t>(skipped), std::memory_order_relaxed);
+            lag_ = skipped < -kHoleMicros ? lag : std::min(lag_, lag);
             const int64_t expected = std::llround((p.micros - offset_) * rate_ / 1e6);
             const double ahead = static_cast<double>(expected - end_) / rate_ * 1e6;
             if (missing > 0) {
@@ -302,6 +309,7 @@ private:
     uint64_t count_ = 0;
     uint64_t seen_ = 0;      // bit n: packet count_ - n came
     double next_ = 0.0;      // the time stamp that the next packet should have
+    double lag_ = 0.0;       // the least a packet came after its time stamp since the session's time moved
     int frames_ = 0;
     int64_t end_ = 0;        // the frame after the newest one
     double offset_ = 0.0;    // host time of frame 0

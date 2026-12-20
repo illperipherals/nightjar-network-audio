@@ -6,21 +6,21 @@
 #include <random>
 using namespace linkreceive;
 static int bad = 0;
-struct Sent { uint64_t count; double micros; };
+struct Sent { uint64_t count; double micros, arrived; };
 struct Counts { int lost, late, reordered; double leftOutMs; };
 
-/// 10 s of packets of 125 frames at 44.1 kHz. `change` may alter the list before it is played.
+/// 10 s of packets of 125 frames at 44.1 kHz, which take 5 to 8 ms. `change` may alter the list before it is played.
 static void expect(const char *what, std::function<void(std::vector<Sent> &)> change, Counts want, double noiseUs = 20)
 {
     const double length = 125e6 / 44100;
-    std::mt19937 g(3); std::uniform_real_distribution<double> u(-noiseUs, noiseUs);
+    std::mt19937 g(3); std::uniform_real_distribution<double> u(-noiseUs, noiseUs), way(5000, 8000);
     std::vector<Sent> list;
-    for (uint64_t i = 0; i < 3528; ++i) list.push_back({i + 1, double(i) * length + u(g)});
+    for (uint64_t i = 0; i < 3528; ++i) list.push_back({i + 1, double(i) * length + u(g), double(i) * length + way(g)});
     change(list);
     auto p = std::make_unique<Playout>(); float l[128], r[128]; double now = -1e5;
     for (const Sent &s : list) {
-        for (; now < s.micros; now += 128e6 / 48000) p->render(l, r, 128, 48000, now, 2e5, true);
-        Packet *q = p->beginPush(); q->stream = 1; q->count = s.count; q->micros = s.micros; q->rate = 44100; q->frames = 125; q->samples.fill(8000); p->endPush();
+        for (; now < s.arrived; now += 128e6 / 48000) p->render(l, r, 128, 48000, now, 2e5, true);
+        Packet *q = p->beginPush(); q->stream = 1; q->count = s.count; q->micros = s.micros; q->arrived = std::max(now, s.arrived); q->rate = 44100; q->frames = 125; q->samples.fill(8000); p->endPush();
     }
     for (int i = 0; i < 100; ++i, now += 128e6 / 48000) p->render(l, r, 128, 48000, now, 2e5, true);
     const Counts got{int(p->stats.lost), int(p->stats.late), int(p->stats.reordered), double(p->stats.leftOutMicros) / 1e3};
@@ -28,7 +28,11 @@ static void expect(const char *what, std::function<void(std::vector<Sent> &)> ch
     printf("%s %-34s lost %d late %d reordered %d left out %.1f ms\n", ok ? "ok  " : "FAIL", what, got.lost, got.late, got.reordered, got.leftOutMs);
     bad += !ok;
 }
-static void hole(std::vector<Sent> &v, size_t at, double ms) { for (size_t i = at; i < v.size(); ++i) v[i].micros += ms * 1e3; }
+static void hole(std::vector<Sent> &v, size_t at, double ms) { for (size_t i = at; i < v.size(); ++i) v[i].micros += ms * 1e3, v[i].arrived += ms * 1e3; }
+// Only the session's time moves: the packets keep coming as before.
+static void jump(std::vector<Sent> &v, size_t from, size_t to, double ms) { for (size_t i = from; i < std::min(to, v.size()); ++i) v[i].micros += ms * 1e3; }
+// The network holds everything back, then delivers it at once.
+static void stall(std::vector<Sent> &v, size_t at, double ms) { const double until = v[at].arrived + ms * 1e3; for (size_t i = at; i < v.size(); ++i) v[i].arrived = std::max(v[i].arrived, until); }
 
 int main()
 {
@@ -43,8 +47,18 @@ int main()
     expect("a hole of 60 ms", [](auto &v) { hole(v, 1000, 60); }, {0, 0, 0, 60});
     expect("ten holes of 13 ms", [](auto &v) { for (size_t i = 1; i <= 10; ++i) hole(v, 300 * i, 13); }, {0, 0, 0, 130});
     expect("ten holes of 100 ms", [](auto &v) { for (size_t i = 1; i <= 10; ++i) hole(v, 300 * i, 100); }, {0, 0, 0, 1000});
-    expect("every other packet left out", [&](auto &v) { for (size_t i = 0; i < v.size(); ++i) v[i].micros += double(i / 8) * 8 * ms * 1e3; }, {0, 0, 0, 440 * 8 * ms});
+    expect("every other packet left out", [&](auto &v) { for (size_t i = 0; i < v.size(); ++i) { v[i].micros += double(i / 8) * 8 * ms * 1e3; v[i].arrived += double(i / 8) * 8 * ms * 1e3; } }, {0, 0, 0, 440 * 8 * ms});
     expect("lost and a hole are kept apart", [](auto &v) { hole(v, 2000, 60); v.erase(v.begin() + 1000, v.begin() + 1005); }, {5, 0, 0, 60});
-    expect("the timeline moves back", [](auto &v) { hole(v, 1000, -80); }, {0, 0, 0, 0});
+    expect("the timeline moves back", [](auto &v) { jump(v, 1000, 9999, -80); }, {0, 0, 0, 0});
+    // What a Maschine+ logged on 2026-12-20: the time went back by seconds, then forward again.
+    expect("back 5.8 s for a second, then again", [](auto &v) { jump(v, 1000, 1350, -5875); jump(v, 1700, 2400, -9625); }, {0, 0, 0, 0});
+    expect("back 1 s in two steps", [](auto &v) { jump(v, 1000, 1500, -500); jump(v, 1200, 1400, -500); }, {0, 0, 0, 0});
+    expect("forward first, then back", [](auto &v) { jump(v, 1000, 1500, 3000); }, {0, 0, 0, 0});
+    expect("forward for good", [](auto &v) { jump(v, 1000, 9999, 3000); }, {0, 0, 0, 0});
+    expect("a hole after moving back for good", [](auto &v) { jump(v, 1000, 9999, -3000); hole(v, 2000, 60); }, {0, 0, 0, 60});
+    expect("a hole after moving forward", [](auto &v) { jump(v, 1000, 9999, 3000); hole(v, 2000, 60); }, {0, 0, 0, 60});
+    expect("a hole while the time is back", [](auto &v) { jump(v, 1000, 1800, -5000); hole(v, 1400, 60); }, {0, 0, 0, 60});
+    expect("the network stalls for 300 ms", [](auto &v) { stall(v, 1000, 300); }, {0, 0, 0, 0});
+    expect("a hole inside such a stall", [](auto &v) { hole(v, 1040, 60); stall(v, 1000, 300); }, {0, 0, 0, 60});
     puts(bad ? "count test FAILED" : "count test passed"); return bad;
 }

@@ -4,7 +4,6 @@
 - Receive: connects afresh also when a channel has never delivered usable audio. Before, it did so only if audio had played. The first time after 12 seconds, then every 60.
 - Receive: a channel that comes back after more than 12 seconds no longer loses its new connection at once. It gets the whole wait to itself.
 - Receive: **Left Out** on the second page: how much audio the sender skipped in the last minute, although no packet is missing. In a project saved with an older version it appears after removing and adding the plug-in.
-- Known fault: Left Out reads too high when the time stamps of the audio jump back and forward again.
 - Receive: the log counts rejected packets, packets out of order, new requests and fresh connections. **Lost** means the same as before; a swapped pair of packets counts twice in it.
 - Tests: recovery, the counts, and that the audio code never allocates memory, takes a lock or waits.
 - Send: no changes.

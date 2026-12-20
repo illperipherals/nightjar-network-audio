@@ -11,7 +11,7 @@ Released version 0.5.2, December 2026. On the Maschine+, the checks marked 0.5.2
 | Playout simulation | 23 cases pass |
 | Opening a project again: the new Sends take over the names, in order | Pass |
 | Suggested Delay: single stalls, 35 seconds of them, and a connection that is always late | Pass |
-| 0.5.3, what is counted: lost, out of order, sent twice, left out by the sender | 13 cases pass |
+| 0.5.3, what is counted: lost, out of order, sent twice, left out by the sender, and not a jump of the session's time or a stall of the network | 22 cases pass |
 | 0.5.3, recovery, with the waits shortened from 12 and 60 s to 3 and 8: a channel that never sends, that sends what can't be used, that stops, that leaves and returns (once for longer than the first wait, once with late audio, once three times in a row), and silence | Pass. With the old rule the same test fails for the first two and for a returning channel |
 | 0.5.3, audio code: three Sends and two Receives on five threads, switched, renamed and restarted quickly; both plug-ins in a host | No allocation, lock, wait or write in 35,000 blocks. The thread and memory checkers find nothing in the same test |
 | 0.5.3, a project state of 0.5.2 | Loads with its settings and channel |
@@ -32,7 +32,8 @@ Released version 0.5.2, December 2026. On the Maschine+, the checks marked 0.5.2
 | Live and Maschine+, both directions | Work |
 | Panels with 0.5.1, both pages of Receive | Work on a group and on a sound |
 | 0.5.3, Send and Receive together in a new project, over Wi-Fi, about 10 minutes | Both load and connect to Live, no restart. Receive took at most 83 µs of the 2,667 µs a block lasts. 118 packets lost, 126 gaps. Page 2 of the panel shows Left Out |
-| 0.5.3, Left Out in that run | **Wrong once:** within 12 seconds it added 16.5 s that nobody had left out. The time stamps of Live's audio jumped back, by up to 9 s and more, and forward again, while packets kept arriving. Cause of the jumps unknown. Otherwise it stayed at 0 |
+| 0.5.3, Left Out in that run | **Wrong once:** within 12 seconds it added 16.5 s that nobody had left out. The time stamps of Live's audio jumped back, by up to 9 s and more, and forward again, while packets kept arriving. Cause of the jumps unknown. Fixed since |
+| 0.5.3 with that fix, 11 minutes on the Maschine+ | Left Out stayed at 0, although the time jumped back again, by 20 and 31 s. Both times Receive had just changed between a channel of the Maschine+ and one of Live. No restart, no fresh connection |
 | Opening a saved project with 0.5.2 | Same settings, both directions connect. Suggested Delay rose to 150 ms after a stall and was back at 80 ms about 27 seconds later |
 | Send and Receive for an hour with 0.5.1, playing | No crash or restart, steady memory, 36 to 39 °C, CPU load 48% on average. 3 audio overloads, 2 of them while files on the device were being searched |
 | Audio from Live in that hour, Delay 240 ms | Gaps in 291 of 3,602 seconds; 115 of 1.26 million packets lost. Most gaps are probably audio that Live left out (see DESIGN.md). About 35 seconds came up to 3 seconds late |

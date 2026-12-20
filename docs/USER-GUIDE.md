@@ -85,7 +85,7 @@ The second page has the details. Press the **right arrow** page button to see it
 | Gaps | Dropouts in the last minute |
 | Reserve | Lowest amount of audio in hand. Near 0 means Delay is too short |
 | Stream Rate | Sample rate of the sender |
-| Left Out | From 0.5.3: how much audio the sender skipped in the last minute, in ms. Nothing was lost on the network, so a longer Delay doesn't help. It can read far too high for a minute when the session's time jumps |
+| Left Out | From 0.5.3: how much audio the sender skipped in the last minute, in ms. Nothing was lost on the network, so a longer Delay doesn't help. |
 
 You can use several Receives at once, one for each channel you want to hear. Receive plays without any notes or patterns, and keeps playing when you press Stop. Your project remembers the chosen channel by name, so it reconnects when that device comes back. Until then the channel shows as **Offline:** and its name.
 
