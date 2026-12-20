@@ -45,7 +45,7 @@ In `patches/link-5.0b4.patch`. The first two have unit tests; the third has a st
 - **Lost requests:** asking for audio is repeated sooner, so one lost packet no longer causes a pause of about 4 seconds.
 - **Closing during a rescan:** destroying a peer while Link looks for network interfaces, which it does every 5 seconds, could crash.
 
-Known and not fixed: joining sometimes takes about 5 seconds, when Link waits for its own retry.
+Known and not fixed: when Receive returns to a channel of Live, Live can first send up to 1.5 seconds of old audio from its queue. It belongs to a time long past, so Receive stays silent until the new audio comes. Link itself does this with one packet: `Resizer` keeps the part that was collected when the last listener left. Also joining sometimes takes about 5 seconds, when Link waits for its own retry.
 
 ## Compared with VOID Ableton Link Audio
 

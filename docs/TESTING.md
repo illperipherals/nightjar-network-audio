@@ -32,8 +32,10 @@ Released version 0.5.2, December 2026. On the Maschine+, the checks marked 0.5.2
 | Live and Maschine+, both directions | Work |
 | Panels with 0.5.1, both pages of Receive | Work on a group and on a sound |
 | 0.5.3, Send and Receive together in a new project, over Wi-Fi, about 10 minutes | Both load and connect to Live, no restart. Receive took at most 83 µs of the 2,667 µs a block lasts. 118 packets lost, 126 gaps. Page 2 of the panel shows Left Out |
-| 0.5.3, Left Out in that run | **Wrong once:** within 12 seconds it added 16.5 s that nobody had left out. The time stamps of Live's audio jumped back, by up to 9 s and more, and forward again, while packets kept arriving. Cause of the jumps unknown. Fixed since |
-| 0.5.3 with that fix, 11 minutes on the Maschine+ | Left Out stayed at 0, although the time jumped back again, by 20 and 31 s. Both times Receive had just changed between a channel of the Maschine+ and one of Live. No restart, no fresh connection |
+| 0.5.3, Left Out in that run | **Wrong once:** within 12 seconds it added 16.5 s that nobody had left out. The time stamps of Live's audio jumped back and forward again while packets kept arriving: Live was sending old audio (next row but one). Fixed since |
+| 0.5.3 with that fix, 11 minutes on the Maschine+ | Left Out stayed at 0, although Live sent audio that was 20 and 31 s old. No restart, no fresh connection |
+| Old audio from Live, measured on the Mac: five to eight subscriptions each to three channels of Live 12.4 | Two channels, returns A and B, began with audio from before the last unsubscribe every time, for up to 1.49 s, the length of 128 buffers of 512 frames. Main never did. In a simulation with Delay at 500 ms or less, Receive plays none of it and stays silent until the new audio comes |
+| The same with our own sender on Link 5.0b4 | One old packet of up to 120 frames, then new audio: 7 of 7 times |
 | Opening a saved project with 0.5.2 | Same settings, both directions connect. Suggested Delay rose to 150 ms after a stall and was back at 80 ms about 27 seconds later |
 | Send and Receive for an hour with 0.5.1, playing | No crash or restart, steady memory, 36 to 39 °C, CPU load 48% on average. 3 audio overloads, 2 of them while files on the device were being searched |
 | Audio from Live in that hour, Delay 240 ms | Gaps in 291 of 3,602 seconds; 115 of 1.26 million packets lost. Most gaps are probably audio that Live left out (see DESIGN.md). About 35 seconds came up to 3 seconds late |
