@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.5.2, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.5.3, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -85,7 +85,7 @@ The second page has the details. Press the **right arrow** page button to see it
 | Gaps | Dropouts in the last minute |
 | Reserve | Lowest amount of audio in hand. Near 0 means Delay is too short |
 | Stream Rate | Sample rate of the sender |
-| Left Out | From 0.5.3: how much audio the sender skipped in the last minute, in ms. Nothing was lost on the network, so a longer Delay doesn't help. |
+| Left Out | How much audio the sender skipped in the last minute, in ms. Nothing was lost on the network, so a longer Delay doesn't help. |
 
 You can use several Receives at once, one for each channel you want to hear. Receive plays without any notes or patterns, and keeps playing when you press Stop. Your project remembers the chosen channel by name, so it reconnects when that device comes back. Until then the channel shows as **Offline:** and its name.
 
@@ -199,7 +199,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 | Status says Tempo differs | See "Tempo differs" above |
 | The channel list looks out of date | Names only appear while Enable is on. If they still look old, try leaving the plug-in's page and opening it again (not confirmed on the device) |
 | Gaps or crackles | Move closer to the router or use a cable. Let it run a minute and set Delay to Suggested Delay or higher. That helps when audio arrives late, but not when Wi-Fi loses it. On a bad connection, sending itself can pause, and no delay covers that |
-| Gaps, though Lost stays at 0 and Reserve stays well above 0. From 0.5.3, Left Out shows it | The sender left audio out, so a longer Delay does not help. Closing other busy programs on that computer may help (not confirmed). A larger Buffer Size in Live made no difference in one test |
+| Gaps, though Lost stays at 0 and Reserve stays well above 0. Left Out shows how much | The sender left audio out, so a longer Delay does not help. Closing other busy programs on that computer may help (not confirmed). A larger Buffer Size in Live made no difference in one test |
 | Live's Link button turns red and the Maschine+ breaks up in Live | Live is missing audio. Under Settings > Link, raise Latency to 300 ms or more. If that doesn't help, or Buffered stays at 0 ms for the Maschine+, Live itself may be overloaded. Open an empty Live Set with only the Maschine+ track. If that is clean, look for a heavy plug-in in your own Set: in one test, closing a single instrument plug-in fixed it. Freezing its track can help too |
 | A Mac is in the session and needs a long Delay on Wi-Fi | AirDrop, AirPlay and similar features can pause the Mac's Wi-Fi about twice a second. Connect the Mac by cable. To test on Wi-Fi, run `sudo ifconfig awdl0 down` in Terminal; `up` instead of `down` switches it back. AirDrop, AirPlay and Sidecar may not work meanwhile |
 | The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |

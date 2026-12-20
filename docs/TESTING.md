@@ -1,6 +1,6 @@
 # Testing
 
-Released version 0.5.2, December 2026. On the Maschine+, the checks marked 0.5.2 were done with it. **0.5.3 has passed the Mac tests and the validator, and has run for about 10 minutes on the Maschine+ (marked 0.5.3).** Its recovery has been seen only on the Mac. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
+Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, and has run for 11 minutes on the Maschine+; a build just before it ran for 10 (both marked 0.5.3).** Its recovery has been seen only on the Mac. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
 
 ## On the Mac
 
