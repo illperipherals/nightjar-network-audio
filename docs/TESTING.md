@@ -9,8 +9,8 @@ Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, a
 | VST3 validator | 47 of 47 for both plug-ins |
 | Link's unit tests with our changes | 65 test cases pass |
 | Playout simulation | 23 cases pass |
-| Not released yet, late packets: jitter of 15 and 50 ms in order, and the same with packets overtaking each other, with 1% loss, sent twice, a new stream, the timeline moving, and a Delay too short for them | 33 of 33 playout cases pass. Before the change the 6 cases with overtaking failed: at 15 ms the level fell to 0.1–26% with 1,326 dropouts in 20 s; now no dropouts and every late packet played |
-| Not released yet, counts of late packets: one 40 places late (played; missed with Delay 60 ms), every 50th 3 places late, a swapped pair | 25 cases pass |
+| Not released yet, late packets: jitter of 15 and 50 ms in order, and the same with packets overtaking each other, with 1% loss, sent twice, a new stream, the timeline moving, and a Delay too short for them; all again with packets of 128 and 32 frames in turn, and of any size from 16 to 640 | 39 of 39 playout cases pass. Before the change the 12 cases with overtaking failed: at 15 ms the level fell to 0.1–26% with 1,326 dropouts in 20 s. A first version kept a place for each missing packet, guessing its size from the one before; with sizes that vary it recovered 0 to 2 of thousands. Now no dropouts and every late packet played |
+| Not released yet, counts of late packets: one 40 places late (played; missed with Delay 60 ms), every 50th 3 places late, a swapped pair; with sizes of 125 and 31 frames in turn: a swapped pair, three in reverse, one 40 places late, one of two missing never coming | 29 cases pass |
 | Opening a project again: the new Sends take over the names, in order | Pass |
 | Suggested Delay: single stalls, 35 seconds of them, and a connection that is always late | Pass |
 | 0.5.3, what is counted: lost, out of order, sent twice, left out by the sender, and not a jump of the session's time or a stall of the network | 22 cases pass |

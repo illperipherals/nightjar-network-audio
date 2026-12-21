@@ -40,14 +40,14 @@ public:
         std::atomic<uint64_t> packets{0}, lost{0}, dropouts{0}, seeks{0};
         std::atomic<uint64_t> late{0};           // came but were not used: twice, too late, or from an older stream
         std::atomic<uint64_t> reordered{0};      // had been taken for lost, then came after all. They count in `lost` too
-        std::atomic<uint64_t> recovered{0};      // of those: in time, so they were played
-        std::atomic<uint64_t> missed{0};         // lost and never came in time: counted when their time to be played has come
+        std::atomic<uint64_t> recovered{0};      // of those: in time, so they were played in order
+        std::atomic<uint64_t> missed{0};         // lost and never came in time: counted when the audio after them had to be placed
         std::atomic<uint64_t> leftOutMicros{0};  // time that the sender skipped although no packet is missing
         std::atomic<float> fillMs{0}, minFillMs{1e9f}, errorMs{0};
         std::atomic<uint32_t> rate{0};
     };
 
-    Playout() : ring_((kRing + kTaps) * 2, 0.0f), tag_(kRing, -1), queue_(kQueue)
+    Playout() : ring_((kRing + kTaps) * 2, 0.0f), tag_(kRing, -1), queue_(kQueue), held_(kHold), heldCount_(kHold, 0)
     {
         for (size_t i = 0; i < tables_.size(); ++i)
             design(tables_[i], kCutoff[i]);
@@ -72,13 +72,19 @@ public:
     bool render(float *left, float *right, int frames, double outRate, double micros, double delayMicros, bool play)
     {
         drain();
-        expire();
         memset(left, 0, sizeof(float) * static_cast<size_t>(frames));
         memset(right, 0, sizeof(float) * static_cast<size_t>(frames));
         if (!haveStream_)
             return false;
 
         delayMicros = std::min(delayMicros, 1e6 * static_cast<double>(kRing) / rate_ - 500000.0);
+        if (held_n_ > 0) {
+            // Packets wait behind a gap until this block would reach it; then the gap is given up
+            const double head = env_ > 0.0f ? pos_ : (micros - delayMicros - offset_) * rate_ / 1e6;
+            const double need = kAhead + kTaps + 1.01 * frames * rate_ / outRate;
+            while (held_n_ > 0 && static_cast<double>(end_) - head <= need)
+                releaseOne();
+        }
         const double ideal = (micros - delayMicros - offset_) * rate_ / 1e6;
         double error = ideal - pos_;   // in source frames
         if (env_ <= 0.0f) {
@@ -116,7 +122,9 @@ public:
             }
             advance(step);
         }
-        const float fill = static_cast<float>(1e3 * (static_cast<double>(end_) - pos_) / rate_);
+        // Audio in hand includes what waits behind a gap, taking each missing packet to be as long as the last one
+        const double held = held_n_ > 0 ? static_cast<double>(highest_ - count_) * frames_ : 0.0;
+        const float fill = static_cast<float>(1e3 * (static_cast<double>(end_) + held - pos_) / rate_);
         stats.fillMs.store(fill, std::memory_order_relaxed);
         if (env_ > 0.0f && fill < stats.minFillMs.load(std::memory_order_relaxed))
             stats.minFillMs.store(fill, std::memory_order_relaxed);
@@ -129,8 +137,7 @@ public:
 private:
     static constexpr uint32_t kQueue = 2048;
     static constexpr int kMaxDrain = 32;        // packets per block: bounds the work after a network stall
-    static constexpr uint64_t kSlots = 64;      // places kept for missing packets, as far back as `seen_` reaches
-    struct Slot { uint64_t count = 0; int64_t start = 0; int frames = 0; bool open = false; };
+    static constexpr uint64_t kHold = 256;      // packets that can wait behind a gap: 0.7 s of 128 frames at 48 kHz
     static constexpr int kTaps = 32, kPhases = 512;
     static constexpr int kFade = 48;            // source frames, 1 ms at 48 kHz
     static constexpr int kAhead = kTaps / 2 + kFade;
@@ -182,16 +189,93 @@ private:
             const Packet &p = queue_[r % kQueue];
             if (haveStream_ && static_cast<int32_t>(p.stream - stream_) < 0) {   // streams are numbered upwards
                 stats.late.fetch_add(1, std::memory_order_relaxed);
-                read_.store(r + 1, std::memory_order_release);
-                continue;
+            } else if (!haveStream_ || p.stream != stream_ || static_cast<double>(p.rate) != rate_) {
+                releaseAll();   // what waited for the old stream still plays
+                if (haveStream_ && p.stream != stream_ && env_ > 0.0f) {
+                    switching_ = true;   // fade the old stream out first
+                    return;
+                }
+                place(p);
+                highest_ = p.count;
+                seen_ = ~uint64_t{0};   // what came before the stream is not missed
+            } else {
+                accept(p);
             }
-            if (haveStream_ && p.stream != stream_ && env_ > 0.0f) {
-                switching_ = true;   // fade the old stream out first
-                return;
-            }
-            place(p);
             read_.store(r + 1, std::memory_order_release);
         }
+    }
+
+    /// A packet of the current stream. Packets are placed strictly in the order of their counts, so their sizes don't
+    /// matter: one that comes after a gap waits until the gap is filled or its time to be played comes.
+    void accept(const Packet &p)
+    {
+        const uint64_t k = p.count;
+        if (k > highest_) {
+            const uint64_t missing = k - highest_ - 1;
+            stats.lost.fetch_add(missing, std::memory_order_relaxed);
+            seen_ = missing < 63 ? seen_ << (missing + 1) | 1 : 1;
+            highest_ = k;
+        } else if (const uint64_t back = highest_ - k; back < 64 && (seen_ >> back & 1) == 0) {
+            seen_ |= uint64_t{1} << back;
+            stats.reordered.fetch_add(1, std::memory_order_relaxed);
+            if (k <= count_) {   // its gap was given up already
+                stats.late.fetch_add(1, std::memory_order_relaxed);
+                return;
+            }
+            stats.recovered.fetch_add(1, std::memory_order_relaxed);
+        } else {   // sent twice, or too far back to tell
+            stats.late.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
+        if (k == count_ + 1) {
+            place(p);
+            flush();
+            return;
+        }
+        while (held_n_ > 0 && k - count_ - 1 >= kHold)
+            releaseOne();
+        if (k - count_ - 1 >= kHold) {   // nothing waits, and this is too far ahead to wait: give the gap up
+            place(p);
+            return;
+        }
+        held_[k % kHold] = p;
+        heldCount_[k % kHold] = k;
+        ++held_n_;
+    }
+
+    /// Places the packets that follow on without a gap.
+    void flush()
+    {
+        while (held_n_ > 0 && heldCount_[(count_ + 1) % kHold] == count_ + 1) {
+            const size_t i = (count_ + 1) % kHold;
+            heldCount_[i] = 0;
+            --held_n_;
+            place(held_[i]);
+        }
+    }
+
+    /// Gives up the first gap: places the next packet that waits, and those that follow on.
+    void releaseOne()
+    {
+        for (uint64_t c = count_ + 2; c <= highest_ && c <= count_ + kHold; ++c) {
+            const size_t i = c % kHold;
+            if (heldCount_[i] == c) {
+                heldCount_[i] = 0;
+                --held_n_;
+                place(held_[i]);
+                flush();
+                return;
+            }
+        }
+        // Not reached: every waiting packet lies within kHold after count_. Never leave one behind that could play later
+        std::fill(heldCount_.begin(), heldCount_.end(), uint64_t{0});
+        held_n_ = 0;
+    }
+
+    void releaseAll()
+    {
+        while (held_n_ > 0)
+            releaseOne();
     }
 
     void place(const Packet &p)
@@ -206,28 +290,15 @@ private:
             end_ = start;
             offset_ = p.micros - 1e6 * static_cast<double>(start) / rate_;
             settled_ = 0.0;
-            seen_ = ~uint64_t{0};   // what came before the stream is not missed
             lag_ = p.arrived - p.micros;
-            for (Slot &slot : slots_)
-                close(slot);
             env_ = 0.0f;
             seeking_ = switching_ = falling_ = false;
         } else {
-            if (p.count <= count_) {
-                if (const uint64_t back = count_ - p.count; back < 64 && (seen_ >> back & 1) == 0) {
-                    seen_ |= uint64_t{1} << back;
-                    stats.reordered.fetch_add(1, std::memory_order_relaxed);
-                    if (fill(p)) {
-                        stats.recovered.fetch_add(1, std::memory_order_relaxed);
-                        stats.packets.fetch_add(1, std::memory_order_relaxed);
-                        return;
-                    }
-                }
+            if (p.count <= count_) {   // accept() lets none through
                 stats.late.fetch_add(1, std::memory_order_relaxed);
                 return;
             }
             const uint64_t missing = p.count - count_ - 1;
-            seen_ = missing < 63 ? seen_ << (missing + 1) | 1 : 1;
             // After a hole the packets lag behind their time stamps as before. If the session's time moved
             // forward instead, they come sooner after them than any since it last moved back.
             const double lag = p.arrived - p.micros;
@@ -238,22 +309,9 @@ private:
             const int64_t expected = std::llround((p.micros - offset_) * rate_ / 1e6);
             const double ahead = static_cast<double>(expected - end_) / rate_ * 1e6;
             if (missing > 0) {
-                stats.lost.fetch_add(missing, std::memory_order_relaxed);
+                stats.missed.fetch_add(missing, std::memory_order_relaxed);
                 const int64_t guess = end_ + static_cast<int64_t>(missing) * frames_;
-                if (std::llabs(guess - expected) <= kFade) {
-                    // The hole is exactly as long as the missing packets: keep their places, in case they still come
-                    const uint64_t kept = std::min(missing, kSlots);
-                    stats.missed.fetch_add(missing - kept, std::memory_order_relaxed);
-                    for (uint64_t k = missing - kept; k < missing; ++k) {
-                        Slot &slot = slots_[(count_ + 1 + k) % kSlots];
-                        close(slot);
-                        slot = {count_ + 1 + k, end_ + static_cast<int64_t>(k) * frames_, frames_, true};
-                    }
-                    end_ = guess;
-                } else {
-                    stats.missed.fetch_add(missing, std::memory_order_relaxed);
-                    end_ = std::max(end_, expected);
-                }
+                end_ = std::llabs(guess - expected) <= kFade ? guess : std::max(end_, expected);
             } else if (ahead > kBreakMicros) {
                 end_ = expected;   // the sender paused: leave the hole where it was
             }
@@ -274,38 +332,6 @@ private:
         write(p, end_);
         end_ += p.frames;
         stats.packets.fetch_add(1, std::memory_order_relaxed);
-    }
-
-    /// A packet that came after newer ones goes into the place kept for it, if none of it has been needed yet.
-    bool fill(const Packet &p)
-    {
-        Slot &slot = slots_[p.count % kSlots];
-        if (!slot.open || slot.count != p.count || slot.frames != p.frames)
-            return false;   // its place is not known: the hole was not as long as the missing packets
-        // The position has looked kAhead frames ahead for frames that exist; behind that, a hole is already a dropout
-        if (slot.start <= static_cast<int64_t>(pos_) + kAhead)
-            return false;
-        for (int i = 0; i < p.frames; ++i)
-            if (valid(slot.start + i))
-                return false;
-        write(p, slot.start);
-        slot.open = false;
-        return true;
-    }
-
-    /// Places that the position has reached can no longer be filled.
-    void expire()
-    {
-        for (Slot &slot : slots_)
-            if (slot.open && slot.start <= static_cast<int64_t>(pos_) + kAhead)
-                close(slot);
-    }
-
-    void close(Slot &slot)
-    {
-        if (slot.open)
-            stats.missed.fetch_add(1, std::memory_order_relaxed);
-        slot.open = false;
     }
 
     void write(const Packet &p, int64_t start)
@@ -365,7 +391,8 @@ private:
     std::vector<int64_t> tag_;   // which frame a slot of the ring holds
     std::vector<Packet> queue_;
     std::array<Table, 3> tables_;
-    std::array<Slot, kSlots> slots_{};   // audio thread only
+    std::vector<Packet> held_;            // audio thread only: packets waiting behind a gap, at count % kHold
+    std::vector<uint64_t> heldCount_;     // the count each place holds; 0 for none, counts start at 1
     alignas(64) std::atomic<uint32_t> write_{0};
     std::atomic<uint64_t> overflow_{0};
     alignas(64) std::atomic<uint32_t> read_{0};
@@ -375,7 +402,9 @@ private:
     uint32_t stream_ = 0;
     double rate_ = 48000.0;
     uint64_t count_ = 0;
-    uint64_t seen_ = 0;      // bit n: packet count_ - n came
+    uint64_t seen_ = 0;      // bit n: packet highest_ - n came
+    uint64_t highest_ = 0;   // the highest count that came in this stream
+    uint64_t held_n_ = 0;    // packets waiting
     double next_ = 0.0;      // the time stamp that the next packet should have
     double lag_ = 0.0;       // the least a packet came after its time stamp since the session's time moved
     int frames_ = 0;

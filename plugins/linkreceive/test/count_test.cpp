@@ -6,21 +6,26 @@
 #include <random>
 using namespace linkreceive;
 static int bad = 0;
-struct Sent { uint64_t count; double micros, arrived; };
+struct Sent { uint64_t count; double micros, arrived; int frames = 125; };
 struct Counts { int lost, late, reordered, recovered, missed; double leftOutMs; };
 
-/// 10 s of packets of 125 frames at 44.1 kHz, which take 5 to 8 ms. `change` may alter the list before it is played.
-static void expect(const char *what, std::function<void(std::vector<Sent> &)> change, Counts want, double noiseUs = 20, double delayMs = 200)
+/// 10 s of packets of 125 frames at 44.1 kHz, which take 5 to 8 ms; with `alt`, every other one is that long instead.
+/// `change` may alter the list before it is played.
+static void expect(const char *what, std::function<void(std::vector<Sent> &)> change, Counts want, double noiseUs = 20, double delayMs = 200, int alt = 0)
 {
     const double length = 125e6 / 44100;
     std::mt19937 g(3); std::uniform_real_distribution<double> u(-noiseUs, noiseUs), way(5000, 8000);
     std::vector<Sent> list;
-    for (uint64_t i = 0; i < 3528; ++i) list.push_back({i + 1, double(i) * length + u(g), double(i) * length + way(g)});
+    double at = 0;
+    for (uint64_t i = 0; at < 3528 * length; ++i) {
+        const int f = alt && (i & 1) ? alt : 125;
+        list.push_back({i + 1, at + u(g), at + way(g), f}); at += f * 1e6 / 44100;
+    }
     change(list);
     auto p = std::make_unique<Playout>(); float l[128], r[128]; double now = -1e5;
     for (const Sent &s : list) {
         for (; now < s.arrived; now += 128e6 / 48000) p->render(l, r, 128, 48000, now, delayMs * 1e3, true);
-        Packet *q = p->beginPush(); q->stream = 1; q->count = s.count; q->micros = s.micros; q->arrived = std::max(now, s.arrived); q->rate = 44100; q->frames = 125; q->samples.fill(8000); p->endPush();
+        Packet *q = p->beginPush(); q->stream = 1; q->count = s.count; q->micros = s.micros; q->arrived = std::max(now, s.arrived); q->rate = 44100; q->frames = s.frames; q->samples.fill(8000); p->endPush();
     }
     for (int i = 0; i < 100; ++i, now += 128e6 / 48000) p->render(l, r, 128, 48000, now, delayMs * 1e3, true);
     const Counts got{int(p->stats.lost), int(p->stats.late), int(p->stats.reordered), int(p->stats.recovered), int(p->stats.missed), double(p->stats.leftOutMicros) / 1e3};
@@ -46,6 +51,10 @@ int main()
     expect("a packet 40 places late, in time", [](auto &v) { const Sent s = v[1000]; v.erase(v.begin() + 1000); v.insert(v.begin() + 1040, s); }, {1, 0, 1, 1, 0, 0});
     expect("40 places late, Delay 60 ms", [](auto &v) { const Sent s = v[1000]; v.erase(v.begin() + 1000); v.insert(v.begin() + 1040, s); }, {1, 1, 1, 0, 1, 0}, 20, 60);
     expect("every 50th packet 3 places late", [](auto &v) { for (size_t i = 50; i + 3 < v.size(); i += 50) std::rotate(v.begin() + long(i), v.begin() + long(i) + 1, v.begin() + long(i) + 4); }, {70, 0, 70, 70, 0, 0});
+    expect("sizes 125/31: a pair swapped", [](auto &v) { std::swap(v[1000], v[1001]); }, {1, 0, 1, 1, 0, 0}, 20, 200, 31);
+    expect("sizes 125/31: three in reverse", [](auto &v) { std::swap(v[1000], v[1002]); }, {2, 0, 2, 2, 0, 0}, 20, 200, 31);
+    expect("sizes 125/31: 40 places late", [](auto &v) { const Sent s = v[1001]; v.erase(v.begin() + 1001); v.insert(v.begin() + 1040, s); }, {1, 0, 1, 1, 0, 0}, 20, 200, 31);
+    expect("sizes 125/31: one of two never comes", [](auto &v) { v.erase(v.begin() + 1001); std::swap(v[1000], v[1001]); }, {2, 0, 1, 1, 1, 0}, 20, 200, 31);
     expect("a packet 200 places late", [](auto &v) { const Sent s = v[1000]; v.erase(v.begin() + 1000); v.insert(v.begin() + 1200, s); }, {1, 1, 0, 0, 1, 0});
     expect("a hole of 60 ms", [](auto &v) { hole(v, 1000, 60); }, {0, 0, 0, 0, 0, 60});
     expect("ten holes of 13 ms", [](auto &v) { for (size_t i = 1; i <= 10; ++i) hole(v, 300 * i, 13); }, {0, 0, 0, 0, 0, 130});

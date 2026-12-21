@@ -11,7 +11,9 @@ struct Case {
     const char *name; double srcRate = 48000, outRate = 48000, ppm = 0, freq = 440;
     int srcBlock = 68, outBlock = 128; double jitterMs = 5, burstMs = 0, loss = 0, stampNoiseUs = 20;
     double delayMs = 200, seconds = 20;
-    bool unordered = false; double twice = 0;  // each packet delayed on its own, so they overtake each other; share sent twice
+    bool unordered = false; double twice = 0;
+    int altBlock = 0; bool randomBlock = false;  // packet sizes: every other one this long, or any from 16 to 640 frames
+     // each packet delayed on its own, so they overtake each other; share sent twice
     double outageAt = -1, outageLen = 0;      // network
     double pauseAt = -1, pauseLen = 0;        // sender's audio stops, counts stay consecutive
     double shiftAt = -1, shiftMs = 0;         // timeline moves
@@ -29,22 +31,23 @@ static bool run(const Case &c)
     std::vector<Sent> net;
     const double amp = 0.5, trueRate = c.srcRate * (1 + c.ppm * 1e-6);
     double lastArrive = 0; uint64_t count = 1; uint32_t stream = 1;
-    for (int64_t s = 0; s / trueRate < c.seconds; s += c.srcBlock) {
+    for (int64_t s = 0, blk = c.srcBlock; s / trueRate < c.seconds; s += blk) {
+        blk = c.randomBlock ? 16 + int(u(g) * 625) : c.altBlock && (count & 1) ? c.altBlock : c.srcBlock;
         const double t = s / trueRate;
         if (c.pauseAt >= 0 && t >= c.pauseAt && t < c.pauseAt + c.pauseLen) continue;
         if (c.stopAt >= 0 && t >= c.stopAt) break;
         Sent q; q.p.count = count++;
         if (c.newStreamAt >= 0 && t >= c.newStreamAt && stream == 1) { stream = 2; count = 2; q.p.count = 1; }
-        q.p.stream = stream; q.p.rate = uint32_t(c.srcRate); q.p.frames = c.srcBlock;
+        q.p.stream = stream; q.p.rate = uint32_t(c.srcRate); q.p.frames = int(blk);
         const double shift = c.shiftAt >= 0 && t >= c.shiftAt ? c.shiftMs * 1e3 : 0;
         q.p.micros = 1e6 + t * 1e6 + shift + (u(g) - .5) * 2 * c.stampNoiseUs;
-        for (int i = 0; i < c.srcBlock; ++i) {
+        for (int i = 0; i < blk; ++i) {
             const double x = amp * std::sin(2 * M_PI * c.freq * ((s + i) / trueRate));
             q.p.samples[2 * i] = int16_t(std::lround(32767 * x)); q.p.samples[2 * i + 1] = int16_t(std::lround(-32767 * x));
         }
         const bool out = c.outageAt >= 0 && t >= c.outageAt && t < c.outageAt + c.outageLen;
         if (out || u(g) < c.loss) continue;
-        double a = t + c.srcBlock / trueRate + u(g) * c.jitterMs / 1e3;
+        double a = t + double(blk) / trueRate + u(g) * c.jitterMs / 1e3;
         if (c.burstMs > 0) a = std::ceil(a / (c.burstMs / 1e3)) * c.burstMs / 1e3;
         lastArrive = std::max(lastArrive, a); q.arrive = c.unordered ? a : lastArrive; net.push_back(q);
         if (u(g) < c.twice) { q.arrive += 1e-3 + u(g) * c.jitterMs / 1e3; net.push_back(q); }
@@ -126,6 +129,13 @@ int main()
         {.name = "overtaking, sent twice", .jitterMs = 15, .unordered = true, .twice = .02},
         {.name = "overtaking, new stream", .jitterMs = 15, .unordered = true, .newStreamAt = 8},
         {.name = "overtaking, timeline +80", .jitterMs = 15, .unordered = true, .shiftAt = 8, .shiftMs = 80, .maxDropouts = 1, .maxSeeks = 2},
+        // Link's packets need not all be the same size: chunks restart where the time stamps jump
+        {.name = "sizes 128/32, overtaking", .srcBlock = 128, .jitterMs = 15, .unordered = true, .altBlock = 32},
+        {.name = "sizes 16-640, overtaking", .jitterMs = 15, .unordered = true, .randomBlock = true},
+        {.name = "sizes 16-640, jitter 50 ms", .jitterMs = 50, .unordered = true, .randomBlock = true},
+        {.name = "sizes 16-640, 1% loss", .jitterMs = 15, .loss = .01, .unordered = true, .randomBlock = true, .maxDropouts = 60, .minDropouts = 10},
+        {.name = "sizes 128/32, sent twice", .srcBlock = 128, .jitterMs = 15, .unordered = true, .twice = .02, .altBlock = 32},
+        {.name = "sizes 16-640, new stream", .jitterMs = 15, .unordered = true, .randomBlock = true, .newStreamAt = 8},
         {.name = "overtaking, Delay too short", .jitterMs = 30, .delayMs = 12, .unordered = true, .maxDropouts = 2000, .minDropouts = 1, .maxTimingUs = 1e9, .maxErrDb = 99},
     };
     int failed = 0;
