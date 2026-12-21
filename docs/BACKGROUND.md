@@ -130,7 +130,7 @@ This list describes the reviewed 0.5.2 architecture, not a claim that every futu
 
 ### Potential applications
 
-A distributed instrument setup could share musical timing and exchange selected audio streams across an existing LAN. Examples include remote stem recording, sending individual groups to Live, processing an incoming performance through Maschine effects, and connecting other independent music systems such as Machinista. Embedded endpoints such as ZeptoLink are possible research directions, not validated product integrations.
+A distributed instrument setup could share musical timing and exchange selected audio streams across an existing LAN. Examples include remote stem recording, sending individual groups to Live, processing an incoming performance through Maschine effects, and connecting other independent music systems.
 
 ## 4. Open development and boundaries
 
