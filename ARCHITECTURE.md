@@ -168,7 +168,7 @@ Known and not fixed: joining sometimes takes about 5 seconds.
 - `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
 - `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
 
-Both plug-ins log one line a second to stderr, which lands in the device's `maschine` journal. Useful fields: Send `committed`, `idle`, `resets`, `worst_us`; Receive `lost`, `late`, `reordered`, `leftout_ms`, `rejected`, `dropouts`, `seeks`, `reconnects`, `peer_resets`, `minfill_ms`, `suggest`, `worst_us`.
+Both plug-ins log one line a second to stderr, which lands in the device's `maschine` journal. Useful fields: Send `committed`, `idle`, `resets`, `worst_us`; Receive `lost`, `late`, `reordered`, `recovered`, `missed`, `leftout_ms`, `rejected`, `dropouts`, `seeks`, `reconnects`, `peer_resets`, `minfill_ms`, `suggest`, `worst_us`.
 
 ## 11. Evidence and known limits
 

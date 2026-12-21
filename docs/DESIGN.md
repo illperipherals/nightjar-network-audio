@@ -10,16 +10,21 @@
 
 - Each Receive has a Link peer of its own.
 - `Playout.h` plays the audio at a fixed delay behind the session's time, follows small clock differences by resampling, and fades in and out around gaps.
+- **Late packets:** a packet that comes after a newer one is not lost. When packets are missing and the hole is exactly as long as they are, Playout keeps each one's place on its timeline (for the last 64 packets). If one comes while its place is still ahead of what is being played, it goes there and plays as if it had come in order. This needs no extra buffer and adds no latency: the Delay is the reorder window. Packets from an older stream, and packets sent twice, are dropped.
 - Suggested Delay comes from the slowest audio of each of the last 60 seconds plus a margin. It leaves out the 3 worst seconds, and those over 500 ms unless there is hardly anything else. The audio stalls first and the suggestion follows; raising Delay doesn't raise it.
 
 - What the counts mean:
 
 | Count | Meaning |
 |---|---|
-| Lost | Packet numbers that are missing, plus packets that came after a newer one |
+| Lost | Packets that never came in time to be played: missing, or later than the Delay allows. One that came late but in time doesn't count, nor one sent twice |
 | Left Out | Time the sender skipped although the packet numbers go on. Steps under 10 ms are taken for jitter. A jump of the session's time doesn't count: after a real hole a packet comes as long after its time stamp as before, after a jump it comes sooner |
 | Gaps | Times the sound faded out because audio was missing |
-| `reordered` (log) | Packets that had been counted as missing and came after all, up to 63 places late |
+| `lost` (log) | Packets taken for missing when a newer one came |
+| `reordered` (log) | Of those, packets that came after all, up to 63 places late |
+| `recovered` (log) | Of those, packets that came in time and were played |
+| `missed` (log) | Packets that never came in time; counted when their time to be played has come. This is Lost on the panel |
+| `late` (log) | Packets that came but weren't used: sent twice, too late, or from an older stream |
 | `rejected` (log) | Packets in a format that Receive can't play, or from another session |
 | `reconnects` (log) | Audio asked for again on the same peer |
 | `peer_resets` (log) | Fresh Link peers |

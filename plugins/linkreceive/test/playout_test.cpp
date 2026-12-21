@@ -3,6 +3,7 @@
 #include "../Playout.h"
 #include <cstdio>
 #include <functional>
+#include <algorithm>
 #include <random>
 using namespace linkreceive;
 
@@ -10,6 +11,7 @@ struct Case {
     const char *name; double srcRate = 48000, outRate = 48000, ppm = 0, freq = 440;
     int srcBlock = 68, outBlock = 128; double jitterMs = 5, burstMs = 0, loss = 0, stampNoiseUs = 20;
     double delayMs = 200, seconds = 20;
+    bool unordered = false; double twice = 0;  // each packet delayed on its own, so they overtake each other; share sent twice
     double outageAt = -1, outageLen = 0;      // network
     double pauseAt = -1, pauseLen = 0;        // sender's audio stops, counts stay consecutive
     double shiftAt = -1, shiftMs = 0;         // timeline moves
@@ -44,8 +46,11 @@ static bool run(const Case &c)
         if (out || u(g) < c.loss) continue;
         double a = t + c.srcBlock / trueRate + u(g) * c.jitterMs / 1e3;
         if (c.burstMs > 0) a = std::ceil(a / (c.burstMs / 1e3)) * c.burstMs / 1e3;
-        lastArrive = std::max(lastArrive, a); q.arrive = lastArrive; net.push_back(q);
+        lastArrive = std::max(lastArrive, a); q.arrive = c.unordered ? a : lastArrive; net.push_back(q);
+        if (u(g) < c.twice) { q.arrive += 1e-3 + u(g) * c.jitterMs / 1e3; net.push_back(q); }
     }
+    std::stable_sort(net.begin(), net.end(), [](const Sent &x, const Sent &y) { return x.arrive < y.arrive; });
+    uint64_t inversions = 0; for (size_t i = 1; i < net.size(); ++i) inversions += net[i].p.stream == net[i - 1].p.stream && net[i].p.count < net[i - 1].p.count;
     std::vector<float> L, R(size_t(c.outBlock)), l(size_t(c.outBlock)); size_t n = 0; uint64_t over = 0;
     for (int64_t k = 0; k / c.outRate < c.seconds; k += c.outBlock) {
         const double t = k / c.outRate;
@@ -80,8 +85,8 @@ static bool run(const Case &c)
     const bool ok = worstT <= c.maxTimingUs && worstE <= c.maxErrDb && drop <= c.maxDropouts && drop >= c.minDropouts && seeks <= c.maxSeeks
         && seeks >= c.minSeeks && (c.freq > 5000 || step <= allowed) && tail == 0 && over == 0
         && (c.loss > 0 || silentEnd || c.maxErrDb > 0 || (minA > amp * .985 && maxA < amp * 1.015));
-    printf("%s %-26s timing %6.1f us  residual %7.1f dB  level %.3f-%.3f  step %.4f/%.4f  dropouts %d seeks %d lost %d minfill %.1f ms\n",
-           ok ? "ok  " : "FAIL", c.name, worstT, worstE, minA / amp, maxA / amp, step, allowed, drop, seeks, int(p->stats.lost), double(p->stats.minFillMs));
+    printf("%s %-26s timing %6.1f us  residual %7.1f dB  level %.3f-%.3f  step %.4f/%.4f  dropouts %d seeks %d lost %d late %d reordered %d recovered %d missed %d overtaken %llu minfill %.1f ms\n",
+           ok ? "ok  " : "FAIL", c.name, worstT, worstE, minA / amp, maxA / amp, step, allowed, drop, seeks, int(p->stats.lost), int(p->stats.late), int(p->stats.reordered), int(p->stats.recovered), int(p->stats.missed), (unsigned long long)inversions, double(p->stats.minFillMs));
     return ok;
 }
 
@@ -111,6 +116,17 @@ int main()
         {.name = "new stream, cut 3", .newStreamAt = 8.0347},
         {.name = "new stream, cut 4", .newStreamAt = 8.0511},
         {.name = "sender vanishes", .stopAt = 8, .maxDropouts = 1, .minDropouts = 1},
+        // Late packets: the playout keeps each packet's place, so one that comes after a newer one still plays if it is in time
+        {.name = "jitter 15 ms, in order", .jitterMs = 15},
+        {.name = "jitter 50 ms, in order", .jitterMs = 50},
+        {.name = "jitter 15 ms, overtaking", .jitterMs = 15, .unordered = true},
+        {.name = "jitter 50 ms, overtaking", .jitterMs = 50, .unordered = true},
+        {.name = "overtaking and 1% loss", .jitterMs = 15, .loss = .01, .unordered = true, .maxDropouts = 160, .minDropouts = 50},
+        {.name = "2% sent twice", .jitterMs = 15, .twice = .02},
+        {.name = "overtaking, sent twice", .jitterMs = 15, .unordered = true, .twice = .02},
+        {.name = "overtaking, new stream", .jitterMs = 15, .unordered = true, .newStreamAt = 8},
+        {.name = "overtaking, timeline +80", .jitterMs = 15, .unordered = true, .shiftAt = 8, .shiftMs = 80, .maxDropouts = 1, .maxSeeks = 2},
+        {.name = "overtaking, Delay too short", .jitterMs = 30, .delayMs = 12, .unordered = true, .maxDropouts = 2000, .minDropouts = 1, .maxTimingUs = 1e9, .maxErrDb = 99},
     };
     int failed = 0;
     for (const auto &c : cases) failed += !run(c);

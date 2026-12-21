@@ -394,7 +394,8 @@ void LinkReceiver::updateDetails()   // once a second
     auto &s = e.playout.stats;
     const double now = seconds(Clock::now());
     const bool playing = e.current && Clock::now() - e.heardAt < 1s;
-    const uint64_t lost = s.lost.load() + s.late.load(), gaps = s.dropouts.load();
+    // Packets that never came in time. Sent twice or from an older stream doesn't count, nor one that came late but in time
+    const uint64_t lost = s.missed.load(), gaps = s.dropouts.load();
     lost_.store(e.lostCount.update(now, lost - e.lostSeen), std::memory_order_relaxed);
     gaps_.store(e.gapCount.update(now, gaps - e.gapsSeen), std::memory_order_relaxed);
     e.lostSeen = lost;
@@ -415,13 +416,14 @@ void LinkReceiver::report()
     const float low = s.minFillMs.exchange(1e9f);
     fprintf(stderr,
             "NightjarReceive: peers=%zu linkTempo=%.3f hostTempo=%.3f rate=%u>%.0f frames=%d latency=%u blocks=%llu "
-            "packets=%llu lost=%llu late=%llu reordered=%llu leftout_ms=%llu rejected=%llu overflow=%llu dropouts=%llu "
+            "packets=%llu lost=%llu late=%llu reordered=%llu recovered=%llu missed=%llu leftout_ms=%llu rejected=%llu overflow=%llu dropouts=%llu "
             "seeks=%llu resets=%u fill_ms=%.1f minfill_ms=%.1f error_us=%.0f reconnects=%d peer_resets=%d suggest=%d "
             "worst_us=%.1f\n",
             owned_->link.numPeers(), owned_->link.captureAppSessionState().tempo(), hostTempo_.load(), s.rate.load(),
             rate_.load(), lastFrames_.load(), latency_.load(), static_cast<unsigned long long>(blocks_.load()),
             static_cast<unsigned long long>(s.packets.load()), static_cast<unsigned long long>(s.lost.load()),
-            static_cast<unsigned long long>(s.late.load()), static_cast<unsigned long long>(s.reordered.load()),
+            static_cast<unsigned long long>(s.late.load()), static_cast<unsigned long long>(s.reordered.load()), static_cast<unsigned long long>(s.recovered.load()),
+            static_cast<unsigned long long>(s.missed.load()),
             static_cast<unsigned long long>(s.leftOutMicros.load() / 1000), static_cast<unsigned long long>(rejected_.load()),
             static_cast<unsigned long long>(owned_->playout.overflow()),
             static_cast<unsigned long long>(s.dropouts.load()), static_cast<unsigned long long>(s.seeks.load()),

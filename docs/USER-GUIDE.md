@@ -81,7 +81,7 @@ The second page has the details. Press the **right arrow** page button to see it
 |---|---|
 | Devices | Other devices connected over Link |
 | Link Tempo | Tempo of the Link session in BPM |
-| Lost | Packets that were lost or came too late in the last minute |
+| Lost | Packets that were lost or came too late to be played, in the last minute. Packets that came out of order but in time don't count |
 | Gaps | Dropouts in the last minute |
 | Reserve | Lowest amount of audio in hand. Near 0 means Delay is too short |
 | Stream Rate | Sample rate of the sender |

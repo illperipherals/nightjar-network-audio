@@ -9,6 +9,8 @@ Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, a
 | VST3 validator | 47 of 47 for both plug-ins |
 | Link's unit tests with our changes | 65 test cases pass |
 | Playout simulation | 23 cases pass |
+| Not released yet, late packets: jitter of 15 and 50 ms in order, and the same with packets overtaking each other, with 1% loss, sent twice, a new stream, the timeline moving, and a Delay too short for them | 33 of 33 playout cases pass. Before the change the 6 cases with overtaking failed: at 15 ms the level fell to 0.1–26% with 1,326 dropouts in 20 s; now no dropouts and every late packet played |
+| Not released yet, counts of late packets: one 40 places late (played; missed with Delay 60 ms), every 50th 3 places late, a swapped pair | 25 cases pass |
 | Opening a project again: the new Sends take over the names, in order | Pass |
 | Suggested Delay: single stalls, 35 seconds of them, and a connection that is always late | Pass |
 | 0.5.3, what is counted: lost, out of order, sent twice, left out by the sender, and not a jump of the session's time or a stall of the network | 22 cases pass |
