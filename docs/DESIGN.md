@@ -10,7 +10,7 @@
 
 - Each Receive has a Link peer of its own.
 - `Playout.h` plays the audio at a fixed delay behind the session's time, follows small clock differences by resampling, and fades in and out around gaps.
-- **Late packets:** packets are placed strictly in the order of their numbers. One that comes after a gap waits (up to 256 packets) until the missing one comes, or until the audio is about to reach the gap; then the gap is given up and the waiting packets are placed. So the sizes of the packets don't matter (Link's chunks can vary), and nothing is added to the latency: the Delay is the reorder window. A missing packet that comes after its gap was given up is dropped, and so are packets sent twice and packets from an older stream.
+- **Late packets:** packets are placed strictly in the order of their numbers. One that comes after a gap waits (up to 256 packets) until the missing one comes, or until the audio is about to reach the gap; then the gap is given up and the waiting packets are placed. So the sizes of the packets don't matter (Link's chunks can vary), the pool is reserved once (about 0.7 MB for each Receive), and nothing is added to the latency: the Delay is the reorder window. A missing packet that comes after its gap was given up is dropped, and so are packets sent twice and packets from an older stream.
 - Suggested Delay comes from the slowest audio of each of the last 60 seconds plus a margin. It leaves out the 3 worst seconds, and those over 500 ms unless there is hardly anything else. The audio stalls first and the suggestion follows; raising Delay doesn't raise it.
 
 - What the counts mean:

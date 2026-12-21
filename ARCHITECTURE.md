@@ -107,6 +107,7 @@ Details:
 
 **Audio thread: `Playout::render()`**
 - Takes at most 32 packets from the queue for each block, which bounds the work after a stall.
+- Places them strictly in the order of their numbers. One that comes after a gap waits in a pool of 256 packets (about 0.7 MB, reserved when the plug-in starts) until the missing one comes, or until the audio is about to reach the gap; then the gap is given up. Nothing is allocated or locked here, and the wait adds no latency: it happens within the Delay.
 - Writes them to a ring of 2^19 frames. `tag_` records which absolute frame each slot holds, so stale audio can never be played.
 - Plays at `host time - delay`. The position error decides what happens:
 
