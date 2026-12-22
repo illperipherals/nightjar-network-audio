@@ -6,7 +6,7 @@ Written 22 December 2026, against version 0.5.3 and the "Open" list in [Testing]
 |---|---|---|---|---|
 | 1 | The switch-off on USB-C power | Facts about the supply used. For the repeat: the same USB-C supply, cable and adapter | 5 minutes, then 1 hour | Not run |
 | 2 | How Send sounds in Live over an hour | Maschine+, Live 12.4 or later | 1 hour 10 minutes | Not run |
-| 3 | Wired Ethernet | A USB-A Ethernet adapter for the Maschine+, the router, two cables, and Ethernet on the computer | 30 minutes | Not run |
+| 3 | Wired Ethernet | A USB-A Ethernet adapter for the Maschine+, the router, two cables, and Ethernet on the computer | 30 minutes | Partly run, see [Results](#results). Fully wired: needs an Ethernet adapter for the computer |
 | 4 | Live on Windows | A Windows computer with Live 12.4 or later | 30 minutes | Not run |
 
 ## Before every test
@@ -74,6 +74,18 @@ The Maschine+ has no Ethernet socket. NI's support has called a USB adapter [plu
 **Pass:** each side lists the other's channels, tests 1 to 4 work, there is no crash or restart, and the gaps are in the range already seen with Live on a Mac.
 
 A virtual machine on a Mac can show whether the two find each other and connect. It says little about gaps, so record it as a virtual machine, and leave this gap open.
+
+## Results
+
+**22 December 2026, Maschine+ on cable, Mac on Wi-Fi.** Router GL.iNet Opal, adapter TP-Link UE306, Wi-Fi off on the Maschine+. Nightjar version not noted yet.
+
+| Check | Result |
+|---|---|
+| The adapter on the Maschine+ | Works: it got an address from the router |
+| Send into Live, a looped pattern, planned for 5 minutes | Pass by ear. Status Sending, Skipped 0, no dropouts heard. The recording has not been checked |
+| Receive from Live, 10 minutes | Not run |
+| Pulling the cable for 20 seconds | Not run |
+| The same on Wi-Fi, as a control | Not run |
 
 ## Not in this plan
 
