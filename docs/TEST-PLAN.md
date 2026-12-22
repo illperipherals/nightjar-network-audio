@@ -83,7 +83,7 @@ A virtual machine on a Mac can show whether the two find each other and connect.
 |---|---|
 | The adapter on the Maschine+ | Works: it got an address from the router |
 | Send into Live, a looped pattern, planned for 5 minutes | Pass by ear. Status Sending, Skipped 0, no dropouts heard. The recording has not been checked |
-| Receive from Live, 10 minutes | Not run |
+| Receive from Live, about 15 minutes (estimated) at Delay 20 ms, the lowest setting, instead of 10 at 200 ms | Pass. Lost, Gaps and Left Out 0 and Reserve 20 ms at the last reading, which covers one minute. Suggested Delay 20 to 30 ms, with one jump to 150 ms that was gone within a minute. The counts during that jump were not read, so a short dropout then is possible |
 | Pulling the cable for 20 seconds | Not run |
 | The same on Wi-Fi, as a control | Not run |
 
