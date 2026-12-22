@@ -6,15 +6,16 @@ Written 22 December 2026, against version 0.5.3 and the "Open" list in [Testing]
 |---|---|---|---|---|
 | 1 | The switch-off on USB-C power | Facts about the supply used. For the repeat: the same USB-C supply, cable and adapter | 5 minutes, then 1 hour | Not run |
 | 2 | How Send sounds in Live over an hour | Maschine+, Live 12.4 or later | 1 hour 10 minutes | Not run |
-| 3 | Wired Ethernet | A USB-A Ethernet adapter for the Maschine+, a router or switch, two cables, and Ethernet on the computer | 30 minutes | Not run |
+| 3 | Wired Ethernet | A USB-A Ethernet adapter for the Maschine+, the router, two cables, and Ethernet on the computer | 30 minutes | Not run |
 | 4 | Live on Windows | A Windows computer with Live 12.4 or later | 30 minutes | Not run |
 
 ## Before every test
 
-- Back up the SD card. Work in a new project or a copy.
+- Save the project that is open on the Maschine+ first: opening another one can lose unsaved changes. Then back up the SD card, and work in a new project or a copy.
+- Connect everything through the same router, a GL.iNet Opal (GL-SFT1200), on Wi-Fi and by cable. Check that the computer hasn't gone back to its usual Wi-Fi by itself: it then loses the Maschine+.
 - Use the original power supply, except in the second half of test 1.
 - Never take out the SD card or enter USB storage mode while a project with these plug-ins is open.
-- Write down: the plug-in version (0.5.3, or the build after it), Maschine+ system and Maschine version, the computer, its system and its Live version, Wi-Fi or cable at each end, the power supply, and the start time.
+- Write down: the plug-in version (0.5.3, or the build after it), Maschine+ system and Maschine version, the computer, its system and its Live version, the router and its firmware, Wi-Fi or cable at each end, the power supply, and the start time.
 
 A **reading** below means Receive's Status, Delay, Suggested Delay, Lost, Gaps, Reserve and Left Out, and Send's Status and Skipped. Lost, Gaps, Left Out and Skipped cover only the last minute, so read them once a minute, or film the display.
 
@@ -50,7 +51,7 @@ NI gives [15 V and at least 2.66 A](https://support.native-instruments.com/suppo
 The Maschine+ has no Ethernet socket. NI's support has called a USB adapter [plug and play](https://community.native-instruments.com/discussion/comment/85526), and users report that [some adapters don't work](https://community.native-instruments.com/discussion/comment/30574).
 
 1. On Wi-Fi, run Receive on Main - Live for 10 minutes at Delay 200 ms, as a control.
-2. Plug the adapter into the Maschine+, and connect both devices to the same router or switch. Turn Wi-Fi off on both, so that nothing goes over it unnoticed.
+2. Plug the adapter into the Maschine+, and connect both devices to the router's LAN ports. Turn Wi-Fi off on both, so that nothing goes over it unnoticed.
 3. Turn Enable off and on, and check that Status says Receiving.
 4. Run 10 minutes at Delay 200 ms. Then lower Delay to 100, 50 and 20 ms, 2 minutes each, until there are gaps.
 5. Set Delay back to 200 ms and send from the Maschine+ to Live for 5 minutes.
