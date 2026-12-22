@@ -4,9 +4,9 @@ Written 22 December 2026, against version 0.5.3 and the "Open" list in [Testing]
 
 | | Gap | You need | Time | Result |
 |---|---|---|---|---|
-| 1 | The switch-off on USB-C power | Facts about the supply used. For the repeat: the same USB-C supply, cable and adapter | 5 minutes, then 1 hour | Not run |
-| 2 | How Send sounds in Live over an hour | Maschine+, Live 12.4 or later | 1 hour 10 minutes | Not run |
-| 3 | Wired Ethernet | A USB-A Ethernet adapter for the Maschine+, the router, two cables, and Ethernet on the computer | 30 minutes | Partly run, see [Results](#results). Fully wired: needs an Ethernet adapter for the computer |
+| 1 | The switch-off on USB-C power | Facts about the supply used. For the repeat: the same USB-C supply, cable and adapter | 5 minutes, then 1 hour | Not run. The supply used is not recorded yet |
+| 2 | How Send sounds in Live over an hour | Maschine+, Live 12.4 or later | 1 hour 10 minutes | Not run, put off on 22 December 2026 |
+| 3 | Wired Ethernet | A USB-A Ethernet adapter for the Maschine+, the router, two cables, and Ethernet on the computer | 30 minutes | Passed with only the Maschine+ on a cable, see [Results](#results). Fully wired: needs an Ethernet adapter for the computer |
 | 4 | Live on Windows | A Windows computer with Live 12.4 or later | 30 minutes | Not run |
 
 ## Before every test
