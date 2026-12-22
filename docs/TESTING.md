@@ -49,6 +49,8 @@ Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, a
 
 ## Open
 
+The [test plan](TEST-PLAN.md) has the steps for the first point and for the main untested setups.
+
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
