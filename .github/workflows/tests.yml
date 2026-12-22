@@ -1,0 +1,45 @@
+# The tests that need only a compiler or Lua. The others need a Mac, Ableton Link, NI's SDK or a Maschine+:
+# see scripts/test-mac.sh and docs/TESTING.md.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Each test runs even if one before it failed.
+      - name: Playout
+        if: ${{ !cancelled() }}
+        run: |
+          g++ -std=c++20 -O1 -g plugins/linkreceive/test/playout_test.cpp -o "$RUNNER_TEMP/playout"
+          "$RUNNER_TEMP/playout"
+
+      - name: Packet counts
+        if: ${{ !cancelled() }}
+        run: |
+          g++ -std=c++20 -O1 -g plugins/linkreceive/test/count_test.cpp -o "$RUNNER_TEMP/counts"
+          "$RUNNER_TEMP/counts"
+
+      - name: Status logic
+        if: ${{ !cancelled() }}
+        run: |
+          g++ -std=c++20 -O1 -g plugins/linkshared/test/watch_test.cpp -o "$RUNNER_TEMP/watch"
+          "$RUNNER_TEMP/watch"
+
+      - name: Panel script
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q lua5.4
+          scripts/test-panel.sh
