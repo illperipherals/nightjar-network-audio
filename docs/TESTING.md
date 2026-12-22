@@ -49,9 +49,11 @@ Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a
 
 ## Listening test for 0.5.4
 
-**Not run yet.** About 20 minutes. It checks that the new Receive still plays well, and that the new panels work. It can't show that late packets are recovered: over Wi-Fi none has come out of order so far. That needs a sender that delays packets on purpose, or a network that reorders them.
+**Not run yet.** About 20 minutes. It checks that the new Receive still plays well, and that the new panels work. It can't show that late packets are recovered: none had come out of order over Wi-Fi before this test. That needs a sender that delays packets on purpose, or a network that reorders them.
 
 Before you start: use the original power supply, a new project and a low volume. Install the plug-ins and the panels of this version. Set Maschine's tempo, then turn on Link on both devices, and Link Audio in Live. Turn every Send off until step 6, so that nothing feeds back.
+
+Network: both devices go through a GL.iNet Opal router. The earlier results are not marked with a router, so compare them with care. Note whether each device is on the Opal's Wi-Fi (2.4 or 5 GHz) or on a cable: **not noted yet**.
 
 | | Do this | What should happen | Result |
 |---|---|---|---|
