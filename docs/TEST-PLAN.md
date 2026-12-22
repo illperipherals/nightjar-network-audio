@@ -61,6 +61,8 @@ The Maschine+ has no Ethernet socket. NI's support has called a USB adapter [plu
 
 **Pass:** both directions work with Wi-Fi off, Lost stays at 0 for the 10 minutes, there are no more gaps than in the control, and the sound returns by itself within 90 seconds. Gaps with Lost at 0 and Left Out rising come from Live, not from the cable.
 
+**With only the Maschine+ on a cable:** leave the computer on the router's Wi-Fi, turn Wi-Fi off on the Maschine+ only, and skip the runs below 200 ms. Record it as "Maschine+ on cable, computer on Wi-Fi". Lost packets and gaps can then still come from the computer's Wi-Fi, so it passes if both directions work, there are no more gaps than in the control, and the sound returns by itself. The fully wired test stays open.
+
 ## 4. Live on Windows
 
 1. Put both devices on the same network. If Windows asks, allow Live on private networks.
