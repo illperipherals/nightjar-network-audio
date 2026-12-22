@@ -87,6 +87,11 @@ A virtual machine on a Mac can show whether the two find each other and connect.
 | Pulling the cable for 20 seconds | Not run |
 | The same on Wi-Fi, as a control | Not run |
 
+Seen along the way, both with an unknown cause:
+
+- Once, starting playback in Live gave no level in Receive until Enable was turned off and on. At a later start the level came by itself. Status and Delay at that moment were not noted.
+- Once, the panel of Receive showed Enable as "Off" while its switch was drawn as on. Afterwards both agreed when turned off and on by hand, and nothing changed by itself while a pattern played.
+
 ## Not in this plan
 
 Also open in [Testing](TESTING.md): Push, Move and Note, other versions of Maschine, the audio overloads while plug-ins are added, and playing the new, unreleased Receive on the Maschine+.
