@@ -86,7 +86,7 @@ A virtual machine on a Mac can show whether the two find each other and connect.
 | Receive from Live, about 15 minutes (estimated) at Delay 20 ms, the lowest setting, instead of 10 at 200 ms | Pass. Lost, Gaps and Left Out 0 and Reserve 20 ms at the last reading, which covers one minute. Suggested Delay 20 to 30 ms, with one jump to 150 ms that was gone within a minute. The counts during that jump were not read, so a short dropout then is possible |
 | Pulling the cable for 20 seconds, Receive running | Pass. The sound returned by itself after 4 seconds. Status went from Gaps to Connecting, Searching and Receiving. The address stayed the same |
 | A change of address: from the cable to the router's Wi-Fi, Receive running | Pass. The Maschine+ got a different address, and Receive was back within a few seconds |
-| The same on Wi-Fi, as a control | Not run |
+| Receive on the router's Wi-Fi at both ends, as a control: about 5 minutes at Delay 20 ms | Lost, Gaps and Left Out 0. No difference from the cable could be measured on this network |
 
 Seen along the way, both with an unknown cause:
 
