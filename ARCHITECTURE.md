@@ -2,7 +2,7 @@
 
 You are reading a self-contained description of a working C++20 project. Use it to understand the design before you read or change code. Where this brief and the code disagree, the code is right.
 
-- **Source:** https://github.com/illperipherals/nightjar-network-audio (public), version 0.5.3, a prototype, December 2026
+- **Source:** https://github.com/illperipherals/nightjar-network-audio (public), version 0.5.4, a prototype, December 2026
 - **Licence:** plug-ins GPL-2.0-or-later (they contain Ableton Link); `panel/` Apache-2.0; logos excluded (`NOTICE.md`)
 
 Statements are marked **[code]** (read from the source), **[measured]** (seen on real hardware, one device and one network) or **[inferred]** where that matters.
