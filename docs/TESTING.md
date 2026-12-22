@@ -71,5 +71,7 @@ Network: both devices go through a GL.iNet Opal router. The earlier results are 
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
 - 0.5.4: the new Receive has not been played on the Maschine+, and the new panels' meter has not been seen moving there. The recovery of late packets has not been seen on the device at all.
-- **Reported on 22 December 2026, cause unknown:** after playback started in Live, Receive's panel showed no level on the Sound Output meter until Enable was turned off and on. The installed version is not confirmed. It should be settled before 0.5.4 is released.
+- **Seen once on 22 December 2026, cause unknown:** after playback started in Live, Receive showed no output level until Enable was turned off and on. At a later start the level came by itself.
+- **Seen once the same day, cause unknown:** the new panel of Receive drew Enable's switch as on while the text below it said Off. After turning it off and on by hand, both agreed.
+- The plug-in version on the device that day is not confirmed, so its results don't count for 0.5.4 yet. The panels were the new ones.
 - Not tested: wired Ethernet, how Send sounds in Live over an hour, reconnecting after a real change of address, Push, Move and Note, other versions of Maschine.
