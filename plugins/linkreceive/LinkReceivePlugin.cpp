@@ -15,6 +15,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 
@@ -118,6 +119,14 @@ public:
         return kResultFalse;
     }
 
+    // Host's UI thread: it brings what process() told it, and what the user turned.
+    tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue value) override
+    {
+        const tresult result = ParamEffect::setParamNormalized(id, value);
+        handOverDelay();
+        return result;
+    }
+
     // The state is the common one, then the name of the chosen channel. A reader of the common
     // part alone stops before the name, and a state without it only lacks the name.
     tresult PLUGIN_API getState(IBStream *stream) override
@@ -132,6 +141,7 @@ public:
 
     tresult PLUGIN_API setState(IBStream *stream) override
     {
+        takenDelay_.store(kNone);   // the state brings a Delay of its own
         if (const tresult result = ParamEffect::setState(stream); result != kResultOk)
             return result;
         ChannelName name;
@@ -184,6 +194,8 @@ public:
     {
         const lab::dsp::ScopedFlushDenormals flushDenormals;
         applyParameterChanges(data.inputParameterChanges);
+        if (const double taken = takenDelay_.load(); taken != kNone && std::fabs(normalized(kDelay) - taken) > 1e-4)
+            takenDelay_.store(kNone);   // the user has turned Delay since
         receiver_.setSlot(stepOf(normalized(kChannel), steps(kChannel)));
         receiver_.setEnabled(normalized(kEnable) >= 0.5);
         if (const ProcessContext *c = data.processContext; c && (c->state & ProcessContext::kTempoValid))
@@ -197,6 +209,7 @@ public:
             setNormalized(kDelay, value);
             if (data.outputParameterChanges)
                 linkshared::Readout::tell(data.outputParameterChanges, kDelay, value);
+            takenDelay_.store(value);
         }
         devices_.send(receiver_.peers(), data.inputParameterChanges, data.outputParameterChanges);
         tempo_.send(linkshared::tempoStep(receiver_.sessionTempo()), data.inputParameterChanges, data.outputParameterChanges);
@@ -233,6 +246,19 @@ public:
     REFCOUNT_METHODS(ParamEffect)
 
 private:
+    // Maschine shows a value that comes out of process(), but its knob goes on from the one it had. Only
+    // an edit moves the knob too, and that is for the UI thread.
+    void handOverDelay()
+    {
+        const double value = takenDelay_.exchange(kNone);   // first: the host may call back from within the edit
+        if (value == kNone)
+            return;
+        ParamEffect::setParamNormalized(kDelay, value);
+        beginEdit(kDelay);
+        performEdit(kDelay, value);
+        endEdit(kDelay);
+    }
+
     static int steps(ParamID id)
     {
         switch (id) {
@@ -315,6 +341,8 @@ private:
         lost_{kLost, steps(kLost)}, gaps_{kGaps, steps(kGaps)}, reserve_{kReserve, steps(kReserve)},
         rate_{kRate, steps(kRate)}, leftOut_{kLeftOut, steps(kLeftOut)};
     float gain_ = 1.0f;
+    static constexpr double kNone = -1.0;
+    std::atomic<double> takenDelay_{kNone};   // from Suggested Delay, until the host's knob has it
 };
 
 } // namespace linkreceive

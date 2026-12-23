@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+- Receive: after turning Suggested Delay, the Delay knob goes on from the new value. Before, it went on from the old one, so Delay could refuse to go lower until it was turned up first. Tested with an imitation of Maschine's knobs, not yet on the device.
+- Send: no changes.
+
 ## 0.5.4 (December 2026)
 - Receive: a packet that comes after a newer one now plays, as long as it comes before its time to be played, whatever the sizes of the packets. Before, it was dropped and its audio faded out. Over Wi-Fi this has not been seen yet; a network that reorders packets no longer breaks the sound up. No extra latency: Delay is the window.
 - Receive: **Lost** now counts only packets that never came in time. A packet sent twice no longer counts, and one that came late but in time neither. The log adds `recovered` and `missed`.

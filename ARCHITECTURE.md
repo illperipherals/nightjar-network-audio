@@ -142,6 +142,7 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 | 8-14 | | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
 
 - **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
+- **Suggested Delay moves Delay's knob.** The likely reason for a knob that stuck: Maschine shows a value that `process()` sends out, but its knob goes on from the value it had. So `process()` also leaves the new Delay in `takenDelay_`, and the next `setParamNormalized()`, which the host calls on its UI thread, passes it on as an edit (`beginEdit`, `performEdit`, `endEdit`). A turn of Delay or a loaded state in between cancels it. **[not yet seen on the device]**
 - **State.** Magic numbers `MPLS` (Send) and `MPLR` (Receive), version 1. Receive appends magic `NAME`, the peer name and the channel name, each with a length and at most 256 bytes. Older states without it still load.
 - **Status enums are append-only** too. `InUse` is obsolete but keeps its number.
 
