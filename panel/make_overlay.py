@@ -5,12 +5,17 @@
 
     python3 make_overlay.py <Built-in/version> <Custom/version>
 
-Writes PanelPage.lua, the stylesheet PanelPage.txt and the pictures, and patches three built-in files (taken from
-Custom if it already has them, else from Built-in):
+Writes NightjarPanelPage.lua, the stylesheet NightjarPanelPage.txt and the pictures, and patches three built-in files
+(taken from Custom if it already has them, else from Built-in):
 
-- the controller registers the page on a page id that no page of Maschine+ uses;
+- the controller registers the page on a page id that nothing else uses;
 - the plug-in page (ControlPageMK3.lua) shows PANEL on button 4 for a plug-in that has a panel;
 - the skin's root imports the stylesheet.
+
+Other people's panels stay. NI's example, and instruments made from it, call their page PanelPage and replace each other's
+files. So everything here has a name of its own, and the plug-in page is not rewritten: a block at its end wraps what is
+there, factory or changed, and steps in only for our plug-ins. If another installer replaces ControlPageMK3.lua or the
+skin's root afterwards, run this script again on the Custom folder as it is then.
 
 The pictures come from the folder `pictures` next to this script; design.py draws them. Run the script again
 after each EXPORT of a new Maschine version. It needs Python 3 only.
@@ -46,7 +51,7 @@ PANELS = {
                      "knobs": ["link-switch"] + ["link-knob"] * 4
                               + ["link-receive-lamp", "link-none", "link-signal"],
                      "turn": {1, 2, 3, 4, 5, 7}},
-    # The second page of a plug-in's parameters (DETAILS in PanelPage.lua), not a plug-in of its own
+    # The second page of a plug-in's parameters (DETAILS in NightjarPanelPage.lua), not a plug-in of its own
     "nightjarreceivedetails": {"background": "link-receive-details", "knobs": ["link-none"] * 8,
                             "turn": set(), "page": True},
 }
@@ -81,13 +86,13 @@ def patch(name, edits):
 # ---------------------------------------------------------------------------------------------------------------------
 # The page, its stylesheet and its pictures
 
-write(PAGES + "PanelPage.lua", (here / "PanelPage.lua").read_text(encoding="utf-8"))
+write(PAGES + "NightjarPanelPage.lua", (here / "NightjarPanelPage.lua").read_text(encoding="utf-8"))
 
 RULE = "/" * 120
-css = [RULE, "// PANEL PAGE (written by make_overlay.py)", RULE, "",
+css = [RULE, "// NIGHTJAR PANEL PAGE (written by make_overlay.py)", RULE, "",
        "// The plug-ins that have a panel: one property panel-<key> each. The key is the plug-in's name in lower case,",
-       "// letters and digits only. PanelPage.lua reads this table; the value only has to be there.",
-       "Bar#PanelTable", "{", "    width: 0;", "    height: 0;"]
+       "// letters and digits only. NightjarPanelPage.lua reads this table; the value only has to be there.",
+       "Bar#NightjarPanelTable", "{", "    width: 0;", "    height: 0;"]
 css += [f'    panel-{key}: url("{PICTURES}{panel["background"]}-left.png");' for key, panel in PANELS.items()]
 for kind in ("icon", "logo"):
     plugins = {key: panel for key, panel in PANELS.items() if not panel.get("page")}
@@ -97,29 +102,29 @@ for kind in ("icon", "logo"):
     for file in extra:
         shutil.copy(here / "pictures" / file, custom / "pictures" / PICTURES / file)
 css += ["}", "",
-        "Label.PanelBackground", "{", "    width: 480;", "    height: 237;", "}", "",
-        "Label.PanelKnob", "{", f"    width: {FRAME};", f"    height: {FRAME};", "}", "",
-        "Label.PanelValue", "{", "    width: 108;", "    height: 24;", "    font-name: $fontPragmatica;",
+        "Label.NightjarPanelBackground", "{", "    width: 480;", "    height: 237;", "}", "",
+        "Label.NightjarPanelKnob", "{", f"    width: {FRAME};", f"    height: {FRAME};", "}", "",
+        "Label.NightjarPanelValue", "{", "    width: 108;", "    height: 24;", "    font-name: $fontPragmatica;",
         "    font-size: 15;", "    foreground-color: " + CREAM + ";", "    horizontal-alignment: center;",
         "    vertical-alignment: center;", "}", ""]
-css += ["Label.PanelMeter", "{", "    width: 330;", "    height: 15;", f'    image: url("{PICTURES}link-meter.png");',
+css += ["Label.NightjarPanelMeter", "{", "    width: 330;", "    height: 15;", f'    image: url("{PICTURES}link-meter.png");',
         f"    animations: {FRAMES};", "}", ""]
 # the row in the format of Maschine's own info bar: the values of stylesheets/Shared/HW/MaschineStudio/Panels/InfoBar.txt
 def info(name, width, height, size, align, vertical, *colors):
     return [f"Label.{name}", "{", f"    width: {width};", f"    height: {height};", "    font-name: $fontPragmatica;",
             f"    font-size: {size};", f"    horizontal-alignment: {align};", f"    vertical-alignment: {vertical};",
             *(f"    {color};" for color in colors), "}", ""]
-css += info("PanelWhereNumber", 24, 24, 13, "center", "center", "background-color-palette: 2", "foreground-color: $colorBlack")
-css += info("PanelWhereName", 118, 18, 14, "left", "bottom", "foreground-color-palette: 1", "foreground-color: $colorWhite")
-css += info("PanelCpu", 46, 18, 14, "right", "bottom", "foreground-color: $colorWhite")
-css += info("PanelCpuTitle", 28, 16, 11, "right", "bottom", "foreground-color: $colorWhite50")
-css += info("PanelPageNumber", 60, 16, 11, "right", "bottom", f"foreground-color: {LABEL}")
-css += info("PanelMeterTitle", 112, 16, 11, "left", "bottom", f"foreground-color: {LABEL}")
-css += ["Label.PanelCpu[high=yes] { foreground-color: rgb(240, 76, 64); }", "",
+css += info("NightjarPanelWhereNumber", 24, 24, 13, "center", "center", "background-color-palette: 2", "foreground-color: $colorBlack")
+css += info("NightjarPanelWhereName", 118, 18, 14, "left", "bottom", "foreground-color-palette: 1", "foreground-color: $colorWhite")
+css += info("NightjarPanelCpu", 46, 18, 14, "right", "bottom", "foreground-color: $colorWhite")
+css += info("NightjarPanelCpuTitle", 28, 16, 11, "right", "bottom", "foreground-color: $colorWhite50")
+css += info("NightjarPanelPageNumber", 60, 16, 11, "right", "bottom", f"foreground-color: {LABEL}")
+css += info("NightjarPanelMeterTitle", 112, 16, 11, "left", "bottom", f"foreground-color: {LABEL}")
+css += ["Label.NightjarPanelCpu[high=yes] { foreground-color: rgb(240, 76, 64); }", "",
         "// Long values in a smaller size, so that they fit the value window",
         "// (a rule with a font size needs the font name too, or Maschine falls back to a pixel font)",
-        "Label.PanelValue[size=medium] { font-name: $fontPragmatica; font-size: 13; }",
-        "Label.PanelValue[size=small] { font-name: $fontPragmatica; font-size: 11; }", ""]
+        "Label.NightjarPanelValue[size=medium] { font-name: $fontPragmatica; font-size: 13; }",
+        "Label.NightjarPanelValue[size=small] { font-name: $fontPragmatica; font-size: 11; }", ""]
 pictures = {"link-meter.png"}
 for key, panel in PANELS.items():
     if not re.fullmatch(r"[a-z][a-z0-9]*", key):
@@ -127,18 +132,18 @@ for key, panel in PANELS.items():
     for side in ("Left", "Right"):
         file = f"{panel['background']}-{side.lower()}.png"
         pictures.add(file)
-        css += [f"Label#PanelBackground{side}[panel={key}]", "{", f'    image: url("{PICTURES}{file}");', "}", ""]
+        css += [f"Label#NightjarPanelBackground{side}[panel={key}]", "{", f'    image: url("{PICTURES}{file}");', "}", ""]
     for index, strip in enumerate(panel["knobs"], 1):
         pictures.add(strip + ".png")
         # no animation-index here: a rule this specific would win over the [frame=...] rules below
-        css += [f"Label#PanelKnob{index}[panel={key}]", "{", f'    image: url("{PICTURES}{strip}.png");',
+        css += [f"Label#NightjarPanelKnob{index}[panel={key}]", "{", f'    image: url("{PICTURES}{strip}.png");',
                 f"    animations: {FRAMES};", "}", ""]
-    css += [f"Label#PanelValue{n}[panel={key}] {{ foreground-color: {BRASS if n in panel['turn'] else CREAM}; }}"
+    css += [f"Label#NightjarPanelValue{n}[panel={key}] {{ foreground-color: {BRASS if n in panel['turn'] else CREAM}; }}"
             for n in range(1, 9)] + [""]
 css += ["// One rule per frame. Attribute values must be identifiers, hence f0 .. f63."]
-css += [f"Label.PanelKnob[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
-css += [f"Label.PanelMeter[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
-write(STYLES + "PanelPage.txt", "\n".join(css) + "\n")
+css += [f"Label.NightjarPanelKnob[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
+css += [f"Label.NightjarPanelMeter[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
+write(STYLES + "NightjarPanelPage.txt", "\n".join(css) + "\n")
 
 (custom / "pictures" / PICTURES).mkdir(parents=True, exist_ok=True)
 for file in sorted(pictures):
@@ -148,7 +153,7 @@ for file in sorted(pictures):
 # Controller: register the page
 
 controller = source(CONTROLLER)
-found = re.search(r'register\(NI\.HW\.(\w+), MaschineMH1071\.\."PanelPage"', controller)
+found = re.search(r'register\(NI\.HW\.(\w+), MaschineMH1071\.\."NightjarPanelPage"', controller)
 if found:
     page_id = found.group(1)
 else:
@@ -159,42 +164,31 @@ else:
 
 REGISTER = '    self.PageManager:register(NI.HW.PAGE_POWER, MaschineMH1071.."PowerPage", "PowerPage", true)\n'
 patch(CONTROLLER, [(REGISTER, REGISTER + f"""
-    -- PANEL page (PanelPage.lua), on a page id that no page of this controller uses. Guarded: a script error
+    -- Nightjar's PANEL page, on a page id that no page of this controller uses. Guarded: a script error
     -- while the scripts load makes Maschine drop the whole Custom folder.
     if NI.HW.{page_id} then
         local PanelOk, PanelError = pcall(function()
-            self.PageManager:register(NI.HW.{page_id}, MaschineMH1071.."PanelPage", "PanelPage", true)
-            PanelPage.PageID = NI.HW.{page_id}
+            self.PageManager:register(NI.HW.{page_id}, MaschineMH1071.."NightjarPanelPage", "NightjarPanelPage", true)
+            NightjarPanelPage.PageID = NI.HW.{page_id}
         end)
         if not PanelOk then
-            print("PanelPage did not load: "..tostring(PanelError))
+            print("NightjarPanelPage did not load: "..tostring(PanelError))
             self.PageManager.Pages[NI.HW.{page_id}] = nil
         end
     end
 """)])
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Plug-in page: PANEL on button 4
+# Plug-in page: PANEL on button 4, in a block at the end that wraps the functions before it
 
-BUTTON_4 = '''function ControlPageMK3:setupScreenButton4()
+BEGIN, END = "-- NIGHTJAR PANELS BEGIN (written by make_overlay.py)", "-- NIGHTJAR PANELS END"
+BLOCK = BEGIN + '''
+do
 
-    self.Screen.ScreenButton[4]:style("SAVE", "HeadButton")
-
-    local ShiftPressed = self.Controller:getShiftPressed()
-    self.Screen.ScreenButton[4]:setVisible(ShiftPressed and MaschineHelper:isShowingPlugins())
-
-    local FocusSlot = NI.DATA.StateHelper.getFocusSlot(App)
-    local CanSave = FocusSlot and NI.GUI.ChainFileCommands.canSave(FocusSlot) or false
-    self.Screen.ScreenButton[4]:setEnabled(ShiftPressed and CanSave)
-
-    self.Screen.ScreenButton[4]:setSelected(false)
-
-end
-'''
-patch(CONTROL_PAGE, [(BUTTON_4, '''-- The key of the focus plug-in's panel (PanelPage.lua), or nil: no panel, channel mode, no PANEL page
+-- The key of the focus plug-in's Nightjar panel (NightjarPanelPage.lua), or nil: another plug-in, channel mode, no page
 local function getFocusPanel()
 
-    local Panel = rawget(_G, "PanelPage")
+    local Panel = rawget(_G, "NightjarPanelPage")
     if not Panel or not MaschineHelper:isShowingPlugins() then
         return nil
     end
@@ -204,23 +198,26 @@ local function getFocusPanel()
 
 end
 
+-- What the page did before: Maschine's own functions, or those of somebody else's panels
+local setupScreenButton4 = ControlPageMK3.setupScreenButton4 or ControlPageStudio.setupScreenButton4
+local onScreenButtonDefault = ControlPageMK3.onScreenButtonDefault or ControlPageStudio.onScreenButtonDefault
+local onControllerTimer = ControlPageMK3.onControllerTimer or ControlPageStudio.onControllerTimer
+local getFocusPluginLogoAndColor = ControlPageMK3.getFocusPluginLogoAndColor
+    or ControlPageStudio.getFocusPluginLogoAndColor
+
 ------------------------------------------------------------------------------------------------------------------------
 
--- Button 4 is SAVE while SHIFT is held, and PANEL without SHIFT for a plug-in that has a panel
+-- Button 4 is PANEL for a Nightjar plug-in, except while SHIFT is held
 function ControlPageMK3:setupScreenButton4()
 
-    local ShiftPressed = self.Controller:getShiftPressed()
-    local ShowPanel = not ShiftPressed and getFocusPanel() ~= nil
+    setupScreenButton4(self)
 
-    self.Screen.ScreenButton[4]:style(ShowPanel and "PANEL" or "SAVE", "HeadButton")
-
-    self.Screen.ScreenButton[4]:setVisible(ShowPanel or (ShiftPressed and MaschineHelper:isShowingPlugins()))
-
-    local FocusSlot = NI.DATA.StateHelper.getFocusSlot(App)
-    local CanSave = FocusSlot and NI.GUI.ChainFileCommands.canSave(FocusSlot) or false
-    self.Screen.ScreenButton[4]:setEnabled(ShowPanel or (ShiftPressed and CanSave))
-
-    self.Screen.ScreenButton[4]:setSelected(false)
+    if not self.Controller:getShiftPressed() and getFocusPanel() then
+        self.Screen.ScreenButton[4]:style("PANEL", "HeadButton")
+        self.Screen.ScreenButton[4]:setVisible(true)
+        self.Screen.ScreenButton[4]:setEnabled(true)
+        self.Screen.ScreenButton[4]:setSelected(false)
+    end
 
 end
 
@@ -231,11 +228,11 @@ function ControlPageMK3:onScreenButtonDefault(ButtonIdx)
 
     if ButtonIdx == 4 and getFocusPanel() then
         self:hidePresets()
-        PanelPage.open()
+        NightjarPanelPage.open()
         return
     end
 
-    ControlPageStudio.onScreenButtonDefault(self, ButtonIdx)
+    onScreenButtonDefault(self, ButtonIdx)
 
 end
 
@@ -245,12 +242,12 @@ end
 -- page of a plug-in that has a panel looks five times a second and redraws the values when a text changed
 function ControlPageMK3:onControllerTimer()
 
-    if ControlPageStudio.onControllerTimer then
-        ControlPageStudio.onControllerTimer(self)
+    if onControllerTimer then
+        onControllerTimer(self)
     end
 
-    self.PollTicks = (self.PollTicks or 0) + 1
-    if self.PollFailed or self.PollTicks % 10 ~= 0 or self.SetupParametersFunc or not getFocusPanel() then
+    self.NightjarTicks = (self.NightjarTicks or 0) + 1
+    if self.NightjarFailed or self.NightjarTicks % 10 ~= 0 or self.SetupParametersFunc or not getFocusPanel() then
         return
     end
 
@@ -263,8 +260,8 @@ function ControlPageMK3:onControllerTimer()
             Texts[Index] = Param and NI.GUI.ParameterWidgetHelper.getValueString(Param, MaschineHelper.isAutoWriting()) or ""
         end
         local Seen = table.concat(Texts, "\\n")
-        if Seen ~= self.PollSeen then
-            self.PollSeen = Seen
+        if Seen ~= self.NightjarSeen then
+            self.NightjarSeen = Seen
             for Index = 1, 8 do
                 self.ParameterHandler.Parameters[Index] = Params[Index]
             end
@@ -272,18 +269,18 @@ function ControlPageMK3:onControllerTimer()
         end
     end)
     if not Ok then
-        self.PollFailed = true -- an error must not repeat on every timer tick
-        print("ControlPageMK3 polling stopped: "..tostring(Error))
+        self.NightjarFailed = true -- an error must not repeat on every timer tick
+        print("Nightjar polling stopped: "..tostring(Error))
     end
 
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 
--- Thumbnail and name of a plug-in that has a panel come from the skin; every other plug-in keeps Maschine's own
+-- Thumbnail and name of a Nightjar plug-in come from the skin; every other plug-in keeps what it had
 local function getPanelPicture(Kind, SlotIndex)
 
-    local Panel = rawget(_G, "PanelPage")
+    local Panel = rawget(_G, "NightjarPanelPage")
     if not Panel then
         return nil
     end
@@ -295,11 +292,11 @@ end
 
 require "Scripts/Shared/Components/SlotStackStudio"
 
-local FactoryPluginPicture = SlotStackStudio.getPluginPicture
+local getPluginPicture = SlotStackStudio.getPluginPicture
 
 function SlotStackStudio:getPluginPicture(Index)
 
-    return getPanelPicture("icon", Index) or FactoryPluginPicture(self, Index)
+    return getPanelPicture("icon", Index) or getPluginPicture(self, Index)
 
 end
 
@@ -310,16 +307,23 @@ function ControlPageMK3:getFocusPluginLogoAndColor()
         return Logo, nil, ""
     end
 
-    return ControlPageStudio.getFocusPluginLogoAndColor(self)
+    return getFocusPluginLogoAndColor(self)
 
 end
-''')])
+
+end
+''' + END + "\n"
+
+text = source(CONTROL_PAGE)
+if BEGIN in text:
+    text = text[:text.index(BEGIN)] + text[text.index(END) + len(END):].lstrip("\n")
+write(CONTROL_PAGE, text.rstrip("\n") + "\n\n" + BLOCK)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Skin root: import the stylesheet
 
 IMPORT = '@import url("Maschine/HW/MaschineMH1071/PowerPage.txt");\n'
 patch(STYLES + "MaschineMH1071Styles.txt", [
-    (IMPORT, IMPORT + '@import url("Maschine/HW/MaschineMH1071/PanelPage.txt");\n')])
+    (IMPORT, IMPORT + '@import url("Maschine/HW/MaschineMH1071/NightjarPanelPage.txt");\n')])
 
 print(f"PANEL page added to {custom}: {', '.join(PANELS)}; page id NI.HW.{page_id}")

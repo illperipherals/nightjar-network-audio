@@ -2,7 +2,7 @@
 
 You are reading a self-contained description of a working C++20 project. Use it to understand the design before you read or change code. Where this brief and the code disagree, the code is right.
 
-- **Source:** https://github.com/illperipherals/nightjar-network-audio (public), version 0.5.3, a prototype, December 2026
+- **Source:** https://github.com/illperipherals/nightjar-network-audio (public), version 0.5.4, a prototype, December 2026
 - **Licence:** plug-ins GPL-2.0-or-later (they contain Ableton Link); `panel/` Apache-2.0; logos excluded (`NOTICE.md`)
 
 Statements are marked **[code]** (read from the source), **[measured]** (seen on real hardware, one device and one network) or **[inferred]** where that matters.
@@ -147,9 +147,10 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 
 ## 8. Front panel (optional)
 
-`panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`PanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.
+`panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`NightjarPanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.
 
 - Panels are found by the plug-in's **display name** in lower case without spaces (`nightjarsend`, `nightjarreceive`). Renaming a plug-in breaks its panel.
+- NI's example and instruments made from it use the names `PanelPage.lua` and `PanelPage.txt`, and replace each other's. Everything here has names and a page id of its own, and the plug-in page is wrapped by a block at its end, so other panels keep working.
 - The overlay belongs to one Maschine version. A Lua error while loading can crash Maschine.
 - The changed NI files are NI's property. Publish the generator, never its output.
 

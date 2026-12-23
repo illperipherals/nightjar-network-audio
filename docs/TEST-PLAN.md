@@ -95,4 +95,4 @@ Seen along the way, both with an unknown cause:
 
 ## Not in this plan
 
-Also open in [Testing](TESTING.md): Push, Move and Note, other versions of Maschine, the audio overloads while plug-ins are added, and playing the new, unreleased Receive on the Maschine+.
+Also open in [Testing](TESTING.md): Push, Move and Note, other versions of Maschine, and the audio overloads while plug-ins are added.

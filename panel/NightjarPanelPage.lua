@@ -3,7 +3,7 @@
 ------------------------------------------------------------------------------------------------------------------------
 -- PANEL page: the front panel of the focused plug-in over both displays, below the head row.
 --
--- A plug-in has a panel when PanelPage.txt lists it: Bar#PanelTable carries one property "panel-<key>" per panel,
+-- A plug-in has a panel when NightjarPanelPage.txt lists it: Bar#NightjarPanelTable carries one property "panel-<key>" per panel,
 -- where <key> is the plug-in's name in lower case without anything but letters and digits. The stylesheet also
 -- names the pictures by that key (attribute "panel"), so a new panel needs pictures and stylesheet rules only.
 --
@@ -15,7 +15,7 @@
 -- moves to a slot without a panel.
 --
 -- The controller registers the page on a borrowed page id, one that exists in Maschine and that no page of the
--- Maschine+ uses, and stores it in PanelPage.PageID (make_overlay.py writes that patch).
+-- Maschine+ uses, and stores it in NightjarPanelPage.PageID (make_overlay.py writes that patch).
 ------------------------------------------------------------------------------------------------------------------------
 
 require "Scripts/Shared/Pages/PageMaschine"
@@ -24,12 +24,12 @@ require "Scripts/Shared/Helpers/LedHelper"
 require "Scripts/Shared/Helpers/MaschineHelper"
 
 local class = require 'Scripts/Shared/Helpers/classy'
-PanelPage = class( 'PanelPage', PageMaschine )
+NightjarPanelPage = class( 'NightjarPanelPage', PageMaschine )
 
 -- Set by the controller once the page is registered. Without it no PANEL button shows.
-PanelPage.PageID = nil
+NightjarPanelPage.PageID = nil
 
--- Geometry, as in PanelPage.txt and the background pictures. Positions are in the coordinates of one display.
+-- Geometry, as in NightjarPanelPage.txt and the background pictures. Positions are in the coordinates of one display.
 local HEAD_HEIGHT = 35
 local COLUMN_WIDTH = 120        -- one encoder
 local KNOB_SIZE = 66            -- one frame of a knob strip
@@ -94,7 +94,7 @@ local function keyOf(Name)
 end
 
 -- The picture ("icon" or "logo") of the plug-in in a slot of the plug-in page, or nil: use Maschine's own
-function PanelPage.getPicture(Kind, SlotIndex)
+function NightjarPanelPage.getPicture(Kind, SlotIndex)
 
     local Id, Name = SlotStackStudio.getPluginInfo(SlotIndex)
     local Key = Id == NI.DATA.ModuleInfo.ID_PLUGINHOST and keyOf(Name)
@@ -155,9 +155,9 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- The key of the panel of the focus slot's plug-in, or nil: no slot, an internal module, a plug-in without a panel.
-function PanelPage.getFocusPanel()
+function NightjarPanelPage.getFocusPanel()
 
-    if not Table or not PanelPage.PageID then
+    if not Table or not NightjarPanelPage.PageID then
         return nil
     end
 
@@ -174,10 +174,10 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage.open()
+function NightjarPanelPage.open()
 
-    if PanelPage.PageID and PanelPage.getFocusPanel() then
-        NHLController:getPageStack():pushPage(PanelPage.PageID)
+    if NightjarPanelPage.PageID and NightjarPanelPage.getFocusPanel() then
+        NHLController:getPageStack():pushPage(NightjarPanelPage.PageID)
     end
 
 end
@@ -186,9 +186,9 @@ end
 -- The page
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:__init(Controller)
+function NightjarPanelPage:__init(Controller)
 
-    PageMaschine.__init(self, "PanelPage", Controller)
+    PageMaschine.__init(self, "NightjarPanelPage", Controller)
 
     self.PageLEDs = { NI.HW.LED_CONTROL }
 
@@ -207,7 +207,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:setupScreen()
+function NightjarPanelPage:setupScreen()
 
     self.Screen = ScreenMaschine(self)
     self.Screen:addScreenButtonBar(self.Screen.ScreenLeft, {"BACK", "", "", ""}, "HeadButton")
@@ -220,56 +220,56 @@ function PanelPage:setupScreen()
     -- inserted in drawing order: background, then knobs, then texts
     for Side, Screen in ipairs({ self.Screen.ScreenLeft, self.Screen.ScreenRight }) do
 
-        self.Backgrounds[Side] = NI.GUI.insertLabel(Screen, Side == 1 and "PanelBackgroundLeft" or "PanelBackgroundRight")
-        self.Backgrounds[Side]:style("", "PanelBackground")
+        self.Backgrounds[Side] = NI.GUI.insertLabel(Screen, Side == 1 and "NightjarPanelBackgroundLeft" or "NightjarPanelBackgroundRight")
+        self.Backgrounds[Side]:style("", "NightjarPanelBackground")
         self.Backgrounds[Side]:setNoAlign(true)
 
         for Column = 1, 4 do
             local Index = (Side - 1) * 4 + Column
-            self.Knobs[Index] = NI.GUI.insertLabel(Screen, "PanelKnob"..Index)
-            self.Knobs[Index]:style("", "PanelKnob")
+            self.Knobs[Index] = NI.GUI.insertLabel(Screen, "NightjarPanelKnob"..Index)
+            self.Knobs[Index]:style("", "NightjarPanelKnob")
             self.Knobs[Index]:setNoAlign(true)
         end
 
         for Column = 1, 4 do
             local Index = (Side - 1) * 4 + Column
-            self.Values[Index] = NI.GUI.insertLabel(Screen, "PanelValue"..Index)
-            self.Values[Index]:style("", "PanelValue")
+            self.Values[Index] = NI.GUI.insertLabel(Screen, "NightjarPanelValue"..Index)
+            self.Values[Index]:style("", "NightjarPanelValue")
             self.Values[Index]:setNoAlign(true)
         end
 
     end
 
-    self.Meter = NI.GUI.insertLabel(self.Screen.ScreenRight, "PanelMeter")
-    self.Meter:style("", "PanelMeter")
+    self.Meter = NI.GUI.insertLabel(self.Screen.ScreenRight, "NightjarPanelMeter")
+    self.Meter:style("", "NightjarPanelMeter")
     self.Meter:setNoAlign(true)
 
-    self.MeterTitle = NI.GUI.insertLabel(self.Screen.ScreenRight, "PanelMeterTitle")
-    self.MeterTitle:style("", "PanelMeterTitle")
+    self.MeterTitle = NI.GUI.insertLabel(self.Screen.ScreenRight, "NightjarPanelMeterTitle")
+    self.MeterTitle:style("", "NightjarPanelMeterTitle")
     self.MeterTitle:setNoAlign(true)
 
-    self.Cpu = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelCpu")
-    self.Cpu:style("", "PanelCpu")
+    self.Cpu = NI.GUI.insertLabel(self.Screen.ScreenLeft, "NightjarPanelCpu")
+    self.Cpu:style("", "NightjarPanelCpu")
     self.Cpu:setNoAlign(true)
 
-    self.CpuTitle = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelCpuTitle")
-    self.CpuTitle:style("CPU", "PanelCpuTitle")
+    self.CpuTitle = NI.GUI.insertLabel(self.Screen.ScreenLeft, "NightjarPanelCpuTitle")
+    self.CpuTitle:style("CPU", "NightjarPanelCpuTitle")
     self.CpuTitle:setNoAlign(true)
 
-    self.PageNumber = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelPageNumber")
-    self.PageNumber:style("", "PanelPageNumber")
+    self.PageNumber = NI.GUI.insertLabel(self.Screen.ScreenLeft, "NightjarPanelPageNumber")
+    self.PageNumber:style("", "NightjarPanelPageNumber")
     self.PageNumber:setNoAlign(true)
 
-    self.WhereNumber = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelWhereNumber")
-    self.WhereNumber:style("", "PanelWhereNumber")
+    self.WhereNumber = NI.GUI.insertLabel(self.Screen.ScreenLeft, "NightjarPanelWhereNumber")
+    self.WhereNumber:style("", "NightjarPanelWhereNumber")
     self.WhereNumber:setNoAlign(true)
 
-    self.WhereName = NI.GUI.insertLabel(self.Screen.ScreenLeft, "PanelWhereName")
-    self.WhereName:style("", "PanelWhereName")
+    self.WhereName = NI.GUI.insertLabel(self.Screen.ScreenLeft, "NightjarPanelWhereName")
+    self.WhereName:style("", "NightjarPanelWhereName")
     self.WhereName:setNoAlign(true)
     NI.GUI.enableCropModeForLabel(self.WhereName)
 
-    Table = NI.GUI.insertBar(self.Screen.ScreenLeft, "PanelTable")
+    Table = NI.GUI.insertBar(self.Screen.ScreenLeft, "NightjarPanelTable")
     Table:style(NI.GUI.ALIGN_WIDGET_DOWN, "")
     Table:setNoAlign(true)
     Table:setVisible(false)
@@ -278,7 +278,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:placeWidgets()
+function NightjarPanelPage:placeWidgets()
 
     for Side = 1, 2 do
         self.Backgrounds[Side]:setPos(0, HEAD_HEIGHT)
@@ -303,7 +303,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- Runs Function unless an earlier call failed: an error must not repeat on every timer tick
-function PanelPage:guarded(Function)
+function NightjarPanelPage:guarded(Function)
 
     if self.Failed then
         return
@@ -312,14 +312,14 @@ function PanelPage:guarded(Function)
     local Ok, Error = pcall(Function)
     if not Ok then
         self.Failed = true
-        print("PanelPage stopped: "..tostring(Error))
+        print("NightjarPanelPage stopped: "..tostring(Error))
     end
 
 end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:setPanel(Key)
+function NightjarPanelPage:setPanel(Key)
 
     if Key == self.Panel or not Key then
         return
@@ -341,7 +341,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:onShow(Show)
+function NightjarPanelPage:onShow(Show)
 
     if Show then
 
@@ -351,7 +351,7 @@ function PanelPage:onShow(Show)
             self:updateCpu()
             self:updateWhere()
             self:updateMeter()
-            self:setPanel(getView(PanelPage.getFocusPanel()))
+            self:setPanel(getView(NightjarPanelPage.getFocusPanel()))
         end)
         NHLController:setEncoderMode(NI.HW.ENC_MODE_CONTROL)
         -- Maschine gives a page id it has no pad mode for no pads at all: play the sounds as on the plug-in page.
@@ -373,7 +373,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:updateScreenButtons(ForceUpdate)
+function NightjarPanelPage:updateScreenButtons(ForceUpdate)
 
     -- not the base class: on a modifier page id it makes button 1 the pin button
     self.Screen.ScreenButton[BUTTON_INDEX_BACK]:setSelected(false)
@@ -385,7 +385,7 @@ end
 
 -- The left and right page buttons turn the pages of parameters, as on the plug-in page: the base class calls this and
 -- lights the buttons. Both follow the page here too, because it can change without an update of the parameters.
-function PanelPage:updatePageNumber()
+function NightjarPanelPage:updatePageNumber()
 
     local Pages, Page = NI.DATA.ParameterCache.getNumPages(App), NI.DATA.ParameterCache.getFocusPage(App) + 1
     self.ParameterHandler.NumPages, self.ParameterHandler.PageIndex = Pages, Page
@@ -402,7 +402,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- The eight parameters of the focus slot's page, as the plug-in page collects them
-function PanelPage:updateParameters(ForceUpdate)
+function NightjarPanelPage:updateParameters(ForceUpdate)
 
     local Params = {}
     for Index = 1, 8 do
@@ -423,7 +423,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- Knob frames and value texts from the parameters; touches a widget only when what it shows changes
-function PanelPage:updateKnobs()
+function NightjarPanelPage:updateKnobs()
 
     for Index = 1, 8 do
 
@@ -455,7 +455,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:updateMeter()
+function NightjarPanelPage:updateMeter()
 
     local Ok, Title = pcall(function()
         local Tab = MaschineHelper.getLevelTab()
@@ -479,7 +479,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- The load of Maschine's audio engine; red when Maschine itself would warn. Without a reading the place stays empty.
-function PanelPage:updateCpu()
+function NightjarPanelPage:updateCpu()
 
     local Ok, Text, High = pcall(function()
         return MaschineHelper.getCPULevelString(), MaschineHelper.isCPUTooHigh()
@@ -500,7 +500,7 @@ end
 
 -- The number, the name and the colour of the sound or the group the plug-in is on, as InfoBarStudio shows them:
 -- A1 to H8, 1 to 16, or M and the project's name on the master. Without a reading the place stays empty.
-function PanelPage:updateWhere()
+function NightjarPanelPage:updateWhere()
 
     local Ok, Number, Name, Color = pcall(function()
         local Tab = MaschineHelper.getLevelTab()
@@ -532,7 +532,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- Follows the focus and values that change without a model update (automation, modulation)
-function PanelPage:onControllerTimer()
+function NightjarPanelPage:onControllerTimer()
 
     self.Ticks = self.Ticks + 1
     if self.Ticks % POLL_TICKS ~= 0 then
@@ -541,10 +541,10 @@ function PanelPage:onControllerTimer()
 
     self:guarded(function()
 
-        local Key = PanelPage.getFocusPanel()
+        local Key = NightjarPanelPage.getFocusPanel()
 
         if not Key or not MaschineHelper:isShowingPlugins() then
-            if NHLController:getPageStack():getTopPage() == PanelPage.PageID then
+            if NHLController:getPageStack():getTopPage() == NightjarPanelPage.PageID then
                 NHLController:getPageStack():popPage()
             end
             return
@@ -569,7 +569,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function PanelPage:onScreenButton(Index, Pressed)
+function NightjarPanelPage:onScreenButton(Index, Pressed)
 
     -- not the base class for BACK: on a modifier page id it toggles the pin state on button 1
     if Index == BUTTON_INDEX_BACK then

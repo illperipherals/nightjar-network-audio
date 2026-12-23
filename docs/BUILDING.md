@@ -65,5 +65,7 @@ The panel is a Custom Resources overlay for **one** version of Maschine.
    python3 panel/make_overlay.py Built-in/3.7.3 Custom/3.7.3
    ```
 
-5. Copy `Custom/3.7.3` to `Native Instruments/Maschine Resources/Custom/` on the card. If you already have a Custom folder, pass a copy of it to `make_overlay.py`, so that your changes stay.
+5. Copy `Custom/3.7.3` to `Native Instruments/Maschine Resources/Custom/` on the card. If you already have a Custom folder, pass a copy of it to `make_overlay.py`, so that your changes stay. **Copy the files into the folders on the card, don't replace the folders:** the Finder deletes what else is in them.
 6. **Save your project**, then press RELOAD. A script error during loading can crash Maschine.
+
+Other panels in the same Custom folder keep working. If an installer for other instruments runs later and the PANEL button of Nightjar is gone, copy the Custom folder from the card, run `make_overlay.py` on it again, and copy it back.

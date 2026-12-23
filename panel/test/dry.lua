@@ -1,4 +1,4 @@
--- runs PanelPage.lua with stand-ins for Maschine's interface
+-- runs NightjarPanelPage.lua with stand-ins for Maschine's interface
 local W={} ; W.__index=function(t,k) return rawget(W,k) or function() return t end end
 function W:setText(t) self.text=t end function W:style(t) self.styled=t end function W:setVisible(v) self.visible=v end function W:setSelected(v) self.selected=v end function W:setAttribute(a,v) self[a]=v end function W:getStringProperty(k) return k:match("^%l+%-nightjar%l+$") and k or "no" end
 local function w() return setmetatable({},W) end
@@ -13,11 +13,11 @@ NHLController={getPageStack=function() return {pushPage=function()end,popPage=fu
 SlotStackStudio={getPluginInfo=function(i) return (i==0 or nil) and 1,name end}
 NI={UTILS={PictureManager={getPictureOrLoadFromDisk=function(p) return p end},Symbol=function(s) return s end},HW={FEATURE={PADS=true}},GUI={insertLabel=w,insertBar=w,enableCropModeForLabel=function()end,ParameterWidgetHelper={getValueString=function(p) return tostring(p.v) end}},DATA={ModuleInfo={ID_PLUGINHOST=1},SlotAlgorithms={getDisplayName=function() return name end},StateHelper={getFocusSlot=function() return {getModule=function() return {getInfo=function() return {getId=function() return 1 end} end} end} end},ParameterCache={getParameterByPosition=function(_,i) return vals[i+1] and {v=vals[i+1]} end,getNumPages=function() return 1 end,getFocusPage=function() return 0 end}}}
 local page,pages=0,1; NI.DATA.ParameterCache.getFocusPage=function() return page end; NI.DATA.ParameterCache.getNumPages=function() return pages end; NI.DATA.ParameterCache.advanceFocusPage=function(_,up) page=math.max(0,math.min(pages-1,page+(up and 1 or -1))) end
-dofile(arg[1]); PanelPage.PageID=9
-local p=PanelPage({updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
+dofile(arg[1]); NightjarPanelPage.PageID=9
+local p=NightjarPanelPage({updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
 p:onShow(true); p:updateParameters(); for i=1,4 do p:onControllerTimer() end
 assert(not p.Failed); assert(p.Panel=="nightjarreceive"); assert(p.Knobs[1].frame=="f63" and p.Knobs[6].frame=="f38" and p.Meter.frame=="f0" and p.Values[8].text=="")
-assert(PanelPage.getPicture("icon",0)=="icon-nightjarreceive" and PanelPage.getPicture("logo",1)==nil)
+assert(NightjarPanelPage.getPicture("icon",0)=="icon-nightjarreceive" and NightjarPanelPage.getPicture("logo",1)==nil)
 local old=tostring; vals[6]=0; NI.GUI.ParameterWidgetHelper.getValueString=function(p) return p.v==0 and "Searching" or old(p.v) end; p:onControllerTimer(); p:onControllerTimer(); assert(p.Knobs[6].frame=="f11" and p.Knobs[5].frame=="f0"); NI.GUI.ParameterWidgetHelper.getValueString=function(p) return old(p.v) end
 name="Nightjar Send"; vals={0,0.5}; p:onControllerTimer(); p:onControllerTimer(); assert(p.Panel=="nightjarsend" and p.Values[3].text=="" and p.Knobs[1].frame=="f0")
 NI.GUI.ParameterWidgetHelper.getValueString=function(p) return old(p.v) end
@@ -50,4 +50,4 @@ pages=2; tick(); assert(p.PageNumber.text=="PAGE 1/2" and leds=="2 1"); arrow(fa
 assert(p.Panel=="nightjarreceivedetails" and p.PageNumber.text=="PAGE 2/2" and leds=="2 2" and p.Knobs[6].frame=="f0"); arrow(true); assert(page==1)
 pages,page=1,0; name="Nightjar Send"; tick(); assert(p.Panel=="nightjarsend" and p.PageNumber.text=="" and leds=="1 1"); pages,page=2,1; name="Nightjar Receive"; tick(); assert(p.Panel=="nightjarreceivedetails")
 arrow(false); assert(page==0 and p.Panel=="nightjarreceive" and p.PageNumber.text=="PAGE 1/2"); p:onScreenButton(2,true); tick(); assert(page==0 and not p.Failed)
-name="EQ"; assert(PanelPage.getPicture("icon",0)==nil); p:onControllerTimer(); p:onControllerTimer(); assert(popped==1 and not p.Failed); p:onScreenButton(1,true); p:updateScreenButtons(); p:onShow(false); print("dry run passed")
+name="EQ"; assert(NightjarPanelPage.getPicture("icon",0)==nil); p:onControllerTimer(); p:onControllerTimer(); assert(popped==1 and not p.Failed); p:onScreenButton(1,true); p:updateScreenButtons(); p:onShow(false); print("dry run passed")
