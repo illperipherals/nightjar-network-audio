@@ -1,6 +1,6 @@
 # Testing
 
-Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, and has run for 11 minutes on the Maschine+; a build just before it ran for 10 (both marked 0.5.3).** Its recovery works there too, with a test sender. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Everything over the network was tested on Wi-Fi only.**
+Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, and has run for 11 minutes on the Maschine+; a build just before it ran for 10 (both marked 0.5.3).** Its recovery works there too, with a test sender. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Almost everything over the network was tested on Wi-Fi.** Four checks on 22 December 2026 had the Maschine+ on a cable and the Mac on Wi-Fi. Nothing was tested with a cable at both ends.
 
 ## On the Mac
 
@@ -33,6 +33,11 @@ Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, a
 | Opening a project again with 0.5.1 | Send became "Drums 2" for a moment, then took back "Drums" |
 | Time Send takes | At most 0.3 ms of the 2.7 ms available, over 4.5 hours |
 | Live and Maschine+, both directions | Work |
+| Maschine+ on a cable, Mac on Wi-Fi, 22 December 2026: Send into Live, a looped pattern, planned for 5 minutes | Pass by ear: Status Sending, Skipped 0, no dropouts heard. The recording was not checked. For this row and the next four: router GL.iNet Opal, adapter TP-Link UE306 on the Maschine+, plug-in version not confirmed |
+| The same setup: Receive from Live for about 15 minutes at Delay 20 ms, the lowest setting | Pass. Lost, Gaps and Left Out 0 and Reserve 20 ms at the last reading, which covers one minute. Suggested Delay was 20 to 30 ms, with one jump to 150 ms; the counts during it were not read, so a short dropout then is possible |
+| The same setup: network cable pulled for 20 seconds while Receive ran | Pass. The sound came back by itself after 4 seconds, with the same address |
+| A real change of address while Receive ran: from the cable to the router's Wi-Fi | Pass. Receive was back within a few seconds |
+| Wi-Fi at both ends, as a control: Receive for about 5 minutes at Delay 20 ms | Lost, Gaps and Left Out 0. So the cable made no difference that could be measured on this network |
 | Panels with 0.5.1, both pages of Receive | Work on a group and on a sound |
 | 0.5.3, Send and Receive together in a new project, over Wi-Fi, about 10 minutes | Both load and connect to Live, no restart. Receive took at most 83 µs of the 2,667 µs a block lasts. 118 packets lost, 126 gaps. Page 2 of the panel shows Left Out |
 | 0.5.3, Left Out in that run | **Wrong once:** within 12 seconds it added 16.5 s that nobody had left out. The time stamps of Live's audio jumped back and forward again while packets kept arriving: Live was sending old audio (next row but one). Fixed since |
@@ -49,7 +54,9 @@ Version 0.5.3, December 2026. **It has passed the Mac tests and the validator, a
 
 ## Open
 
+The [test plan](TEST-PLAN.md) has the steps for the first point and for the main untested setups.
+
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
-- Not tested: wired Ethernet, how Send sounds in Live over an hour, reconnecting after a real change of address, Push, Move and Note, other versions of Maschine.
+- Not tested: a cable at both ends, Live on Windows, how Send sounds in Live over an hour, Push, Move and Note, other versions of Maschine.
