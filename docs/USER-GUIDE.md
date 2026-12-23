@@ -13,7 +13,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 ## Before you start
 
-1. Put the Maschine+ and the other device on the same network. Use a cable if you can; the plug-ins have only been tested on Wi-Fi.
+1. Put the Maschine+ and the other device on the same network. Wi-Fi works. A cable is worth trying if Wi-Fi gives you gaps. The Maschine+ needs a USB Ethernet adapter for it: a TP-Link UE306 worked in our test, but not every adapter may. Turn the Maschine+'s Wi-Fi off while you use the cable. We have not tested a cable at both ends.
 2. Use the original Maschine+ power supply.
 3. **Set Maschine to the tempo you want first.** In testing, turning on its Link changed Live's tempo to Maschine's.
 4. Turn on **Link** on the Maschine+ and on the other device. Without it, Maschine can run at a different tempo and the audio won't line up.
@@ -125,9 +125,9 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 | Situation | Try |
 |---|---|
-| Wi-Fi | 200 ms. On the Wi-Fi used for testing, less than about 120 ms would drop out |
+| Wi-Fi | 200 ms. On the first Wi-Fi used for testing, less than about 120 ms would drop out. On another router, 20 ms ran for about 5 minutes without gaps |
 | Gaps that come and go with network traffic | 300 to 500 ms |
-| Wired network | Start at 200 ms and lower it until you hear gaps, then go back up. Not tested yet |
+| Maschine+ on a cable | Start at 200 ms and lower it until you hear gaps, then go back up. In one test, with the Mac on Wi-Fi, 20 ms worked for about 15 minutes, but the suggestion once jumped to 150 ms for a moment. A cable at both ends is not tested yet |
 
 ### Align
 
@@ -196,7 +196,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 | The other device doesn't list the Send | Enable is on, and both devices are on the same network |
 | Receive is silent | Look at Status, then Signal. None: check the sender. Good: check Level and the sound's own level and mute |
 | A channel shows "Offline: ..." | That device isn't sending now. Start it, or choose another channel or Auto |
-| Audio stops and Receive says Connecting | The Maschine+ may have got a new network address. Receive connects again by itself after about 12 seconds, then tries every minute. If it doesn't, turn Enable off and on. If it happens often, use a cable, or reserve a fixed address for the Maschine+ in your router |
+| Audio stops and Receive says Connecting | The Maschine+ may have got a new network address. Receive finds the sender again by itself, in one test within a few seconds. If nothing usable comes for about 12 seconds it connects afresh, then tries every minute. If it doesn't, turn Enable off and on. If it happens often, use a cable, or reserve a fixed address for the Maschine+ in your router |
 | Status looks out of date on the plug-in page | Press PANEL. If it differs there, the panel is right |
 | Status says Tempo differs | See "Tempo differs" above |
 | The channel list looks out of date | Names only appear while Enable is on. If they still look old, try leaving the plug-in's page and opening it again (not confirmed on the device) |

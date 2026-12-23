@@ -173,14 +173,15 @@ Both plug-ins log one line a second to stderr, which lands in the device's `masc
 
 ## 11. Evidence and known limits
 
-Tested with one Maschine+, one Wi-Fi network and Live 12 Lite 12.4.17 on one Mac.
+Tested with one Maschine+ and Live 12 Lite 12.4.17 on one Mac, almost always over Wi-Fi.
 
 - An hour with Send and Receive: no crash or restart, steady memory, about 48% CPU for the whole project **[measured]**. Send's `process()` took at most 0.3 ms **[measured]**.
 - Live sometimes leaves audio out: time stamps jump while packet numbers go on. No receive delay can fill that **[measured; cause unknown]**.
 - An overloaded Live looks like a network fault. With one heavy instrument plug-in loaded, Live's own channel arrived at about half speed while Send's stream was complete. Closing the plug-in fixed it **[measured once]**.
 - Apple's AWDL (AirDrop) can pause a Mac's Wi-Fi about every 0.5 s **[measured]**.
 - The Maschine+ switched itself off once with an early version on USB-C power. The cause is unknown.
-- Not tested: wired Ethernet, Live on Windows, other Maschine versions, Send's sound in Live over an hour.
+- With the Maschine+ on a cable (TP-Link UE306, a USB adapter) and the Mac on Wi-Fi, Send and Receive worked, Receive at a Delay of 20 ms. It came back by itself 4 seconds after a pulled cable was put back, and within a few seconds after a change of address **[measured once each, plug-in version not confirmed]**.
+- Not tested: a cable at both ends, Live on Windows, other Maschine versions, Send's sound in Live over an hour.
 
 ## 12. Rules for changes
 

@@ -1,6 +1,6 @@
 # For testers
 
-Thank you for trying Nightjar Send and Nightjar Receive. They carry audio between a standalone Maschine+ and other devices on your network, for use with Ableton Link. This is a prototype: so far it has run on one Maschine+, on one Wi-Fi network.
+Thank you for trying Nightjar Send and Nightjar Receive. They carry audio between a standalone Maschine+ and other devices on your network, for use with Ableton Link. This is a prototype: so far it has run on one Maschine+, with one Mac, mostly on Wi-Fi.
 
 ## Before you say yes
 
@@ -44,7 +44,7 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 | 4 | Save the project, open another one, then open it again | Channel, name and levels are as before, and the audio comes back by itself |
 | 5 | Play as you normally would, for as long as you like | No crash, no restart |
 
-**Especially useful:** a network cable instead of Wi-Fi, Live on Windows, and more than one Send or Receive. We haven't tried the first two at all.
+**Especially useful:** Live on Windows, a network cable at both ends, and more than one Send or Receive. We haven't tried the first two at all. With a cable at the Maschine+ only, Send and Receive worked. The Maschine+ needs a USB Ethernet adapter for a cable: tell us which one you use, and whether it works.
 
 ## What we already know
 
