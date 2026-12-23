@@ -135,6 +135,33 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 - **Beat:** rounds the delay up to whole beats. At 120 BPM, 200 ms becomes one beat (500 ms). Best for steady loops, which then land on your beat.
 - **Bar:** rounds up to whole bars of four beats, so a one-bar loop starts on your downbeat.
 
+## Sample and slice what you receive
+
+You can record Receive into Maschine's own Sampler and play the pieces from the pads. After that, the samples need neither the network nor the other device. We have done this on a Maschine+, but have not tried every setting and slicing mode below. The buttons and knobs are Maschine's own; see [its manual](https://docs.native-instruments.com/online-guides/maschine-plus-manual/en/sampling-and-sample-mapping) for more.
+
+**Prepare**
+1. Put Receive in a group where nothing else plays. Maschine samples the output of a whole group or the master, not of a single sound.
+2. For loops, turn on Maschine's Link and set Receive's **Align** to **Bar**, so that a bar starts on your downbeat.
+3. Select an **empty sound in a different group**. The recording goes there. Don't select the sound Receive is on: recording removes the plug-ins of the selected sound.
+
+**Record**
+1. Press **SAMPLING**, then **RECORD** (button 1).
+2. On page 1, set **MODE**. For loops, choose **Sync**, which starts on the next bar, and a **LENGTH** such as 4 bars. For single sounds, choose **Detect**, which starts when sound comes in.
+3. On page 2, set **SOURCE** to **Internal** and **INPUT** to the group Receive is in.
+4. For Sync, start the sender and Maschine, wait until you hear the audio, then press **Start** (button 5). For Detect, press **Start** first, then play the sound on the sender.
+
+**Slice**
+1. To trim the recording first, press **EDIT** (button 2), set the start and end, and use **TRUNCATE**. Without it, slicing ignores the trim.
+2. Press **SLICE** (button 3) and choose a **MODE**: **Detect** cuts at the hits, which suits drums. **Split** makes equal pieces, **Grid** cuts by note value, and **Manual** lets you set the cuts with the pads.
+3. Play the pads to hear the slices. Keep to 16 or fewer: a group has 16 sounds, and Maschine leaves out the rest.
+
+**Put each slice on its own pad**
+1. Press **APPLY** (button 8). Leave **SINGLE** off: it places only the selected slice.
+2. Press the button of an **empty group** (A to H). Don't choose the group Receive is in, because the slices would go onto its sounds.
+3. Press **OK** (button 8).
+
+If you press OK without choosing a group, all slices stay together on one sound, and you play them in keyboard mode. When you have your slices, you can turn Receive's Enable off.
+
 ## The front panel
 
 With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it.
