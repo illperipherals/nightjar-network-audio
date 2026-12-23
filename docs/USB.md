@@ -11,6 +11,27 @@ You can play a standalone Maschine+ into Ableton Live with only a USB cable betw
 - A USB cable from the USB B socket on the back of the Maschine+ to the Mac
 - The original Maschine+ power supply
 
+## Check that USB networking is on
+
+You only need to do this once. The Maschine+ must be on the same network as the Mac for it, for example on Wi-Fi.
+
+1. On the Maschine+, switch on SSH Access under Settings > SYSTEM > ADVANCED, and note the password it shows.
+2. In Terminal on the Mac, run this. It only reads the state and changes nothing:
+
+   ```
+   ssh root@maschine-plus.local 'ni-system-tools-cli status'
+   ```
+
+3. Look at the line `usb otg`. It should contain `ethernet`:
+
+   ```
+   usb otg:       midi ethernet
+   ```
+
+That is what the Maschine+ we tested said, without us having set it. We don't know whether every Maschine+ starts out that way. You can switch SSH Access off again afterwards.
+
+**If `ethernet` is missing:** [Native Instruments' documentation](https://docs.native-instruments.com/online-guides/maschine-plus-manual/en/maschine-plus-lab) gives the command `ni-system-tools-cli otg set ethernet`, to be run over SSH in the same way. We have not needed or tried it. It may switch off USB MIDI, so note what `usb otg` says first.
+
 ## Connect
 
 1. Keep the Maschine+ in standalone. Don't switch to Controller Mode, which restarts it, or to Storage Mode: **never enter Storage Mode while a project with these plug-ins is open**, because Maschine can crash.
@@ -41,15 +62,7 @@ When you are done, turn Wi-Fi back on if you use it.
 
 - Try another USB cable or another port on the Mac. Some cables only carry power.
 - Check that the Maschine+ is in standalone, not in Controller or Storage Mode.
-- Check that USB networking is on. This needs SSH Access (Settings > SYSTEM > ADVANCED), and the Maschine+ on the same Wi-Fi as the Mac:
-
-  ```
-  ssh root@maschine-plus.local 'ni-system-tools-cli status'
-  ```
-
-  The line `usb otg` should contain `ethernet`. On the Maschine+ we tested it said `midi ethernet` without us having set it. We don't know whether every Maschine+ starts out that way.
-
-If `ethernet` is missing, [Native Instruments' documentation](https://docs.native-instruments.com/online-guides/maschine-plus-manual/en/maschine-plus-lab) gives the command `ni-system-tools-cli otg set ethernet`. We have not needed or tried it. It may switch off USB MIDI, so note what `usb otg` says first.
+- [Check that USB networking is on](#check-that-usb-networking-is-on), if you skipped that.
 
 ### The ping works, but Live doesn't show the channel
 
