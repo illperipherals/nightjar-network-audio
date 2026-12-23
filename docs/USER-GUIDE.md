@@ -13,7 +13,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 ## Before you start
 
-1. Put the Maschine+ and the other device on the same network. Wi-Fi works. A cable is worth trying if Wi-Fi gives you gaps. The Maschine+ needs a USB Ethernet adapter for it: a TP-Link UE306 worked in our test, but not every adapter may. Turn the Maschine+'s Wi-Fi off while you use the cable. We have not tested a cable at both ends.
+1. Put the Maschine+ and the other device on the same network. Wi-Fi works. A cable is worth trying if Wi-Fi gives you gaps. The Maschine+ needs a USB Ethernet adapter for it: a TP-Link UE306 worked in our test, but not every adapter may. Turn the Maschine+'s Wi-Fi off while you use the cable. We have not tested a cable at both ends. With a Mac, a single USB cable between the two can also do it: see [Nightjar over one USB cable](USB.md).
 2. Use the original Maschine+ power supply.
 3. **Set Maschine to the tempo you want first.** In testing, turning on its Link changed Live's tempo to Maschine's.
 4. Turn on **Link** on the Maschine+ and on the other device. Without it, Maschine can run at a different tempo and the audio won't line up.
