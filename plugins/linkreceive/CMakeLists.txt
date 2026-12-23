@@ -9,7 +9,7 @@ if(NOT TARGET Ableton::Link)
     ConfigureAbletonLink(${LINK_DIR})
 endif()
 
-lab_add_plugin(NightjarReceive VERSION 0.5.4
+lab_add_plugin(NightjarReceive VERSION 0.5.5
     LinkReceiver.cpp
     LinkReceivePlugin.cpp)
 target_link_libraries(NightjarReceive PRIVATE Ableton::Link)

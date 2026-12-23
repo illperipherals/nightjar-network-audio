@@ -10,6 +10,7 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "../../linkshared/Readouts.h"
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -34,9 +35,27 @@ extern "C" { void guardEnter(); void guardLeave(); int guardCount(); void guardP
 static int bad = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); ++bad; } } while (0)
 
+// Maschine's knobs: what comes out of process() is only shown, an edit moves the knob itself.
+struct Knobs : IComponentHandler {
+    std::vector<double> at = std::vector<double>(32, 0.); std::vector<ParamID> edited; int open = 0; std::thread::id ui = std::this_thread::get_id(); IEditController *back = nullptr;
+    tresult PLUGIN_API beginEdit(ParamID) override { ++open; return kResultOk; }
+    tresult PLUGIN_API performEdit(ParamID id, ParamValue v) override
+    {
+        CHECK(open == 1 && std::this_thread::get_id() == ui); at[id] = v; edited.push_back(id);
+        if (back) back->setParamNormalized(id, v);   // some hosts do, and it must not edit again
+        return kResultOk;
+    }
+    tresult PLUGIN_API endEdit(ParamID) override { --open; return kResultOk; }
+    tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
+    tresult PLUGIN_API queryInterface(const TUID, void **o) override { *o = nullptr; return kNoInterface; }
+    uint32 PLUGIN_API addRef() override { return 1; }
+    uint32 PLUGIN_API release() override { return 1; }
+};
+
 struct Host {
     IPtr<IComponent> component; FUnknownPtr<IAudioProcessor> audio{nullptr}; FUnknownPtr<IEditController> edit{nullptr};
     ParameterChanges in{32}, out{32}; float a[2][128]{}, b[2][128]{}; bool effect; unsigned counted = 0; std::vector<double> value = std::vector<double>(32, 0.); double tempo = 120;
+    Knobs knobs;
     Host(FUnknown *u, bool fx) : effect(fx)
     {
         IComponent *c = nullptr; u->queryInterface(IComponent::iid, reinterpret_cast<void **>(&c)); u->release(); component = owned(c);
@@ -45,10 +64,12 @@ struct Host {
         ProcessSetup s{kRealtime, kSample32, 128, 48000}; audio->setupProcessing(s);
         if (fx) component->activateBus(kAudio, kInput, 0, true);
         component->activateBus(kAudio, kOutput, 0, true); component->setActive(true); audio->setProcessing(true);
-        for (int i = 0; i < edit->getParameterCount(); ++i) { ParameterInfo p; edit->getParameterInfo(i, p); value[p.id] = p.defaultNormalizedValue; }
+        for (int i = 0; i < edit->getParameterCount(); ++i) { ParameterInfo p; edit->getParameterInfo(i, p); value[p.id] = knobs.at[p.id] = p.defaultNormalizedValue; }
+        edit->setComponentHandler(&knobs); knobs.back = edit;
     }
-    ~Host() { audio->setProcessing(false); component->setActive(false); audio = nullptr; edit = nullptr; component->terminate(); }
-    void turn(ParamID id, double v) { int32 i = 0; in.addParameterData(id, i)->addPoint(0, v, i); value[id] = v; }
+    ~Host() { edit->setComponentHandler(nullptr); audio->setProcessing(false); component->setActive(false); audio = nullptr; edit = nullptr; component->terminate(); }
+    void turn(ParamID id, double v) { int32 i = 0; in.addParameterData(id, i)->addPoint(0, v, i); value[id] = knobs.at[id] = v; }
+    void turnBy(ParamID id, double by) { turn(id, std::clamp(knobs.at[id] + by, 0., 1.)); }
     void block()
     {
         ProcessContext c{}; c.state = ProcessContext::kTempoValid | ProcessContext::kPlaying; c.tempo = tempo; c.sampleRate = 48000;
@@ -59,6 +80,7 @@ struct Host {
         const bool watched = in.getParameterCount() == 0 && ++counted % 4 == 0; if (watched) d.outputParameterChanges = nullptr;
         out.clearQueue(); if (watched) guardEnter(); audio->process(d); if (watched) guardLeave(); in.clearQueue();
         for (int32 i = 0; i < out.getParameterCount(); ++i) { auto *q = out.getParameterData(i); int32 o; ParamValue v; q->getPoint(q->getPointCount() - 1, o, v); value[q->getParameterId()] = v; }
+        for (int32 i = 0; i < out.getParameterCount(); ++i) { const ParamID id = out.getParameterData(i)->getParameterId(); edit->setParamNormalized(id, value[id]); }
     }
     std::string text(ParamID id) { String128 s; char t[128]; edit->getParamStringByValue(id, value[id], s); UString(s, 128).toAscii(t, 128); return t; }
 };
@@ -120,6 +142,15 @@ int main()
     CHECK(rx.text(RTempo) == "120.0" && rx.text(Rate) == "48k" && rx.text(RDevices) != "0" && rx.text(Reserve) != "--" && rx.text(LeftOut).ends_with(" ms"));
     const std::string advised = rx.text(Suggested); rx.turn(Suggested, rx.value[Suggested] + .02); rx.block();
     CHECK(rx.text(Suggested) == advised); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
+    {   // Delay's knob goes on from the suggestion, all the way down
+        auto edits = [&] { return std::count(rx.knobs.edited.begin(), rx.knobs.edited.end(), ParamID(Delay)); };
+        const double taken = rx.value[Delay]; CHECK(edits() == 1 && rx.knobs.edited.size() == 1 && rx.knobs.open == 0); CHECK(std::fabs(rx.knobs.at[Delay] - taken) < 1e-9);
+        rx.turn(Delay, 0); run(.1, nullptr); CHECK(rx.text(Delay).starts_with("20")); CHECK(edits() == 1);
+        rx.turn(Suggested, rx.value[Suggested] + .02); run(.1, nullptr); CHECK(edits() == 2 && rx.value[Delay] > 0);
+        const double from = rx.value[Delay]; rx.turnBy(Delay, -.02); CHECK(rx.value[Delay] < from && rx.value[Delay] > from - .021);
+        rx.turnBy(Delay, -1); run(.1, nullptr); CHECK(rx.text(Delay).starts_with("20")); CHECK(edits() == 2);
+        rx.turn(Suggested, rx.value[Suggested] + .02); run(.1, nullptr); CHECK(edits() == 3);
+    }
     printf("after a turn: suggested %s, delay %s\n", advised.c_str(), rx.text(Delay).c_str());
     {   // what the new readout says, and that the user can't set it
         const double keep = rx.value[LeftOut]; rx.value[LeftOut] = 0; CHECK(rx.text(LeftOut) == "0 ms"); rx.value[LeftOut] = 13. / 500; CHECK(rx.text(LeftOut) == "130 ms"); rx.value[LeftOut] = 1; CHECK(rx.text(LeftOut) == "5+ s");

@@ -6,6 +6,7 @@ Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a
 
 | Test | Result |
 |---|---|
+| **0.5.5, not released, 23 December 2026** (commit `546bacc`) | Validator 47 of 47 for both plug-ins. Playout, counts, status logic, names, features, recovery, safety and both plug-ins in a host pass, with no forbidden call in the audio code. Not run again: Link's own tests, and the thread and memory checkers |
 | **0.5.4, the final build of 23 December 2026** (commit `c56cbea`) | All pass. Validator 47 of 47 for both plug-ins, and both report 0.5.4. Playout 39 cases, counts 29, Link's own tests 65, names 8 checks, features 36, status logic, recovery, both plug-ins in a host. No forbidden call in the audio code, and nothing from the thread and memory checkers. The panel check passes with a full export of 3.7.3. The panels changed after this build, the plug-ins did not |
 | VST3 validator | 47 of 47 for both plug-ins |
 | Link's unit tests with our changes | 65 test cases pass |
@@ -82,5 +83,5 @@ The [test plan](TEST-PLAN.md) has the steps for the first point and for the main
 - **Seen once on 22 December 2026, cause unknown:** after playback started in Live, Receive showed no output level until Enable was turned off and on. At a later start the level came by itself.
 - **Seen once the same day, cause unknown:** the new panel of Receive drew Enable's switch as on while the text below it said Off. After turning it off and on by hand, both agreed.
 - **23 December 2026, cause found:** the PANEL button was missing on the Maschine+. An installer for other instruments had replaced the panel files, which had the same names. Nightjar's now have names of their own. With the new files the button is back on the Maschine+, and the other instruments' panels open too.
-- **23 December 2026, open:** after Suggested Delay had set Delay to 40 ms, turning Delay down stopped at 30 ms until it was turned up a little first. The likely cause, not proven: Maschine shows the new Delay but its knob goes on from the value it had before. Suggested Delay sets Delay the same way since 0.4.0.
+- **23 December 2026, fixed after 0.5.4:** after Suggested Delay had set Delay to 40 ms, turning Delay down stopped at 30 ms until it was turned up a little first. The likely cause, not proven: Maschine showed the new Delay but its knob went on from the value it had before. Receive now also passes the new Delay to Maschine as an edit. The plug-in test imitates such a knob: it fails with 0.5.4 and passes now. On the Maschine+ the same day, with Delay at about 200 ms and a suggestion of 20 ms, the knob went on from the suggestion as it should. Not repeated there: turning Delay down after a higher suggestion, as in the first report.
 - Not tested: a cable at both ends, Live on Windows, how Send sounds in Live over an hour, Push, Move and Note, other versions of Maschine.
