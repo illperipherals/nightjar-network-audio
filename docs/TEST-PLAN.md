@@ -1,6 +1,6 @@
 # Test plan for the open gaps
 
-Written 22 December 2026, against version 0.5.3 and the "Open" list in [Testing](TESTING.md). Ordered by what matters most. The pass limits are proposals: nothing in the project set them before.
+Written 22 December 2026, against version 0.5.3 and the "Open" list in [Testing](TESTING.md) as it was then. Ordered by what matters most. The pass limits are proposals: nothing in the project set them before.
 
 | | Gap | You need | Time | Result |
 |---|---|---|---|---|
