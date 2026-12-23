@@ -4,11 +4,12 @@
 #   scripts/test-panel.sh [<Built-in/version>]
 . "$(dirname "$0")/common.sh"
 cd "$REPO/panel"
-lua test/dry.lua PanelPage.lua
+lua test/dry.lua NightjarPanelPage.lua
 if [ $# -gt 0 ]; then
     out=$(mktemp -d)
     python3 make_overlay.py "$1" "$out"
     lua test/load.lua "$1" "$out"
     lua test/poll.lua "$1" "$out"
+    lua test/coexist.lua "$1" "$out"
     rm -r "$out"
 fi

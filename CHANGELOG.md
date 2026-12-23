@@ -4,6 +4,7 @@
 - Receive: a packet that comes after a newer one now plays, as long as it comes before its time to be played, whatever the sizes of the packets. Before, it was dropped and its audio faded out. Over Wi-Fi this has not been seen yet; a network that reorders packets no longer breaks the sound up. No extra latency: Delay is the window.
 - Receive: **Lost** now counts only packets that never came in time. A packet sent twice no longer counts, and one that came late but in time neither. The log adds `recovered` and `missed`.
 - Panels: a new look. Brass is what you can change and the network, cream is a reading, and green, yellow and red are only for lamps and the meter. A small drawing shows where the sound goes, and the level meter is wider.
+- Panels: they now work next to other people's panels that are made from NI's example, such as those of CreativeCave's instruments. Before, whichever was installed last removed the PANEL button of the other.
 - Send: the plug-in itself has no changes.
 
 ## 0.5.3 (December 2026)

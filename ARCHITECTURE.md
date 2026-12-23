@@ -147,9 +147,10 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 
 ## 8. Front panel (optional)
 
-`panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`PanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.
+`panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`NightjarPanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.
 
 - Panels are found by the plug-in's **display name** in lower case without spaces (`nightjarsend`, `nightjarreceive`). Renaming a plug-in breaks its panel.
+- NI's example and instruments made from it use the names `PanelPage.lua` and `PanelPage.txt`, and replace each other's. Everything here has names and a page id of its own, and the plug-in page is wrapped by a block at its end, so other panels keep working.
 - The overlay belongs to one Maschine version. A Lua error while loading can crash Maschine.
 - The changed NI files are NI's property. Publish the generator, never its output.
 

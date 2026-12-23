@@ -6,7 +6,7 @@ Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a
 
 | Test | Result |
 |---|---|
-| **0.5.4, the final build of 23 December 2026** (commit `c56cbea`) | All pass. Validator 47 of 47 for both plug-ins, and both report 0.5.4. Playout 39 cases, counts 29, Link's own tests 65, names 8 checks, features 36, status logic, recovery, both plug-ins in a host. No forbidden call in the audio code, and nothing from the thread and memory checkers. The panel check passes with a full export of 3.7.3 |
+| **0.5.4, the final build of 23 December 2026** (commit `c56cbea`) | All pass. Validator 47 of 47 for both plug-ins, and both report 0.5.4. Playout 39 cases, counts 29, Link's own tests 65, names 8 checks, features 36, status logic, recovery, both plug-ins in a host. No forbidden call in the audio code, and nothing from the thread and memory checkers. The panel check passes with a full export of 3.7.3. The panels changed after this build, the plug-ins did not |
 | VST3 validator | 47 of 47 for both plug-ins |
 | Link's unit tests with our changes | 65 test cases pass |
 | 0.5.3, playout simulation | 23 cases pass |
@@ -81,5 +81,5 @@ The [test plan](TEST-PLAN.md) has the steps for the first point and for the main
 - 0.5.4: that the new panels' meter follows the sound has not been checked there. The recovery of late packets has not been seen on the device at all.
 - **Seen once on 22 December 2026, cause unknown:** after playback started in Live, Receive showed no output level until Enable was turned off and on. At a later start the level came by itself.
 - **Seen once the same day, cause unknown:** the new panel of Receive drew Enable's switch as on while the text below it said Off. After turning it off and on by hand, both agreed.
-- **23 December 2026, being looked into:** after the final 0.5.4 plug-ins were installed, the PANEL button was missing on the Maschine+. The plug-ins' names have not changed.
+- **23 December 2026, cause found:** the PANEL button was missing on the Maschine+. An installer for other instruments had replaced the panel files, which had the same names. Nightjar's now have names of their own. Checked against the files on that card with stand-ins for Maschine, **not yet on the device**.
 - Not tested: a cable at both ends, Live on Windows, how Send sounds in Live over an hour, Push, Move and Note, other versions of Maschine.

@@ -40,7 +40,7 @@ def nightjar(img,right,y,h):
 def panel(key):
     p=P[key]; W,H=960,237
     b=f'<rect width="{W}" height="{H}" fill="{BODY}"/>'
-    # left: title, where the plug-in is and the CPU load (PanelPage.lua writes them), what it does and the page
+    # left: title, where the plug-in is and the CPU load (NightjarPanelPage.lua writes them), what it does and the page
     b+=box(6,4,466,54,PLATE)+f'<rect x="6" y="4" width="5" height="54" rx="1" fill="{BRASS}"/>'
     b+=text(22,24,"NIGHTJAR",11.5,BRASS,700,2.6)+text(22,47,p["name"],22,CREAM,700,2.6)+box(226,11,240,32,WELL)
     b+=box(6,62,466,25,WELL)+text(22,79,p["sub"],11,LABEL,600,1.8)
