@@ -55,15 +55,15 @@ Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a
 
 ## Listening test for 0.5.4
 
-**Not run yet.** About 20 minutes. It checks that the new Receive still plays well, and that the new panels work. It can't show that late packets are recovered: none had come out of order over Wi-Fi before this test. That needs a sender that delays packets on purpose, or a network that reorders them.
+**Started on 23 December 2026, not finished.** About 20 minutes. It checks that the new Receive still plays well, and that the new panels work. It can't show that late packets are recovered: none had come out of order over Wi-Fi before this test. That needs a sender that delays packets on purpose, or a network that reorders them.
 
 Before you start: use the original power supply, a new project and a low volume. Install the plug-ins and the panels of this version. Set Maschine's tempo, then turn on Link on both devices, and Link Audio in Live. Turn every Send off until step 6, so that nothing feeds back.
 
-Network: both devices go through a GL.iNet Opal router. The earlier results are not marked with a router, so compare them with care. Note whether each device is on the Opal's Wi-Fi (2.4 or 5 GHz) or on a cable: **not noted yet**.
+Network: both devices go through a GL.iNet Opal router. The earlier results are not marked with a router, so compare them with care. Note whether each device is on the Opal's Wi-Fi (2.4 or 5 GHz) or on a cable. On 23 December both were on Wi-Fi; the band is not noted.
 
 | | Do this | What should happen | Result |
 |---|---|---|---|
-| 1 | Put Receive on an empty sound, turn Enable on, choose Main - Live, set Delay to 200 ms. Play steady music in Live for 10 minutes. Look at page 2 every few minutes | Clean sound apart from rare short gaps. Status says Receiving. Note the highest Lost, Gaps and Left Out, and the lowest Reserve | Not run |
+| 1 | Put Receive on an empty sound, turn Enable on, choose Main - Live, set Delay to 200 ms. Play steady music in Live for 10 minutes. Look at page 2 every few minutes | Clean sound apart from rare short gaps. Status says Receiving. Note the highest Lost, Gaps and Left Out, and the lowest Reserve | **Not passed yet, being looked into.** 23 December, both devices on Wi-Fi: Lost 30, Gaps 62, Left Out 0, Reserve 0 ms. On 22 December the same plug-in code had none of these at 20 ms over the same router |
 | 2 | Set Delay to 20 ms for half a minute, then turn Suggested Delay | At 20 ms there may be gaps, though a run on 22 December had none. No loud clicks and no old audio. Clean within a few seconds of the longer Delay, and Gaps falls back within about a minute | Not run |
 | 3 | Choose another of Live's channels and go back to Main, three times. Turn Enable off and on, three times | The right channel comes back each time, after up to 1.5 seconds of silence, or about 5 when it joins. Nothing of the old channel plays later | Not run |
 | 4 | Save, open another project, then open this one again | Same channel, Delay and Level, and the sound comes back by itself | Not run |
