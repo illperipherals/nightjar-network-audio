@@ -11,7 +11,7 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 
 ![The front panels of both plug-ins](panel/preview.png)
 
-**Version 0.5.5, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
+**Version 0.5.6, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
 
 ## Start here
 
