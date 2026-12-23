@@ -16,6 +16,8 @@ The build runs in a Docker container with NI's Maschine+ SDK, on macOS, Linux or
    scripts/setup.sh
    ```
 
+   It leaves sources that are there already as they are. After a change to `patches/`, use a new `MPLUS_WORK` folder, or the build goes on with the old patch.
+
 2. Copy the SDK installer to `work/ni/docker/`, then make the Docker image once:
 
    ```bash

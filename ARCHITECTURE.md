@@ -53,7 +53,7 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 | `plugins/linkreceive/Playout.h` | Jitter buffer, clock-drift correction, resampler, fades. Knows nothing of Link or beats |
 | `plugins/linkshared/Watch.h` | Pure logic: `SignalWatch`, `TempoWatch`, `DelayAdvisor`, `MinuteCount` |
 | `plugins/linkshared/Readouts.h` | `Readout`: display-only values shown through ordinary VST3 parameters |
-| `patches/link-5.0b4.patch` | Four local fixes to Ableton Link; unit tests for three, a stress test for the fourth |
+| `patches/link-5.0b4.patch` | Five local fixes to Ableton Link; unit tests for four, a stress test for the other |
 | `patches/ni-examples.patch` | Adds both plug-ins to NI's example build, and `setNormalized()` |
 | `panel/` | Front panels for the displays: Lua page, pictures, overlay generator |
 | `probe/main.cpp` | Command-line Link Audio peer: list, send, record with timing statistics |
@@ -103,12 +103,12 @@ Details:
 - Rejects bad formats, and audio from another Link session (`beginBeats()` returns nothing).
 - Converts the packet's beat to a local host time **at once**. From there on, nothing knows about beats.
 - Tells `DelayAdvisor` how late the packet was.
-- Splits it into pieces of at most 640 frames, makes mono stereo, and pushes them into a lock-free queue for one producer and one consumer (2,048 packets). The piece numbering assumes the same number of pieces for every buffer. That holds with Link 5.0b4, whose packets hold at most 281 stereo or 563 mono frames, so there is always one piece. A `static_assert` in `LinkReceiver.cpp` stops the build if Link's packets ever outgrow one piece.
+- Splits it into pieces of at most 640 frames, makes mono stereo, and pushes them into a lock-free queue for one producer and one consumer (512 packets, 1.3 s at the usual size). The piece numbering assumes the same number of pieces for every buffer. That holds with Link 5.0b4, whose packets hold at most 281 stereo or 563 mono frames, so there is always one piece. A `static_assert` in `LinkReceiver.cpp` stops the build if Link's packets ever outgrow one piece.
 
 **Audio thread: `Playout::render()`**
 - Takes at most 32 packets from the queue for each block, which bounds the work after a stall.
 - Places them strictly in the order of their numbers. One that comes after a gap waits in a pool of 256 packets (about 0.7 MB, reserved when the plug-in starts) until the missing one comes, or until the audio is about to reach the gap; then the gap is given up. Nothing is allocated or locked here, and the wait adds no latency: it happens within the Delay.
-- Writes them to a ring of 2^19 frames. `tag_` records which absolute frame each slot holds, so stale audio can never be played.
+- Writes them to a ring of 2^19 frames. `tag_` records which absolute frame each slot holds, so stale audio can never be played. It keeps only the low 32 bits, so `valid()` also asks that a frame is among the newest 2^19; without that, old audio could pass for new after 2^32 frames, a day at 48 kHz.
 - Plays at `host time - delay`. The position error decides what happens:
 
 | Error | Action |
@@ -117,7 +117,7 @@ Details:
 | More than 10 ms | Fade out, jump, fade in |
 | Missing audio ahead | Fade to silence over about 48 source frames; fade in when enough audio exists |
 
-- Resamples with a 32-tap Kaiser-windowed sinc, 512 phases with linear interpolation, and three cutoff tables: source at the output's rate or below, slightly above it (48 to 44.1 kHz), and about double (96 to 48 kHz).
+- Resamples with a 32-tap Kaiser-windowed sinc, 512 phases with linear interpolation, and three cutoff tables: source at the output's rate or below, slightly above it (48 to 44.1 kHz), and about double (96 to 48 kHz). The filter uses SSE2, which every x86-64 processor has, and plain C++ elsewhere.
 - Packet time stamps have jitter but frame counts do not, so the stream's clock offset is averaged over a second.
 
 **Align.** *Time* uses the set delay. *Beat* and *Bar* round the delay **up** to whole beats or bars at the session's tempo, so that a loop lands on the local grid. `Playout` limits any delay to the ring's length minus 0.5 s: 10.4 s at 48 kHz, 5.0 s at 96 kHz, 2.2 s at 192 kHz. A longer bar (below 23, 48 or 108 BPM) would not line up.
@@ -161,6 +161,7 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 2. **`Receivers`**: the sender keeps every receiver for the longest allowed time (`kMaxTtl`, 10 s), whatever time the peer asked for.
 3. **`SourceProcessor`**: requests are repeated every 2 s instead of 5 s. With fix 2, one lost request no longer silences a stream for seconds.
 4. **`UdpMessenger`**: a peer that resets its ID but keeps its address is accepted at once.
+5. **`MainProcessor`**: a peer without a sink, which is every Receive, runs Link's process timer every 20 ms instead of every 1 ms. The timer only sends audio and removes dropped sources. A peer with a sink, which is Send, keeps 1 ms.
 
 Known and not fixed: joining sometimes takes about 5 seconds.
 
@@ -192,7 +193,7 @@ Tested with one Maschine+ and Live 12 Lite 12.4.17 on one Mac, almost always ove
 3. Don't set the session's tempo or transport.
 4. Keep Link's symbols hidden, and keep `Playout` before `link` in `Engine`: its callback must not outlive it.
 5. Keep `Playout` and `Watch.h` free of Link and VST3, so they can be tested alone. Add a failing test before a fix.
-6. A new Link version means checking all four patches again.
+6. A new Link version means checking all five patches again.
 7. Keep display texts short; Maschine squeezes wide ones ("120.0 BPM" became "1200BPM").
 8. Maschine keeps the knob layout a project was saved with. New parameters appear only after the plug-in is removed and added again.
 9. Don't use "Link" or other Ableton marks in product names. "For use with Ableton Link" is allowed.

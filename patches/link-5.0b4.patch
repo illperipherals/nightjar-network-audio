@@ -31,6 +31,30 @@ index 048e662..b376097 100644
  };
  
  // Factory function
+diff --git a/include/ableton/link_audio/MainProcessor.hpp b/include/ableton/link_audio/MainProcessor.hpp
+index dd8e591..df45029 100644
+--- a/include/ableton/link_audio/MainProcessor.hpp
++++ b/include/ableton/link_audio/MainProcessor.hpp
+@@ -45,6 +45,9 @@ struct MainProcessor
+   using IoType = typename util::Injected<IoContext>::type;
+ 
+   static constexpr auto kProcessTimerPeriod = std::chrono::milliseconds(1);
++  // Local fix: only sinks have audio to send. Without one the timer just looks for dropped
++  // sources, and 1000 wakeups a second for that cost more than receiving the audio.
++  static constexpr auto kIdleTimerPeriod = std::chrono::milliseconds(20);
+ 
+   MainProcessor(util::Injected<IoContext> io,
+                 util::Injected<ChannelsChangedCallback> callback)
+@@ -131,7 +134,8 @@ private:
+       processSources();
+       if (!mSinks.empty() || !mSources.empty())
+       {
+-        mProcessTimer.expires_from_now(kProcessTimerPeriod);
++        mProcessTimer.expires_from_now(mSinks.empty() ? kIdleTimerPeriod
++                                                      : kProcessTimerPeriod);
+         mProcessTimer.async_wait(
+           [this](const auto e)
+           {
 diff --git a/include/ableton/link_audio/Receivers.hpp b/include/ableton/link_audio/Receivers.hpp
 index e879069..d5d60e2 100644
 --- a/include/ableton/link_audio/Receivers.hpp
@@ -93,6 +117,44 @@ index 5073a7f..c0671d0 100644
      }
      else
      {
+diff --git a/src/ableton/link_audio/tst_MainProcessor.cpp b/src/ableton/link_audio/tst_MainProcessor.cpp
+index 8e360f6..9cdfb9f 100644
+--- a/src/ableton/link_audio/tst_MainProcessor.cpp
++++ b/src/ableton/link_audio/tst_MainProcessor.cpp
+@@ -131,6 +131,24 @@ TEST_CASE("MainProcessor")
+     CHECK(channelsChanged.numCalls >= 1);
+   }
+ 
++  SECTION("A sink added after a source is processed at the short period")
++  {
++    auto pSource = std::make_shared<Source>(Id::random<platforms::stl::Random>(),
++                                            [](BufferCallbackHandle<Buffer<int16_t>>) {});
++    processor.addSource(
++      pSource, util::injectVal(TestGetSender{}), util::injectVal(TestGetNodeId{}));
++    fixture.advanceTime(Processor::kProcessTimerPeriod);
++
++    auto pSink = std::make_shared<Sink>(
++      std::string{"sinkC"}, 128, Id::random<platforms::stl::Random>());
++    processor.addSink(
++      pSink, util::injectVal(TestGetSender{}), util::injectVal(TestGetNodeId{}));
++    const auto before = channelsChanged.numCalls;
++    pSink->setName("New Name");
++    fixture.advanceTime(Processor::kProcessTimerPeriod);
++    CHECK(channelsChanged.numCalls == before + 1);
++  }
++
+   SECTION("Source removed when API releases shared_ptr")
+   {
+     size_t numCallbacks = 0;
+@@ -165,7 +183,7 @@ TEST_CASE("MainProcessor")
+ 
+     // Release the shared_ptr to the source that would be held by the API
+     pSource.reset();
+-    fixture.advanceTime(Processor::kProcessTimerPeriod);
++    fixture.advanceTime(Processor::kIdleTimerPeriod);
+ 
+     processor.receiveAudioBuffer(payloadBegin, endIt);
+ 
 diff --git a/src/ableton/link_audio/tst_Receivers.cpp b/src/ableton/link_audio/tst_Receivers.cpp
 index cd6f820..77ddb1c 100644
 --- a/src/ableton/link_audio/tst_Receivers.cpp

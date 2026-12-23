@@ -53,7 +53,7 @@ plugin() {
         public.sdk/source/vst/{vstinitiids,vstbus,vstparameters,vstcomponent,vstcomponentbase,vstaudioeffect,vstsinglecomponenteffect}.cpp \
         public.sdk/source/vst/hosting/{hostclasses,parameterchanges,pluginterfacesupport}.cpp public.sdk/source/vst/utility/stringconvert.cpp) |
         xargs -P 4 -n 1 bash -c 'o=$OUT/vst/$(basename "$1" .cpp).o; [ -f "$o" ] || xcrun clang++ -isysroot "$SDK" -std=c++20 -O1 -DRELEASE=1 -w -I"$V" -c "$V/$1" -o "$o"' _
-    "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.5"' -framework CoreFoundation \
+    "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.6"' -framework CoreFoundation \
         linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp \
         "$N"/vst/{ParamEffect,ParamTable,State}.cpp "$OUT"/vst/*.o "$OUT/guard.dylib" -o "$OUT/plugin"
     "$OUT/plugin" 2> "$OUT/plugin.log"
