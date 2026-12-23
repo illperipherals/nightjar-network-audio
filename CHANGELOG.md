@@ -1,7 +1,7 @@
 # Changelog
 
 ## Not released yet
-- Receive: after turning Suggested Delay, the Delay knob goes on from the new value. Before, it went on from the old one, so Delay could refuse to go lower until it was turned up first. Tested with an imitation of Maschine's knobs, not yet on the device.
+- Receive: after turning Suggested Delay, the Delay knob goes on from the new value. Before, it went on from the old one, so Delay could refuse to go lower until it was turned up first.
 - Send: no changes.
 
 ## 0.5.4 (December 2026)
