@@ -1,7 +1,8 @@
 # Changelog
 
-## Not released yet
+## 0.5.6 (December 2026)
 - Receive: lighter. Its network thread wakes about a third as often, its resampling takes a little over half the time, and its playback memory falls from 14.5 to 8.5 MB. The sound, the settings and the longest Delay stay the same. Measured on a Linux computer; the saving on the Maschine+ is not measured.
+- User guide: Receive that is silent at a short Delay, and the setting in Live that causes it.
 - Send: no changes.
 
 ## 0.5.5 (December 2026)
