@@ -16,6 +16,7 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 ## Start here
 
 - [User guide](docs/USER-GUIDE.md): install, use, troubleshooting
+- [Over one USB cable](docs/USB.md): a standalone Maschine+ into Live without Wi-Fi
 - [For testers](docs/TESTERS.md): what to know first, what to try, how to report
 - [Building](docs/BUILDING.md): from source to the device
 - [Background](docs/BACKGROUND.md): the history of Ableton Link Audio, Maschine Plus Lab, and the project
