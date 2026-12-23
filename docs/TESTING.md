@@ -1,6 +1,6 @@
 # Testing
 
-Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a run over real Link traffic on the Mac, and played on the Maschine+ on 22 December 2026, in a build still labelled 0.5.3.** [The listening test](#listening-test-for-054) on 23 December passed its first six steps, with one small fault; whether anything crashed and the CPU load are still open. The final build has passed the validator and all the Mac tests (first row below). The other checks marked 0.5.4 were done with builds from before the version number changed. 0.5.3 ran for 11 minutes on the Maschine+, and a build just before it for 10 (both marked 0.5.3); its recovery works there too, with a test sender. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Almost everything over the network was tested on Wi-Fi.** Four checks on 22 December 2026 had the Maschine+ on a cable and the Mac on Wi-Fi. Nothing was tested with a cable at both ends.
+Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a run over real Link traffic on the Mac, and played on the Maschine+ on 22 December 2026, in a build still labelled 0.5.3.** [The listening test](#listening-test-for-054) on 23 December passed all seven steps, with one small fault (see "Open"). The final build has passed the validator and all the Mac tests (first row below). The other checks marked 0.5.4 were done with builds from before the version number changed. 0.5.3 ran for 11 minutes on the Maschine+, and a build just before it for 10 (both marked 0.5.3); its recovery works there too, with a test sender. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Almost everything over the network was tested on Wi-Fi.** Four checks on 22 December 2026 had the Maschine+ on a cable and the Mac on Wi-Fi. Nothing was tested with a cable at both ends.
 
 ## On the Mac
 
@@ -55,7 +55,7 @@ Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a
 
 ## Listening test for 0.5.4
 
-**Started on 23 December 2026, not finished.** About 20 minutes. It checks that the new Receive still plays well, and that the new panels work. It can't show that late packets are recovered: none had come out of order over Wi-Fi before this test. That needs a sender that delays packets on purpose, or a network that reorders them.
+**Run on 23 December 2026: all seven steps passed, with one small fault.** The installed files were not compared with the final build by checksum. About 20 minutes. It checks that the new Receive still plays well, and that the new panels work. It can't show that late packets are recovered: none had come out of order over Wi-Fi before this test. That needs a sender that delays packets on purpose, or a network that reorders them.
 
 Before you start: use the original power supply, a new project and a low volume. Install the plug-ins and the panels of this version. Set Maschine's tempo, then turn on Link on both devices, and Link Audio in Live. Turn every Send off until step 6, so that nothing feeds back.
 
@@ -69,7 +69,7 @@ Network: both devices go through a GL.iNet Opal router. The earlier results are 
 | 4 | Save, open another project, then open this one again | Same channel, Delay and Level, and the sound comes back by itself | **Pass.** 23 December, the Mac on Wi-Fi, the Maschine+ on a cable: same settings, and the sound came back by itself. Also stopped Live for 10 seconds and played again, three times: the level came back each time without touching Enable, unlike once on 22 December |
 | 5 | Open Receive's panel while music plays, both pages. Turn every knob, and turn Enable off and on | The meter moves with the sound. The lamps match the text below them: grey for Off, green for Receiving and Good. Nothing is cut off or overlaps | **Pass, with one fault.** 23 December: the panel looked right, its lamps matched and its meter moved. Delay's knob stuck at 30 ms after Suggested Delay was used, see "Open" |
 | 6 | Turn Receive off. Put Send on a drum group, turn Enable on, and choose it in Live. Open its panel. Then try it on a sound and on the master | You hear the group in Live. The title says which group, sound or master it is on, and the meter's title does too. The meter moves | **Pass.** 23 December, the Mac on Wi-Fi, the Maschine+ on a cable: group, sound and master all sounded good in Live. The meter moved, and its title said GROUP OUTPUT and MASTER OUTPUT; the title for a sound was not noted |
-| 7 | All through the test | No crash, no restart, no switch-off. CPU on the panel stays below 90% | Not run |
+| 7 | All through the test | No crash, no restart, no switch-off. CPU on the panel stays below 90% | **Pass.** 23 December: no crash, restart or switch-off. CPU about 25% at most, from memory |
 
 ## Open
 
