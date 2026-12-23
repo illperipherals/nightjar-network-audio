@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.5.4, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.5.5, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -231,7 +231,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 | Gaps, though Lost stays at 0 and Reserve stays well above 0. Left Out shows how much | The sender left audio out, so a longer Delay does not help. Closing other busy programs on that computer may help (not confirmed). A larger Buffer Size in Live made no difference in one test |
 | Live's Link button turns red and the Maschine+ breaks up in Live | Live is missing audio. Under Settings > Link, raise Latency to 300 ms or more. If that doesn't help, or Buffered stays at 0 ms for the Maschine+, Live itself may be overloaded. Open an empty Live Set with only the Maschine+ track. If that is clean, look for a heavy plug-in in your own Set: in one test, closing a single instrument plug-in fixed it. Freezing its track can help too |
 | A Mac is in the session and needs a long Delay on Wi-Fi | AirDrop, AirPlay and similar features can pause the Mac's Wi-Fi about twice a second. Connect the Mac by cable. To test on Wi-Fi, run `sudo ifconfig awdl0 down` in Terminal; `up` instead of `down` switches it back. AirDrop, AirPlay and Sidecar may not work meanwhile |
-| Delay won't go down after you used Suggested Delay (0.5.4 and older) | Turn Delay up a little first, then down. Maschine's knob probably still starts from the value before the suggestion. Fixed after 0.5.4 |
+| Delay won't go down after you used Suggested Delay (0.5.4 and older) | Turn Delay up a little first, then down. Maschine's knob probably still starts from the value before the suggestion. Fixed in 0.5.5 |
 | Reserve stays near 0 and Suggested Delay is much higher than usual, on every channel from Live | In Live, turn off **Sync to Incoming Audio** under Settings > Link. It holds back Live's own playback by the Latency set there, and what Live sends comes later too: about 200 ms in one test |
 | A burst of gaps when you open the Wi-Fi menu on a Mac | The Mac probably looks for other networks then, and its Wi-Fi pauses. Seen once, with 62 gaps in a minute, when Reserve was near 0. Keep the menu closed while you play, or connect the Mac by cable |
 | The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |
