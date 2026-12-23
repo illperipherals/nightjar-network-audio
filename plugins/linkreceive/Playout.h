@@ -9,6 +9,9 @@
 #include <cstring>
 #include <memory>
 #include <vector>
+#ifdef __SSE2__
+#include <emmintrin.h>
+#endif
 
 namespace linkreceive {
 
@@ -47,7 +50,7 @@ public:
         std::atomic<uint32_t> rate{0};
     };
 
-    Playout() : ring_((kRing + kTaps) * 2, 0.0f), tag_(kRing, -1), queue_(kQueue), held_(kHold), heldCount_(kHold, 0)
+    Playout() : ring_((kRing + kTaps) * 2, 0.0f), tag_(kRing, ~uint32_t{0}), queue_(kQueue), held_(kHold), heldCount_(kHold, 0)
     {
         for (size_t i = 0; i < tables_.size(); ++i)
             design(tables_[i], kCutoff[i]);
@@ -135,7 +138,7 @@ public:
     Stats stats;
 
 private:
-    static constexpr uint32_t kQueue = 2048;
+    static constexpr uint32_t kQueue = 512;     // packets: 1.3 s of 120 frames at 48 kHz
     static constexpr int kMaxDrain = 32;        // packets per block: bounds the work after a network stall
     static constexpr uint64_t kHold = 256;      // packets that can wait behind a gap: 0.7 s of 128 frames at 48 kHz
     static constexpr int kTaps = 32, kPhases = 512;
@@ -178,7 +181,13 @@ private:
     }
 
     static int64_t wrap(int64_t frame) { return frame & (kRing - 1); }
-    bool valid(int64_t frame) const { return tag_[static_cast<size_t>(wrap(frame))] == frame; }
+    /// The tags hold the low half of a frame's number, which comes round again after 2^32 frames (a day at 48 kHz).
+    /// So only the last ring's length of frames can be valid: what is older must not pass for new audio.
+    bool valid(int64_t frame) const
+    {
+        return frame < end_ && frame >= end_ - kRing
+               && tag_[static_cast<size_t>(wrap(frame))] == static_cast<uint32_t>(frame);
+    }
 
     void drain()
     {
@@ -306,7 +315,8 @@ private:
             if (missing == 0 && skipped > kHoleMicros && lag > lag_ - skipped / 2)
                 stats.leftOutMicros.fetch_add(static_cast<uint64_t>(skipped), std::memory_order_relaxed);
             lag_ = skipped < -kHoleMicros ? lag : std::min(lag_, lag);
-            const int64_t expected = std::llround((p.micros - offset_) * rate_ / 1e6);
+            // Never further than the ring is long, or old tags could match (see valid()): the offset takes the rest
+            const int64_t expected = std::min(std::llround((p.micros - offset_) * rate_ / 1e6), static_cast<long long>(end_ + kRing));
             const double ahead = static_cast<double>(expected - end_) / rate_ * 1e6;
             if (missing > 0) {
                 stats.missed.fetch_add(missing, std::memory_order_relaxed);
@@ -346,7 +356,7 @@ private:
                 ring_[2 * (at + kRing)] = l;
                 ring_[2 * (at + kRing) + 1] = r;
             }
-            tag_[at] = start + i;
+            tag_[at] = static_cast<uint32_t>(start + i);
         }
     }
 
@@ -377,6 +387,20 @@ private:
         const float *a = &table[static_cast<size_t>(p * kTaps)];
         const float *b = a + kTaps;
         const float *s = &ring_[static_cast<size_t>(2 * wrap(base - (kTaps / 2 - 1)))];
+#ifdef __SSE2__   // four taps at a time: the compiler may not reorder float sums by itself
+        const __m128 between = _mm_set1_ps(t);
+        __m128 low = _mm_setzero_ps(), high = _mm_setzero_ps();   // left, right, left, right
+        for (int k = 0; k < kTaps; k += 4) {
+            const __m128 from = _mm_loadu_ps(a + k);
+            const __m128 h = _mm_add_ps(from, _mm_mul_ps(between, _mm_sub_ps(_mm_loadu_ps(b + k), from)));
+            low = _mm_add_ps(low, _mm_mul_ps(_mm_unpacklo_ps(h, h), _mm_loadu_ps(s + 2 * k)));
+            high = _mm_add_ps(high, _mm_mul_ps(_mm_unpackhi_ps(h, h), _mm_loadu_ps(s + 2 * k + 4)));
+        }
+        __m128 sum = _mm_add_ps(low, high);
+        sum = _mm_add_ps(sum, _mm_movehl_ps(sum, sum));
+        left = _mm_cvtss_f32(sum);
+        right = _mm_cvtss_f32(_mm_shuffle_ps(sum, sum, 1));
+#else
         float l = 0.0f, r = 0.0f;
         for (int k = 0; k < kTaps; ++k) {
             const float h = a[k] + t * (b[k] - a[k]);
@@ -385,10 +409,11 @@ private:
         }
         left = l;
         right = r;
+#endif
     }
 
     std::vector<float> ring_;
-    std::vector<int64_t> tag_;   // which frame a slot of the ring holds
+    std::vector<uint32_t> tag_;   // which frame a slot of the ring holds, see valid()
     std::vector<Packet> queue_;
     std::array<Table, 3> tables_;
     std::vector<Packet> held_;            // audio thread only: packets waiting behind a gap, at count % kHold

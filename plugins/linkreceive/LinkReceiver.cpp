@@ -49,7 +49,7 @@ struct LinkReceiver::Engine
         advisor.restart(seconds(subscribedAt));
     }
 
-    /// Link sends the stop request of a dropped source up to a millisecond later, from its own
+    /// Link sends the stop request of a dropped source up to 20 ms later, from its own
     /// thread. A new request for the same channel must not overtake it, or the stop ends it.
     void unsubscribe()
     {

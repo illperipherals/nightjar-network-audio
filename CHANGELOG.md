@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+- Receive: lighter. Its network thread wakes about a third as often, its resampling takes a little over half the time, and its playback memory falls from 14.5 to 8.5 MB. The sound, the settings and the longest Delay stay the same. Measured on a Linux computer, not yet on the Maschine+.
+- Send: no changes.
+
 ## 0.5.5 (December 2026)
 - Receive: after turning Suggested Delay, the Delay knob goes on from the new value. Before, it went on from the old one, so Delay could refuse to go lower until it was turned up first.
 - Send: no changes.

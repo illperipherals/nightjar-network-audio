@@ -93,6 +93,45 @@ static bool run(const Case &c)
     return ok;
 }
 
+/// Pushes a steady tone level from `t` on for `seconds`, and renders alongside it. Returns the loudest output.
+static float play(Playout &p, uint64_t &count, double &t, double seconds, bool send)
+{
+    float l[128], r[128], top = 0;
+    for (double end = t + seconds; t < end; t += 128 / 48000.) {
+        if (send)
+            if (auto *q = p.beginPush()) { q->stream = 1; q->count = count++; q->rate = 48000; q->frames = 128; q->arrived = t * 1e6; q->micros = t * 1e6; q->samples.fill(8000); p.endPush(); }
+        p.render(l, r, 128, 48000, t * 1e6, 100e3, true);
+        for (float x : l) top = std::max(top, std::fabs(x));
+    }
+    return top;
+}
+
+/// The tags of the ring come round after 2^32 frames. Audio from before must not play again then.
+static bool oldAudio()
+{
+    const double day = 4294967296. / 48000; bool ok = true;
+    for (const bool returns : {false, true}) {   // the sender stays away, or goes on in the same stream
+        auto p = std::make_unique<Playout>(); uint64_t count = 1; double t = 1;
+        const bool heard = play(*p, count, t, 15, true) > .2f;
+        play(*p, count, t, 1, false); t += day - 12;
+        float after = 0;
+        if (returns) { play(*p, count, t, .005, true); after = play(*p, count, t, 12, false); ok &= after > .2f; after = play(*p, count, t, 12, false); }
+        else after = play(*p, count, t, 24, false);
+        ok &= heard && after == 0;
+    }
+    printf("%s old audio stays silent a day later\n", ok ? "ok  " : "FAIL"); return ok;
+}
+
+/// The audio thread stands still for a second while packets keep coming: the queue holds them all.
+static bool standstill()
+{
+    auto p = std::make_unique<Playout>(); uint64_t count = 1; double t = 1; play(*p, count, t, 2, true);
+    for (double end = t + 1; t < end; t += 128 / 48000.)
+        if (auto *q = p->beginPush()) { q->stream = 1; q->count = count++; q->rate = 48000; q->frames = 128; q->arrived = q->micros = t * 1e6; q->samples.fill(8000); p->endPush(); }
+    play(*p, count, t, 1, true); const bool ok = p->overflow() == 0 && p->stats.lost == 0 && play(*p, count, t, 1, true) > .2f;
+    printf("%s audio thread stands still for 1 s\n", ok ? "ok  " : "FAIL"); return ok;
+}
+
 int main()
 {
     const std::vector<Case> cases = {
@@ -140,6 +179,7 @@ int main()
     };
     int failed = 0;
     for (const auto &c : cases) failed += !run(c);
-    printf("%zu cases, %d failed\n", cases.size(), failed);
+    failed += !oldAudio(); failed += !standstill();
+    printf("%zu cases, %d failed\n", cases.size() + 2, failed);
     return failed != 0;
 }
