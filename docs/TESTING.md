@@ -1,11 +1,12 @@
 # Testing
 
-Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a run over real Link traffic on the Mac, but is not confirmed to have been played on the Maschine+ yet:** see [the listening test](#listening-test-for-054). The checks marked 0.5.4 were done with builds from before the version number changed. The validator and the other Mac tests are recorded for 0.5.3 only. 0.5.3 ran for 11 minutes on the Maschine+, and a build just before it for 10 (both marked 0.5.3); its recovery works there too, with a test sender. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Almost everything over the network was tested on Wi-Fi.** Four checks on 22 December 2026 had the Maschine+ on a cable and the Mac on Wi-Fi. Nothing was tested with a cable at both ends.
+Version 0.5.4, December 2026. **Its new Receive has passed the simulations and a run over real Link traffic on the Mac, but is not confirmed to have been played on the Maschine+ yet:** see [the listening test](#listening-test-for-054). The final build has passed the validator and all the Mac tests (first row below). The other checks marked 0.5.4 were done with builds from before the version number changed. 0.5.3 ran for 11 minutes on the Maschine+, and a build just before it for 10 (both marked 0.5.3); its recovery works there too, with a test sender. The checks marked 0.5.2 were done with that version. The other checks there are from 0.5.1 or earlier. Maschine+ 2.4.0, Maschine 3.7.3, 48 kHz, 128 samples, Ableton Live 12 Lite 12.4.17. **Almost everything over the network was tested on Wi-Fi.** Four checks on 22 December 2026 had the Maschine+ on a cable and the Mac on Wi-Fi. Nothing was tested with a cable at both ends.
 
 ## On the Mac
 
 | Test | Result |
 |---|---|
+| **0.5.4, the final build of 23 December 2026** (commit `c56cbea`) | All pass. Validator 47 of 47 for both plug-ins, and both report 0.5.4. Playout 39 cases, counts 29, Link's own tests 65, names 8 checks, features 36, status logic, recovery, both plug-ins in a host. No forbidden call in the audio code, and nothing from the thread and memory checkers. The panel check passes with a full export of 3.7.3 |
 | VST3 validator | 47 of 47 for both plug-ins |
 | Link's unit tests with our changes | 65 test cases pass |
 | 0.5.3, playout simulation | 23 cases pass |
