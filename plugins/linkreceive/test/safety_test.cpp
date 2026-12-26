@@ -45,7 +45,8 @@ int main()
             bool sound = false;
             guardEnter();
             if (i < 3) { tx[i].noteHostContext(0, true, 120); tx[i].process(l, r, n, 1); }
-            else { rx[i - 3].setHostTempo(120); sound = rx[i - 3].process(l, r, n, delay, linkreceive::Align(align.load())); }
+            else { rx[i - 3].setHostTempo(120); sound = rx[i - 3].process(l, r, n, delay, linkreceive::Align(align.load()));
+                   const linkreceive::Catch::Event e{n / 3, linkreceive::Catch::Kind(blocks % 5), int(blocks % 16), 1}; rx[i - 3].perform(l, r, n, 1 << (blocks % 4), sound, &e, blocks % 7 == 0); }
             guardLeave();
             ++blocks; sounded += sound;
         } });
