@@ -47,6 +47,9 @@ PANELS = {
                   "knobs": ["link-switch", "link-knob", "link-send-lamp", "link-signal", "link-knob"]
                            + ["link-none"] * 3,
                   "turn": {1, 2, 5}},
+    # The second page of Send's parameters (DETAILS in NightjarPanelPage.lua), not a plug-in of its own
+    "nightjarsendstems": {"background": "link-send-stems",
+                          "knobs": ["link-switch", "link-stems-lamp"] + ["link-none"] * 6, "turn": {1}, "page": True},
     "nightjarreceive": {"background": "link-receive",
                      "knobs": ["link-switch"] + ["link-knob"] * 4
                               + ["link-receive-lamp", "link-none", "link-signal"],

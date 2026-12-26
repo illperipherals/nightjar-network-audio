@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and runs the tests on a Mac. Needs Xcode's command line tools and scripts/setup.sh.
 # The peers of these tests stay inside this computer and use a port of their own: they don't meet Live or a Maschine+.
-#   scripts/test-mac.sh [playout counts watch names feature recovery safety plugin link]     default: all
+#   scripts/test-mac.sh [playout counts watch stems names feature recovery safety plugin link]     default: all
 . "$(dirname "$0")/common.sh"
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
@@ -36,6 +36,7 @@ recovery() {
     "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/recovery_test.cpp linkreceive/LinkReceiver.cpp -o "$OUT/recovery"
     "$OUT/recovery" 2> "$OUT/recovery.log"
 }
+stems() { "${CXX[@]}" -std=c++20 linksend/test/stem_test.cpp linksend/StemRecorder.cpp -o "$OUT/stems"; "$OUT/stems"; }
 names() {
     "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/name_test.cpp linksend/LinkSender.cpp -o "$OUT/names"; "$OUT/names" 2> "$OUT/names.log"
 }
@@ -54,7 +55,7 @@ plugin() {
         public.sdk/source/vst/hosting/{hostclasses,parameterchanges,pluginterfacesupport}.cpp public.sdk/source/vst/utility/stringconvert.cpp) |
         xargs -P 4 -n 1 bash -c 'o=$OUT/vst/$(basename "$1" .cpp).o; [ -f "$o" ] || xcrun clang++ -isysroot "$SDK" -std=c++20 -O1 -DRELEASE=1 -w -I"$V" -c "$V/$1" -o "$o"' _
     "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.6"' -framework CoreFoundation \
-        linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp \
+        linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linksend/StemRecorder.cpp linkreceive/LinkReceiver.cpp \
         "$N"/vst/{ParamEffect,ParamTable,State}.cpp "$OUT"/vst/*.o "$OUT/guard.dylib" -o "$OUT/plugin"
     "$OUT/plugin" 2> "$OUT/plugin.log"
 }
@@ -78,6 +79,6 @@ link() {
         xcrun clang++ -isysroot "$SDK" "${o[@]}" -o "$OUT/link_$part"; echo "Link, $part:"; "$OUT/link_$part" | tail -n 3
     done
 }
-[ $# -gt 0 ] || set -- playout counts watch names feature recovery safety plugin link
+[ $# -gt 0 ] || set -- playout counts watch stems names feature recovery safety plugin link
 for t in "$@"; do echo "== $t"; $t; done
 echo "All passed"
