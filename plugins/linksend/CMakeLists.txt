@@ -9,8 +9,9 @@ ConfigureAbletonLink(${LINK_DIR})
 
 lab_add_plugin(NightjarSend VERSION 0.5.6
     LinkSender.cpp
+    StemRecorder.cpp
     LinkSendPlugin.cpp)
-target_link_libraries(NightjarSend PRIVATE Ableton::Link)
+target_link_libraries(NightjarSend PRIVATE Ableton::Link ${CMAKE_DL_LIBS})
 # Maschine has its own copy of Link in the same process. Nothing of this copy may be visible to, or
 # replaced by, the host's: hidden symbols, no process-wide unique symbols, local binding.
 target_compile_options(NightjarSend PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden -fno-gnu-unique)

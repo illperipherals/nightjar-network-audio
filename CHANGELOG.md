@@ -1,7 +1,10 @@
 # Changelog
 
 ## Not released yet
-- Docs: how to play into Live over [one USB cable](docs/USB.md), without Wi-Fi. The plug-ins have no changes.
+- Receive: **Catch and chop.** Receive remembers the last 21 seconds. Catch loops the last 1, 2, 4 or 8 bars at once, on the bar, and goes on if the network fails. With Pads on Slices, 16 pads play slices of it. On a new third page, with **Memory** on the second. Tried briefly on a Maschine+. In a project saved with an older version the page appears after removing and adding the plug-in. Each Receive uses 8.4 MB more memory once it is on.
+- Panels: a third page for Receive.
+- Send: **Record Stems** records every Send in the project to the SD card, each to a WAV file of its own. The files start and end on the same sample. It needs no network and no computer. The front panel has a second page for it.
+- Docs: how to play into Live over [one USB cable](docs/USB.md), without Wi-Fi. The plug-ins have no changes for this.
 
 ## 0.5.6 (December 2026)
 - Receive: lighter. Its network thread wakes about a third as often, its resampling takes a little over half the time, and its playback memory falls from 14.5 to 8.5 MB. The sound, the settings and the longest Delay stay the same. Measured on a Linux computer; the saving on the Maschine+ is not measured.

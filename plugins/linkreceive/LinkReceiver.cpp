@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <optional>
 #include <pthread.h>
@@ -215,6 +216,7 @@ bool LinkReceiver::process(float *left, float *right, int frames, double delaySe
 {
     const auto begin = Clock::now();
     bool sounded = false;
+    clock_ = {};
     inProcess_.store(true, std::memory_order_seq_cst);
     if (Engine *e = engine_.load(std::memory_order_seq_cst)) {
         blocks_.fetch_add(1, std::memory_order_relaxed);
@@ -235,6 +237,11 @@ bool LinkReceiver::process(float *left, float *right, int frames, double delaySe
             const double unit = 60.0 / e->link.captureAudioSessionState().tempo() * (align == Align::Bar ? kQuantum : 1.0);
             delaySeconds = unit * std::max(1.0, std::ceil(delaySeconds / unit - 1e-9));
         }
+        const auto session = e->link.captureAudioSessionState();
+        clock_.locked = true;
+        clock_.tempo = session.tempo();
+        clock_.beat = session.beatAtTime(std::chrono::microseconds(std::llround(heard)), kQuantum);
+        clock_.delayBeats = delaySeconds * clock_.tempo / 60.0;
         sounded = e->playout.render(left, right, frames, rate, heard, 1e6 * delaySeconds,
                                     e->play.load(std::memory_order_relaxed));
     } else {
@@ -249,8 +256,24 @@ bool LinkReceiver::process(float *left, float *right, int frames, double delaySe
     return sounded;
 }
 
+bool LinkReceiver::perform(float *left, float *right, int frames, int bars, bool heard, const Catch::Event *events, int count)
+{
+    Catch *memory = catch_.load(std::memory_order_acquire);
+    if (!memory)
+        return heard;
+    if (!enabled_.load(std::memory_order_relaxed)) {
+        memory->reset();
+        count = 0;
+    }
+    return memory->process(left, right, frames, rate_.load(std::memory_order_relaxed), clock_, bars, heard, events, count);
+}
+
 void LinkReceiver::open(double tempo)
 {
+    if (!memory_) {
+        memory_ = std::make_unique<Catch>();
+        catch_.store(memory_.get(), std::memory_order_release);
+    }
     owned_ = std::make_unique<Engine>(tempo, rejected_);
     owned_->link.callOnLinkThread([] { normalPriority(); });
     owned_->link.enable(true);

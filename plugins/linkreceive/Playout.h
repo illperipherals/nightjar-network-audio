@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include "Sinc.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -53,7 +55,7 @@ public:
     Playout() : ring_((kRing + kTaps) * 2, 0.0f), tag_(kRing, ~uint32_t{0}), queue_(kQueue), held_(kHold), heldCount_(kHold, 0)
     {
         for (size_t i = 0; i < tables_.size(); ++i)
-            design(tables_[i], kCutoff[i]);
+            Sinc::design(tables_[i], kCutoff[i]);
     }
 
     // ---- producer thread
@@ -141,7 +143,7 @@ private:
     static constexpr uint32_t kQueue = 512;     // packets: 1.3 s of 120 frames at 48 kHz
     static constexpr int kMaxDrain = 32;        // packets per block: bounds the work after a network stall
     static constexpr uint64_t kHold = 256;      // packets that can wait behind a gap: 0.7 s of 128 frames at 48 kHz
-    static constexpr int kTaps = 32, kPhases = 512;
+    static constexpr int kTaps = Sinc::kTaps, kPhases = Sinc::kPhases;
     static constexpr int kFade = 48;            // source frames, 1 ms at 48 kHz
     static constexpr int kAhead = kTaps / 2 + kFade;
     static constexpr int kWindow = kAhead + kTaps / 2;   // frames that must exist around the position
@@ -150,35 +152,7 @@ private:
     static constexpr double kBreakMicros = 20000.0;
     static constexpr double kHoleMicros = 10000.0;       // a smaller step may be jitter of the time stamps
     static constexpr std::array<double, 3> kCutoff = {1.0, 0.91, 0.48};
-    using Table = std::array<float, (kPhases + 1) * kTaps>;
-
-    static double bessel(double x)
-    {
-        double sum = 1.0, term = 1.0;
-        for (int k = 1; k < 40; ++k) {
-            term *= (x / 2 / k) * (x / 2 / k);
-            sum += term;
-        }
-        return sum;
-    }
-
-    static void design(Table &table, double cutoff)
-    {
-        for (int p = 0; p <= kPhases; ++p) {
-            double sum = 0.0;
-            std::array<double, kTaps> h;
-            for (int k = 0; k < kTaps; ++k) {
-                const double x = k - (kTaps / 2 - 1) - static_cast<double>(p) / kPhases;
-                const double w = x / (kTaps / 2);
-                const double a = M_PI * x * cutoff;
-                h[k] = (std::fabs(a) < 1e-12 ? 1.0 : std::sin(a) / a)
-                       * (std::fabs(w) >= 1.0 ? 0.0 : bessel(7.0 * std::sqrt(1.0 - w * w)));
-                sum += h[k];
-            }
-            for (int k = 0; k < kTaps; ++k)
-                table[static_cast<size_t>(p * kTaps + k)] = static_cast<float>(h[k] / sum);
-        }
-    }
+    using Table = Sinc::Table;
 
     static int64_t wrap(int64_t frame) { return frame & (kRing - 1); }
     /// The tags hold the low half of a frame's number, which comes round again after 2^32 frames (a day at 48 kHz).
