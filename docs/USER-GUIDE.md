@@ -11,6 +11,10 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 > **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
 
+**Newer than 0.5.6:** [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop), with their settings and panel pages, are not in the 0.5.6 download. They are planned for the next version. Everything else here applies to 0.5.6 too.
+
+**In this guide:** [Send a sound](#send-a-sound) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
+
 ## Before you start
 
 1. Put the Maschine+ and the other device on the same network. Wi-Fi works. A cable is worth trying if Wi-Fi gives you gaps. The Maschine+ needs a USB Ethernet adapter for it: a TP-Link UE306 worked in our test, but not every adapter may. Turn the Maschine+'s Wi-Fi off while you use the cable. We have not tested a cable at both ends. With a Mac, a single USB cable between the two can also do it: see [Nightjar over one USB cable](USB.md).
@@ -55,7 +59,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ## Record stems to the SD card
 
-Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
+*New, after 0.5.6.* Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
 
 1. Add a Send to each sound or group you want as a stem, and choose its **Channel Name**: the file is named after it.
 2. On Send's second page (the arrow buttons turn the pages, also on the front panel), turn **Record Stems** on, on any of the Sends. It starts all of them.
@@ -158,7 +162,17 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 ## Catch and chop
 
-*New: tried only briefly on a Maschine+.* Receive remembers the last 21 seconds it played. **Catch** makes a loop of the last bars at once, in time, and the pads can play slices of it. The settings are on Receive's third page.
+*New, after 0.5.6, and tried only briefly on a Maschine+.* Receive remembers the last 21 seconds it played. **Catch** makes a loop of the last bars at once, in time, so you can keep something good after you heard it. **Chop** means playing slices of that loop from the pads. For example: Live plays a drum break, you catch one bar of it, and play its hits in a new order.
+
+1. Turn on Maschine's Link, and let Receive play until **Loop** says Ready.
+2. On Receive's third page, choose a **Length**.
+3. When you hear something you want to keep, turn **Catch** on. The last bars now loop.
+4. To chop, set **Pads** to Slices, press **KEYBOARD** and play the pads.
+5. Turn **Catch** off to go back to the live audio.
+
+![Drawing of the third page of Receive's front panel: Catch On, Length 4 bars, Pads Slices, Loop Slice 5](images/receive-panel-catch.png)
+
+*The Catch page of the front panel, while slice 5 plays (a drawing, not a photo).*
 
 | Setting | Range | Default | What it does |
 |---|---|---|---|
@@ -174,10 +188,13 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 - Hold a pad and the audio plays on from there. Release it and the loop is back where it would have been, in time.
 - One slice plays at a time. A new pad cuts off the last one.
 - If nothing is caught yet, the first pad catches.
+- For newer bars, turn Catch off and on again.
 - You can record the pads in a pattern like any others.
 
 **Good to know**
 - Turn on Maschine's Link, so that the loop's bars are those of your pattern. The loop goes on the bar by itself, whatever Delay and Align say. So with Align on Time, the sound jumps ahead by the Delay when you catch.
+- 8 bars fit into the memory from about 90 BPM up. At slower tempos you get 4.
+- A new Length counts from the next catch.
 - The loop goes on if the sender stops or the network fails. Turning Enable off ends it.
 - A new tempo changes the loop's speed and, like a record, its pitch.
 - **A loop isn't saved with the project.** To keep one, sample it: see below.
@@ -220,13 +237,24 @@ With either plug-in selected, press **PANEL** (button 4 above the screens) to se
 
 Next to the title, the panel shows the group or sound that the plug-in is on, in the same format as Maschine's own top bar: its number on a tile in its colour, then its name. On the master it shows M and the project name. Use it to tell several Sends apart.
 
-![The front panel of Nightjar Receive on the Maschine+, page 1 of 2: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 60 ms, and the Sound Output meter](images/receive-panel.png)
+![The front panel of Nightjar Receive on the Maschine+, its first page: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 60 ms, and the Sound Output meter](images/receive-panel.png)
 
 *Nightjar Receive, playing Live's Main channel in sound 1.*
 
-![Page 2 of 2 of the same panel, the details: Devices 2, Link Tempo 120.0, Lost 0, Gaps 0, Reserve 250 ms, Stream Rate 44.1k, Left Out 0 ms](images/receive-panel-details.png)
+![The second page of the same panel, the details: Devices 2, Link Tempo 120.0, Lost 0, Gaps 0, Reserve 250 ms, Stream Rate 44.1k, Left Out 0 ms](images/receive-panel-details.png)
 
 *Its second page: nothing lost in the last minute. Over Wi-Fi, Lost and Gaps often go up for a while.*
+
+The photos are older than the pages for stems and Catch. The next version adds **Memory** to Receive's second page, and these pages:
+
+| Panel | Pages, with the arrow buttons |
+|---|---|
+| Send | 1: sending. 2: [stems to the SD card](#record-stems-to-the-sd-card) |
+| Receive | 1: receiving. 2: details. 3: [Catch](#catch-and-chop) |
+
+![Drawing of the second page of Send's front panel: Record Stems On, a red lamp for Stems Recording, Length 2:35](images/send-panel-stems.png)
+
+*Send's stems page while it records (a drawing, not a photo).*
 
 **The colours:** brass is what you can change, and the network. Cream is a reading, and the sound on the Maschine+. The small drawing at the top shows where the sound goes.
 
@@ -242,6 +270,8 @@ The bar on the right, **SOUND OUTPUT**, **GROUP OUTPUT** or **MASTER OUTPUT**, s
 | Yellow | Tempo differs | Connecting, Tempo differs | |
 | Orange | | Gaps | |
 | Red | In use | In use | Clipping |
+
+The **Stems** lamp on Send's second page is white for Ready, red for Recording, yellow for Saving and green for Saved. Orange means that it can't record: No card, Can't write or Card full.
 
 The panel, thumbnail and name are a separate add-on for **Custom Resources** on Maschine 3.7.3. [Building](BUILDING.md) says how to make it. The plug-ins work without it. After a Maschine update, the add-on has to be made again for the new version.
 
@@ -285,6 +315,12 @@ You need Live 12.4 or later. Live 12 Lite works.
 | The audio is steady but off the beat | Turn on Maschine's Link, and set Align to Beat or Bar |
 | Up to 1.5 seconds of silence after choosing one of Live's channels | Live can first send old audio from its queue, which Receive leaves out. Wait a moment |
 | Audio takes about 5 seconds to appear on the other device | A known Link delay on joining. Wait, or pick the channel again |
+| Catch turns itself off again, or Loop stays on Filling | Less than one bar is in the memory. Check that Enable is on and Status says Receiving, and wait a few seconds |
+| Catch gives a shorter loop than Length says | There wasn't that much in the memory yet, or it is longer than 21 seconds at this tempo |
+| Some slices are missing on the pads, or they all just catch and release | In keyboard mode, choose the chromatic scale. Set Pads to Slices, not Catch |
+| The caught loop is off the beat | Turn on Maschine's Link, then catch again |
+| The Catch or stems settings are missing | The version is 0.5.6 or older, or the project was saved with one. Remove the plug-in from the sound and add it again |
+| Stems says No card, Can't write or Card full | Check the card and its free space: at least 200 MB must be left |
 | Feedback or a growing echo | The sound goes round in a circle. Two common ways: a Receive plays a channel from the Maschine+ that contains that same Receive; or a Receive plays Live's Main while Live plays a Send that contains that Receive. Turn off the Send on the group the Receive is in, or put the Receive in a group without a Send. Or choose a single Live track that doesn't play the Maschine+ |
 
 ## Limits
@@ -292,6 +328,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 - On Wi-Fi, expect an occasional very short gap. In a 10-minute test there were 41, each faded so it doesn't click.
 - Each Send and Receive carries one stereo channel, 16-bit. Two of each have been tried at once; more use more CPU and Wi-Fi.
 - The plug-ins follow the session's tempo and never set it. They don't send or follow Start and Stop.
+- Receive keeps one loop at a time, and forgets it when you turn Enable off or close the project.
 - With Maschine's Link also on, the Maschine+ shows up as more than one Link device. That is normal.
 
 ## Install, update and remove
