@@ -1,0 +1,60 @@
+-- The mixer page against a stand-in project: lua mixer.lua ../mixer/NightjarMixerPage.lua
+local W={}; W.__index=function(_,k) return rawget(W,k) or function() end end
+function W:setText(t) self.text=t end function W:setVisible(v) self.visible=v end function W:setSelected(v) self.selected=v end
+local function w() return setmetatable({},W) end
+local TYPE_HOST=7
+-- A project whose objects can die: using a dead one is an error here and a crash on the device
+local function object(o) return setmetatable(o,{__index=function(_,k) error("no "..tostring(k),2) end}) end
+local function vector(list) return object{size=function() return #list end,at=function(_,i) assert(i<#list,"past the end") return list[i+1] end} end
+local function param(name,value,text) return object{name=name,value=value,text=text} end
+local function slot(name,params,host)
+  local s; s=object{name=name,params=params,dead=false,getModule=function() assert(not s.dead,"dead slot used") return object{
+    getInfo=function() return object{getId=function() return host==false and 1 or TYPE_HOST end} end,
+    getNumPages=function() return math.ceil(#params/8) end,getParameter=function(_,g,p,i) assert(g==0) return params[p*8+i+1] end} end}
+  return s end
+local onoff=function(p) return p.value>=0.5 and "On" or "Off" end
+local db=function(p) return string.format("%.2f",p.value) end
+local function send(on) return slot("Nightjar Send",{param("Enable",on,onoff),param("Level",1,db),param("Status",0,function() return "Sending" end)}) end
+local function receive(on) return slot("Nightjar Receive",{param("Enable",on,onoff),param("Level",0.5,db),param("Source",0,db),param("Delay",0,db),param("Align",0,db),param("Status",0,function() return "Receiving" end)}) end
+local function holder(name,slots,more) local o={slots=slots,getChain=function() return object{getSlots=function() return vector(slots) end} end,getDisplayName=function() return name end}
+  for k,v in pairs(more or {}) do o[k]=v end return object(o) end
+local kick=holder("Kick",{slot("Sampler",{},false),send(1)}); local bass=holder("Bass",{receive(0)})
+local A=holder("Adder Kit",{slot("EQ",{},false)},{getSounds=function() return vector{kick,holder("Empty",{}),bass} end})
+local B=holder("Pads",{send(0)},{getSounds=function() return vector{} end})
+local groups={A,B}
+local song=holder("Song",{send(1)},{getGroups=function() return vector(groups) end})
+
+App={}; NHLController={setEncoderMode=function()end,setPadMode=function()end}
+NI={HW={FEATURE={PADS=true},ENC_MODE_NONE=0,PAD_MODE_SOUND=1},GUI={ParameterWidgetHelper={getValueString=function(p) return p.text(p) end,getParameterName=function(p) return p.name end}},
+ DATA={ModuleInfo={ID_PLUGINHOST=TYPE_HOST},SlotAlgorithms={getDisplayName=function(s) return s.name end},StateHelper={getFocusSong=function() return song end},Group={getLabel=function(i) return string.char(65+i).."1" end},
+ ParameterAccess={addParameterWheelDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d/100)) end,addParameterEncoderDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d)) end}}}
+MaschineHelper={getModulatedValueNormalized=function(p) return p.value end}
+local leds; LEDHelper={updateLeftRightLEDsWithParameters=function(_,n,i) leds=n.." "..i end}
+package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
+for _,m in ipairs{"Pages/PageMaschine","Components/ScreenMaschine","Helpers/MaschineHelper","Helpers/LedHelper"} do package.preload["Scripts/Shared/"..m]=function() return true end end
+local H={}; H.__index=H; for _,k in ipairs{"Sections","Names","Values"} do H["setCustom"..k]=function(s,v) s[k]=v end end; local drawn=0; function H:update() drawn=drawn+1 end
+PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler=setmetatable({Parameters={}},H) end,onShow=function()end,updateParameters=function(s) s.ParameterHandler:update() end}
+ScreenMaschine=function() local s={ScreenLeft=w(),ScreenRight=w(),ScreenButton={},addParameterBar=function()end,addScreenButtonBar=function()end} for i=1,8 do s.ScreenButton[i]=w() end return s end
+dofile(arg[1]); local log={}; NightjarMixerPage.trace=function(t) log[#log+1]=t end
+local p=NightjarMixerPage({updateScreenButtonLEDs=function()end,getShiftPressed=function() return false end,CapacitiveList={assignParametersToCaps=function()end}})
+local h,b=p.ParameterHandler,p.Screen.ScreenButton
+local function tick(n) for _=1,n or 60 do p:onControllerTimer() end assert(not p.Failed,log[#log]) end
+local function col(i) return table.concat({b[i].text,b[i].selected and "on" or "off",h.Sections[i],h.Names[i],h.Values[i]},"|") end
+local function is(i,want) assert(col(i)==want,i..": "..col(i).." instead of "..want) end
+p:onShow(true); assert(h.Sections[1]=="SEARCHING"); tick()
+is(1,"SEND|on|MASTER|Sending|1.00"); is(2,"SEND|on|A1:1 Kick|Sending|1.00"); is(3,"RECEIVE|off|A1:3 Bass|Receiving|0.50"); is(4,"SEND|off|B1 Pads|Sending|1.00"); is(5,"|off|||")
+assert(b[4].visible and not b[5].visible and leds=="1 1"); local before=drawn; tick(); assert(drawn==before,"draws only changes")
+-- on and off, level, both on plug-ins that have no focus; releases and empty columns do nothing
+p:onScreenButton(3,true); p:onScreenButton(3,false); is(3,"RECEIVE|on|A1:3 Bass|Receiving|0.50"); p:onScreenButton(3,true); is(3,"RECEIVE|off|A1:3 Bass|Receiving|0.50"); is(4,"SEND|off|B1 Pads|Sending|1.00")
+p:onScreenEncoder(3,0.25); is(3,"RECEIVE|off|A1:3 Bass|Receiving|0.75"); p:onScreenButton(7,true); p:onScreenEncoder(7,1); assert(not p.Failed)
+-- a plug-in is taken out while the page shows: never touched again, and gone after the next search
+kick.slots[2].dead=true; table.remove(kick.slots,2); p:onScreenButton(2,true); p:onScreenEncoder(2,1); assert(not p.Failed,log[#log]); tick(); is(2,"RECEIVE|off|A1:3 Bass|Receiving|0.75")
+-- a whole group goes
+table.remove(groups,2); p:onScreenButton(3,true); assert(not p.Failed); tick(); is(3,"|off|||")
+-- more than eight: arrow pages
+for i=1,9 do bass.slots[#bass.slots+1]=send(1) end; tick(); assert(leds=="2 1"); h.PrevNextPageFunc(1); assert(leds=="2 2"); is(3,"SEND|on|A1:3 Bass|Sending|1.00"); is(4,"|off|||"); h.PrevNextPageFunc(1); assert(h.PageIndex==2)
+for i=1,9 do table.remove(bass.slots) end; tick(); assert(h.PageIndex==1 and leds=="1 1")
+-- nothing there, no project, and an error only once
+groups[1]=nil; table.remove(song.slots); tick(); assert(h.Sections[1]:match("^NO NIGHTJAR")); song=nil; tick()
+NI.DATA.StateHelper.getFocusSong=function() error("x") end; local n=#log; for _=1,100 do p:onControllerTimer() end; assert(p.Failed and #log==n+1); p:onShow(false)
+print("mixer ok")
