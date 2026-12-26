@@ -75,7 +75,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Suggested Delay | Turn it to use it | -- | A Delay that covers nearly all audio of the last minute, plus a margin. Turning it sets Delay to that value (see "Choosing a delay") |
 | Signal | Display only | None | Level of the arriving audio, before Level (see "Signal") |
 
-The second page has the details. Press the **right arrow** page button to see it and the **left arrow** to go back, as with any plug-in. This works in the front panel too, which shows "PAGE 1/2" below the CPU load:
+The second page has the details. Press the **right arrow** page button to see it and the **left arrow** to go back, as with any plug-in. This works in the front panel too, which shows "PAGE 1/3" below the CPU load. The third page is [Catch](#catch-and-chop).
 
 | Detail | What it shows |
 |---|---|
@@ -86,8 +86,9 @@ The second page has the details. Press the **right arrow** page button to see it
 | Reserve | Lowest amount of audio in hand. Near 0 means Delay is too short |
 | Stream Rate | Sample rate of the sender |
 | Left Out | How much audio the sender skipped in the last minute, in ms. Nothing was lost on the network, so a longer Delay doesn't help. |
+| Memory | How many seconds of the received audio Catch can loop, up to 21 |
 
-You can use several Receives at once, one for each channel you want to hear. Receive plays without any notes or patterns, and keeps playing when you press Stop. Your project remembers the chosen channel by name, so it reconnects when that device comes back. Until then the channel shows as **Offline:** and its name.
+You can use several Receives at once, one for each channel you want to hear. Receive plays without any notes or patterns (they are only for Catch), and keeps playing when you press Stop. Your project remembers the chosen channel by name, so it reconnects when that device comes back. Until then the channel shows as **Offline:** and its name.
 
 ### Status
 
@@ -134,6 +135,33 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 - **Time:** plays exactly as late as Delay says. Best for checking a signal or for audio that doesn't need to match your pattern.
 - **Beat:** rounds the delay up to whole beats. At 120 BPM, 200 ms becomes one beat (500 ms). Best for steady loops, which then land on your beat.
 - **Bar:** rounds up to whole bars of four beats, so a one-bar loop starts on your downbeat.
+
+## Catch and chop
+
+*New, and not tried on a Maschine+ yet.* Receive remembers the last 21 seconds it played. **Catch** makes a loop of the last bars at once, in time, and the pads can play slices of it. The settings are on Receive's third page.
+
+| Setting | Range | Default | What it does |
+|---|---|---|---|
+| Catch | Off, On | Off | On loops the last bars that you heard. Off goes back to the live audio |
+| Length | 1, 2, 4, 8 bars | 4 bars | How much to catch. If there isn't that much yet, or it is longer than 21 seconds, you get half of it, a quarter and so on |
+| Pads | Catch, Slices | Catch | What the pads do |
+| Loop | Display only | -- | **Filling**: less than one bar is there. **Ready**: you can catch. Then the length of the loop, or the slice that plays |
+
+**With one pad (Pads on Catch).** Press Receive's own pad to catch, and again to go back to live. Each catch takes the newest bars.
+
+**With 16 pads (Pads on Slices).** Select Receive's sound and press **KEYBOARD** to play it from all pads. The loop is cut into 16 equal slices: a one-bar loop into sixteenth notes, a four-bar loop into quarter notes. Note C3 is slice 1, which starts on the first bar line in the loop; the next notes up are the slices after it. In keyboard mode choose the chromatic scale, or some slices are missing.
+
+- Hold a pad and the audio plays on from there. Release it and the loop is back where it would have been, in time.
+- One slice plays at a time. A new pad cuts off the last one.
+- If nothing is caught yet, the first pad catches.
+- You can record the pads in a pattern like any others.
+
+**Good to know**
+- Turn on Maschine's Link, so that the loop's bars are those of your pattern. The loop goes on the bar by itself, whatever Delay and Align say. So with Align on Time, the sound jumps ahead by the Delay when you catch.
+- The loop goes on if the sender stops or the network fails. Turning Enable off ends it.
+- A new tempo changes the loop's speed and, like a record, its pitch.
+- **A loop isn't saved with the project.** To keep one, sample it: see below.
+- In a project saved with an older version, the third page appears after you remove and add Receive.
 
 ## Sample and slice what you receive
 

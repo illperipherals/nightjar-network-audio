@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include "Catch.h"
+
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -80,6 +82,10 @@ public:
     int reconnects() const { return reconnects_.load(std::memory_order_relaxed); }      // audio asked for again
     int peerResets() const { return peerResets_.load(std::memory_order_relaxed); }      // new Link peers
     bool process(float *left, float *right, int frames, double delaySeconds, Align align);
+    /// After process(), with what it returned: remembers the block, and plays the loop or a slice in its place.
+    bool perform(float *left, float *right, int frames, int bars, bool heard, const Catch::Event *events, int count);
+    /// The loop, for the audio thread. Null until the receiver was switched on for the first time.
+    const Catch *caught() const { return catch_.load(std::memory_order_acquire); }
 
 private:
     struct Engine;
@@ -108,6 +114,11 @@ private:
     std::atomic<double> sessionTempo_{0.0};
     std::atomic<Engine *> engine_{nullptr};
     std::unique_ptr<Engine> owned_;   // worker thread only
+    // Not part of the engine: a loop goes on while the network is away and the engine is made anew.
+    // Made when first switched on, then kept until the end
+    std::atomic<Catch *> catch_{nullptr};
+    std::unique_ptr<Catch> memory_;
+    Catch::Clock clock_;   // audio thread only: of the last process()
 
     mutable std::mutex names_;   // never taken on the audio thread
     std::vector<ChannelName> list_;

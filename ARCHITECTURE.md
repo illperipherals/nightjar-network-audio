@@ -51,6 +51,8 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 | `plugins/linkreceive/LinkReceivePlugin.cpp` | VST3 shell of Receive: parameters, state with the channel's name, level |
 | `plugins/linkreceive/LinkReceiver.{h,cpp}` | Receive's engine: discovery, choice of channel, subscription, recovery, status |
 | `plugins/linkreceive/Playout.h` | Jitter buffer, clock-drift correction, resampler, fades. Knows nothing of Link or beats |
+| `plugins/linkreceive/Catch.h` | Memory of what was played, the loop and its slices. Knows the session's beat, nothing else of Link |
+| `plugins/linkreceive/Sinc.h` | The resampling filter that `Playout` and `Catch` share |
 | `plugins/linkshared/Watch.h` | Pure logic: `SignalWatch`, `TempoWatch`, `DelayAdvisor`, `MinuteCount` |
 | `plugins/linkshared/Readouts.h` | `Readout`: display-only values shown through ordinary VST3 parameters |
 | `patches/link-5.0b4.patch` | Five local fixes to Ableton Link; unit tests for four, a stress test for the other |
@@ -124,6 +126,13 @@ Details:
 
 **Choosing a channel.** Channel IDs don't survive a restart of the peer, so projects store the **peer name and channel name**. The Channel parameter has 17 positions: Auto, then the channels that exist, repeated so that no position is empty. The position in use keeps its meaning while others come and go. Auto skips the peer `Maschine+`, to avoid feedback.
 
+**Catch** (`Catch.h`, audio thread). `LinkReceiver::perform()` runs after `process()` and after the Signal reading, which stays that of the live audio.
+- **Memory.** Every block that Receive plays goes into a ring of 2^20 stereo 16-bit frames (21.8 s at 48 kHz). A second buffer of that size holds the loop: 8.4 MB for both, made by the worker when Receive is first enabled. It isn't part of the engine, so a loop survives a fresh connection.
+- **A take** is immediate. The loop is the last N bars *up to that moment*, and it plays from the ring at once, while 64 frames are copied out for each one played. The seam is a 5 ms crossfade into what came before the loop.
+- **Position from the beat.** Where the loop has to be is computed from the session's beat, less the whole bars of the delay. So it is on the bar without waiting for one. An error up to 10 ms bends the speed as in `Playout`, a larger one jumps with a crossfade. Without a session the beat runs on by itself.
+- **Slices** start 48 frames early and fade in over those, so that a hit on the slice's edge stays whole. They run freely; on release the loop comes back at the beat's position.
+- **The switch and the pads** both work the loop. After a pad, the plug-in moves the Catch switch itself, and for half a second ignores what Maschine sends back for it.
+
 **Recovery**
 - No packets after subscribing: unsubscribe and try again after 400 ms, doubling up to 5 s. Once packets have come, the wait is 2 s. This counts **all** packets, also unusable ones (wrong format or another session).
 - Wait 100 ms between unsubscribing and subscribing, because Link sends the stop request late and it could end the new subscription.
@@ -140,6 +149,7 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 | 0-3 | Enable, Send Level, Status, Signal | Enable, Level, Channel, Delay (20-2,000 ms, default 200) |
 | 4-7 | Channel Name, Devices, Link Tempo, Skipped | Align, Status, Suggested Delay, Signal |
 | 8-14 | | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
+| 15-19 | | Memory; then Catch, Length, Pads, Loop on a page of their own |
 
 - **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
 - **Suggested Delay moves Delay's knob.** The likely reason for a knob that stuck: Maschine shows a value that `process()` sends out, but its knob goes on from the value it had. So `process()` also leaves the new Delay in `takenDelay_`, and the next `setParamNormalized()`, which the host calls on its UI thread, passes it on as an edit (`beginEdit`, `performEdit`, `endEdit`). A turn of Delay or a loaded state in between cancels it. **[the knob follows on the device, checked once from 200 down to 20 ms and then up; the cause itself is not proven]**
@@ -168,7 +178,7 @@ Known and not fixed: joining sometimes takes about 5 seconds.
 ## 10. Build and test
 
 - `scripts/setup.sh` fetches and patches the sources. `scripts/build.sh` cross-compiles in a Docker image made from NI's SDK and runs the VST3 validator (47 of 47 for each). Output: `dist/*.vst3`.
-- `scripts/test-mac.sh [playout counts watch names feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
+- `scripts/test-mac.sh [playout catching counts watch names feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
 - `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
 - `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
 

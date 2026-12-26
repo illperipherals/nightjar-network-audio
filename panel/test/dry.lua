@@ -48,6 +48,7 @@ local tick=function() p:onControllerTimer(); p:onControllerTimer() end; local ar
 name="Nightjar Receive"; tick(); assert(p.PageNumber.text=="" and p.Panel=="nightjarreceive"); arrow(true); assert(page==0)
 pages=2; tick(); assert(p.PageNumber.text=="PAGE 1/2" and leds=="2 1"); arrow(false); assert(page==0); vals={1,0.5}; arrow(true); assert(page==1)
 assert(p.Panel=="nightjarreceivedetails" and p.PageNumber.text=="PAGE 2/2" and leds=="2 2" and p.Knobs[6].frame=="f0"); arrow(true); assert(page==1)
+pages=3; tick(); arrow(true); assert(page==2 and p.Panel=="nightjarreceivecatch" and p.PageNumber.text=="PAGE 3/3" and leds=="3 3"); arrow(false); assert(page==1 and p.Panel=="nightjarreceivedetails")
 pages,page=1,0; name="Nightjar Send"; tick(); assert(p.Panel=="nightjarsend" and p.PageNumber.text=="" and leds=="1 1"); pages,page=2,1; name="Nightjar Receive"; tick(); assert(p.Panel=="nightjarreceivedetails")
 arrow(false); assert(page==0 and p.Panel=="nightjarreceive" and p.PageNumber.text=="PAGE 1/2"); p:onScreenButton(2,true); tick(); assert(page==0 and not p.Failed)
 name="EQ"; assert(NightjarPanelPage.getPicture("icon",0)==nil); p:onControllerTimer(); p:onControllerTimer(); assert(popped==1 and not p.Failed); p:onScreenButton(1,true); p:updateScreenButtons(); p:onShow(false); print("dry run passed")

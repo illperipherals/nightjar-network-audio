@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and runs the tests on a Mac. Needs Xcode's command line tools and scripts/setup.sh.
 # The peers of these tests stay inside this computer and use a port of their own: they don't meet Live or a Maschine+.
-#   scripts/test-mac.sh [playout counts watch names feature recovery safety plugin link]     default: all
+#   scripts/test-mac.sh [playout catching counts watch names feature recovery safety plugin link]     default: all
 . "$(dirname "$0")/common.sh"
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
@@ -15,6 +15,7 @@ for f in linksend/LinkSender.h linksend/LinkSender.cpp linkreceive/LinkReceiver.
 done
 
 playout() { "${CXX[@]}" -std=c++20 linkreceive/test/playout_test.cpp -o "$OUT/playout"; "$OUT/playout"; }
+catching() { "${CXX[@]}" -std=c++20 linkreceive/test/catch_test.cpp -o "$OUT/catch"; "$OUT/catch"; }
 counts() { "${CXX[@]}" -std=c++20 linkreceive/test/count_test.cpp -o "$OUT/counts"; "$OUT/counts"; }
 watch() { "${CXX[@]}" -std=c++20 linkshared/test/watch_test.cpp -o "$OUT/watch"; "$OUT/watch"; }
 feature() {
@@ -51,7 +52,7 @@ plugin() {
         base/thread/source/{flock,fcondition}.cpp pluginterfaces/base/{conststringtable,coreiids,funknown,ustring}.cpp \
         public.sdk/source/common/{commoniids,pluginview,memorystream,commonstringconvert}.cpp public.sdk/source/main/pluginfactory.cpp \
         public.sdk/source/vst/{vstinitiids,vstbus,vstparameters,vstcomponent,vstcomponentbase,vstaudioeffect,vstsinglecomponenteffect}.cpp \
-        public.sdk/source/vst/hosting/{hostclasses,parameterchanges,pluginterfacesupport}.cpp public.sdk/source/vst/utility/stringconvert.cpp) |
+        public.sdk/source/vst/hosting/{eventlist,hostclasses,parameterchanges,pluginterfacesupport}.cpp public.sdk/source/vst/utility/stringconvert.cpp) |
         xargs -P 4 -n 1 bash -c 'o=$OUT/vst/$(basename "$1" .cpp).o; [ -f "$o" ] || xcrun clang++ -isysroot "$SDK" -std=c++20 -O1 -DRELEASE=1 -w -I"$V" -c "$V/$1" -o "$o"' _
     "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.6"' -framework CoreFoundation \
         linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp \
@@ -78,6 +79,6 @@ link() {
         xcrun clang++ -isysroot "$SDK" "${o[@]}" -o "$OUT/link_$part"; echo "Link, $part:"; "$OUT/link_$part" | tail -n 3
     done
 }
-[ $# -gt 0 ] || set -- playout counts watch names feature recovery safety plugin link
+[ $# -gt 0 ] || set -- playout catching counts watch names feature recovery safety plugin link
 for t in "$@"; do echo "== $t"; $t; done
 echo "All passed"
