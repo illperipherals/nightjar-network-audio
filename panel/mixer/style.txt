@@ -1,0 +1,247 @@
+// Nightjar's network mixer (written by design.py)
+
+Label#NightjarMixerSkyLeft
+{
+    width: 480;
+    height: 237;
+    image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/sky-left.png");
+}
+
+Label#NightjarMixerSkyRight
+{
+    width: 480;
+    height: 237;
+    image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/sky-right.png");
+}
+
+Label.NightjarMixerLogo
+{
+    width: 250;
+    height: 169;
+    image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/logo.png");
+}
+
+Label.NightjarMixerPlate
+{
+    width: 114;
+    height: 229;
+}
+
+Label.NightjarMixerFader
+{
+    width: 40;
+    height: 120;
+}
+
+Label.NightjarMixerMeter
+{
+    width: 18;
+    height: 120;
+}
+
+Label.NightjarMixerFlow
+{
+    width: 42;
+    height: 14;
+}
+
+Label.NightjarMixerLamp
+{
+    width: 22;
+    height: 22;
+    image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/lamp.png");
+    animations: 6;
+}
+
+Label.NightjarMixerName
+{
+    width: 106;
+    height: 20;
+    font-name: $fontPragmatica;
+    font-size: 13;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: $colorBlack;
+    background-color-palette: 2;
+}
+
+Label.NightjarMixerWhere
+{
+    width: 56;
+    height: 14;
+    font-name: $fontPragmatica;
+    font-size: 11;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(196, 190, 220);
+}
+
+Label.NightjarMixerStatus
+{
+    width: 80;
+    height: 22;
+    font-name: $fontPragmatica;
+    font-size: 12;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(240, 234, 250);
+}
+
+Label.NightjarMixerValue
+{
+    width: 100;
+    height: 24;
+    font-name: $fontPragmatica;
+    font-size: 15;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: rgb(96, 96, 116);
+}
+
+Label.NightjarMixerQuiet
+{
+    width: 440;
+    height: 30;
+    font-name: $fontPragmatica;
+    font-size: 20;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: rgb(255, 190, 76);
+}
+
+Label.NightjarMixerHint
+{
+    width: 440;
+    height: 24;
+    font-name: $fontPragmatica;
+    font-size: 14;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: rgb(226, 214, 236);
+}
+
+Label.NightjarMixerPlate[look=send] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/plate-send.png"); }
+Label.NightjarMixerFlow[look=send] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/flow-send.png"); animations: 5; }
+
+Label.NightjarMixerPlate[look=receive] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/plate-receive.png"); }
+Label.NightjarMixerFlow[look=receive] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/flow-receive.png"); animations: 5; }
+
+Label.NightjarMixerFader[look=send] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/fader-send.png"); animations: 64; }
+Label.NightjarMixerMeter[look=send] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/meter-send.png"); animations: 31; }
+Label.NightjarMixerValue[look=send] { foreground-color: rgb(255, 190, 76); }
+
+Label.NightjarMixerFader[look=receive] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/fader-receive.png"); animations: 64; }
+Label.NightjarMixerMeter[look=receive] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/meter-receive.png"); animations: 31; }
+Label.NightjarMixerValue[look=receive] { foreground-color: rgb(150, 232, 255); }
+
+Label.NightjarMixerFader[look=off] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/fader-off.png"); animations: 64; }
+Label.NightjarMixerMeter[look=off] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/meter-off.png"); animations: 31; }
+Label.NightjarMixerValue[look=off] { foreground-color: rgb(96, 96, 116); }
+
+// One rule per frame. Attribute values must be identifiers, hence f0 and on.
+Label.NightjarMixerFader[frame=f0] { animation-index: 0; }
+Label.NightjarMixerFader[frame=f1] { animation-index: 1; }
+Label.NightjarMixerFader[frame=f2] { animation-index: 2; }
+Label.NightjarMixerFader[frame=f3] { animation-index: 3; }
+Label.NightjarMixerFader[frame=f4] { animation-index: 4; }
+Label.NightjarMixerFader[frame=f5] { animation-index: 5; }
+Label.NightjarMixerFader[frame=f6] { animation-index: 6; }
+Label.NightjarMixerFader[frame=f7] { animation-index: 7; }
+Label.NightjarMixerFader[frame=f8] { animation-index: 8; }
+Label.NightjarMixerFader[frame=f9] { animation-index: 9; }
+Label.NightjarMixerFader[frame=f10] { animation-index: 10; }
+Label.NightjarMixerFader[frame=f11] { animation-index: 11; }
+Label.NightjarMixerFader[frame=f12] { animation-index: 12; }
+Label.NightjarMixerFader[frame=f13] { animation-index: 13; }
+Label.NightjarMixerFader[frame=f14] { animation-index: 14; }
+Label.NightjarMixerFader[frame=f15] { animation-index: 15; }
+Label.NightjarMixerFader[frame=f16] { animation-index: 16; }
+Label.NightjarMixerFader[frame=f17] { animation-index: 17; }
+Label.NightjarMixerFader[frame=f18] { animation-index: 18; }
+Label.NightjarMixerFader[frame=f19] { animation-index: 19; }
+Label.NightjarMixerFader[frame=f20] { animation-index: 20; }
+Label.NightjarMixerFader[frame=f21] { animation-index: 21; }
+Label.NightjarMixerFader[frame=f22] { animation-index: 22; }
+Label.NightjarMixerFader[frame=f23] { animation-index: 23; }
+Label.NightjarMixerFader[frame=f24] { animation-index: 24; }
+Label.NightjarMixerFader[frame=f25] { animation-index: 25; }
+Label.NightjarMixerFader[frame=f26] { animation-index: 26; }
+Label.NightjarMixerFader[frame=f27] { animation-index: 27; }
+Label.NightjarMixerFader[frame=f28] { animation-index: 28; }
+Label.NightjarMixerFader[frame=f29] { animation-index: 29; }
+Label.NightjarMixerFader[frame=f30] { animation-index: 30; }
+Label.NightjarMixerFader[frame=f31] { animation-index: 31; }
+Label.NightjarMixerFader[frame=f32] { animation-index: 32; }
+Label.NightjarMixerFader[frame=f33] { animation-index: 33; }
+Label.NightjarMixerFader[frame=f34] { animation-index: 34; }
+Label.NightjarMixerFader[frame=f35] { animation-index: 35; }
+Label.NightjarMixerFader[frame=f36] { animation-index: 36; }
+Label.NightjarMixerFader[frame=f37] { animation-index: 37; }
+Label.NightjarMixerFader[frame=f38] { animation-index: 38; }
+Label.NightjarMixerFader[frame=f39] { animation-index: 39; }
+Label.NightjarMixerFader[frame=f40] { animation-index: 40; }
+Label.NightjarMixerFader[frame=f41] { animation-index: 41; }
+Label.NightjarMixerFader[frame=f42] { animation-index: 42; }
+Label.NightjarMixerFader[frame=f43] { animation-index: 43; }
+Label.NightjarMixerFader[frame=f44] { animation-index: 44; }
+Label.NightjarMixerFader[frame=f45] { animation-index: 45; }
+Label.NightjarMixerFader[frame=f46] { animation-index: 46; }
+Label.NightjarMixerFader[frame=f47] { animation-index: 47; }
+Label.NightjarMixerFader[frame=f48] { animation-index: 48; }
+Label.NightjarMixerFader[frame=f49] { animation-index: 49; }
+Label.NightjarMixerFader[frame=f50] { animation-index: 50; }
+Label.NightjarMixerFader[frame=f51] { animation-index: 51; }
+Label.NightjarMixerFader[frame=f52] { animation-index: 52; }
+Label.NightjarMixerFader[frame=f53] { animation-index: 53; }
+Label.NightjarMixerFader[frame=f54] { animation-index: 54; }
+Label.NightjarMixerFader[frame=f55] { animation-index: 55; }
+Label.NightjarMixerFader[frame=f56] { animation-index: 56; }
+Label.NightjarMixerFader[frame=f57] { animation-index: 57; }
+Label.NightjarMixerFader[frame=f58] { animation-index: 58; }
+Label.NightjarMixerFader[frame=f59] { animation-index: 59; }
+Label.NightjarMixerFader[frame=f60] { animation-index: 60; }
+Label.NightjarMixerFader[frame=f61] { animation-index: 61; }
+Label.NightjarMixerFader[frame=f62] { animation-index: 62; }
+Label.NightjarMixerFader[frame=f63] { animation-index: 63; }
+Label.NightjarMixerMeter[frame=f0] { animation-index: 0; }
+Label.NightjarMixerMeter[frame=f1] { animation-index: 1; }
+Label.NightjarMixerMeter[frame=f2] { animation-index: 2; }
+Label.NightjarMixerMeter[frame=f3] { animation-index: 3; }
+Label.NightjarMixerMeter[frame=f4] { animation-index: 4; }
+Label.NightjarMixerMeter[frame=f5] { animation-index: 5; }
+Label.NightjarMixerMeter[frame=f6] { animation-index: 6; }
+Label.NightjarMixerMeter[frame=f7] { animation-index: 7; }
+Label.NightjarMixerMeter[frame=f8] { animation-index: 8; }
+Label.NightjarMixerMeter[frame=f9] { animation-index: 9; }
+Label.NightjarMixerMeter[frame=f10] { animation-index: 10; }
+Label.NightjarMixerMeter[frame=f11] { animation-index: 11; }
+Label.NightjarMixerMeter[frame=f12] { animation-index: 12; }
+Label.NightjarMixerMeter[frame=f13] { animation-index: 13; }
+Label.NightjarMixerMeter[frame=f14] { animation-index: 14; }
+Label.NightjarMixerMeter[frame=f15] { animation-index: 15; }
+Label.NightjarMixerMeter[frame=f16] { animation-index: 16; }
+Label.NightjarMixerMeter[frame=f17] { animation-index: 17; }
+Label.NightjarMixerMeter[frame=f18] { animation-index: 18; }
+Label.NightjarMixerMeter[frame=f19] { animation-index: 19; }
+Label.NightjarMixerMeter[frame=f20] { animation-index: 20; }
+Label.NightjarMixerMeter[frame=f21] { animation-index: 21; }
+Label.NightjarMixerMeter[frame=f22] { animation-index: 22; }
+Label.NightjarMixerMeter[frame=f23] { animation-index: 23; }
+Label.NightjarMixerMeter[frame=f24] { animation-index: 24; }
+Label.NightjarMixerMeter[frame=f25] { animation-index: 25; }
+Label.NightjarMixerMeter[frame=f26] { animation-index: 26; }
+Label.NightjarMixerMeter[frame=f27] { animation-index: 27; }
+Label.NightjarMixerMeter[frame=f28] { animation-index: 28; }
+Label.NightjarMixerMeter[frame=f29] { animation-index: 29; }
+Label.NightjarMixerMeter[frame=f30] { animation-index: 30; }
+Label.NightjarMixerLamp[frame=f0] { animation-index: 0; }
+Label.NightjarMixerLamp[frame=f1] { animation-index: 1; }
+Label.NightjarMixerLamp[frame=f2] { animation-index: 2; }
+Label.NightjarMixerLamp[frame=f3] { animation-index: 3; }
+Label.NightjarMixerLamp[frame=f4] { animation-index: 4; }
+Label.NightjarMixerLamp[frame=f5] { animation-index: 5; }
+Label.NightjarMixerFlow[frame=f0] { animation-index: 0; }
+Label.NightjarMixerFlow[frame=f1] { animation-index: 1; }
+Label.NightjarMixerFlow[frame=f2] { animation-index: 2; }
+Label.NightjarMixerFlow[frame=f3] { animation-index: 3; }
+Label.NightjarMixerFlow[frame=f4] { animation-index: 4; }
