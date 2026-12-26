@@ -53,8 +53,8 @@ local LAMPS = {
                      [8] = SIGNALS },
 }
 
--- The look of a panel while the second page of its plug-in's parameters shows
-local DETAILS = { nightjarreceive = "nightjarreceivedetails" }
+-- The look of a panel while a later page of its plug-in's parameters shows. The second page is number 1
+local LATER = { nightjarreceive = { "nightjarreceivedetails", "nightjarreceivecatch" } }
 
 -- The level meter shows what Maschine measures at the output of the sound, the group or the master the plug-in is on
 local METER_X, METER_Y = 136, 67     -- on the right display, below the head row
@@ -148,7 +148,7 @@ end
 -- The look for the plug-in's panel and the page of its parameters that is on the knobs
 local function getView(Key)
 
-    return Key and NI.DATA.ParameterCache.getFocusPage(App) == 1 and DETAILS[Key] or Key
+    return Key and LATER[Key] and LATER[Key][NI.DATA.ParameterCache.getFocusPage(App)] or Key
 
 end
 

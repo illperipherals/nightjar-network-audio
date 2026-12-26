@@ -14,8 +14,10 @@ P={"send":dict(name="SEND",sub="SOUND TO NETWORK",labels=["ENABLE","LEVEL","STAT
      notes={5:("Connected","over Link"),6:("BPM of the","Link session"),7:("Blocks not sent,","last minute")}),
    "receive":dict(name="RECEIVE",sub="NETWORK TO SOUND",labels=["ENABLE","LEVEL","CHANNEL","DELAY","ALIGN","STATUS","SUGGESTED","SIGNAL"],
      notes={6:("Turn to set","Delay to this")}),
-   "receive-details":dict(name="RECEIVE",sub="DETAILS",labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE","LEFT OUT"],page=2,
-     notes={0:("Connected","over Link"),1:("BPM of the","Link session"),2:("Packets lost or","late, last minute"),3:("Dropouts,","last minute"),4:("Audio in hand,","lowest"),5:("Sample rate of","the sender"),6:("Skipped by the","sender, last min.")})}
+   "receive-details":dict(name="RECEIVE",sub="DETAILS",labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE","LEFT OUT","MEMORY"],page=2,
+     notes={0:("Connected","over Link"),1:("BPM of the","Link session"),2:("Packets lost or","late, last minute"),3:("Dropouts,","last minute"),4:("Audio in hand,","lowest"),5:("Sample rate of","the sender"),6:("Skipped by the","sender, last min."),7:("Audio that Catch","can loop")}),
+   "receive-catch":dict(name="RECEIVE",sub="CATCH",labels=["CATCH","LENGTH","PADS","LOOP"],page=3,
+     notes={3:("What the","pads play")})}
 def svg(w,h,body,scale=1):
     s=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">{body}</svg>'
     return Image.open(io.BytesIO(subprocess.run(["rsvg-convert","-w",str(int(w*scale))],input=s.encode(),capture_output=True,check=True).stdout)).convert("RGBA")
@@ -108,13 +110,14 @@ def preview(key,vals,texts,turn,where):
     c.alpha_composite(strips["meter"].crop((0,46*METER[1],METER[0],47*METER[1])),(616,35+67))
     b="".join(text(120*i+60,35+209,t,14,BRASS if i in turn else CREAM,600,0,"middle") for i,t in enumerate(texts))
     b+=f'<rect x="230" y="50" width="24" height="24" fill="#ffb000"/>'+text(242,67,where[0],13,"#000",600,0,"middle")+text(260,68,where[1],14,"#ffb000",600)+text(430,68,"37%",14,"#fff",600,0,"end")+text(461,68,"CPU",11,"#8a8a8a",600,0,"end")
-    if key!="send": b+=text(462,114,"PAGE %d/2"%P[key].get("page",1),11,LABEL,600,0,"end")
+    if key!="send": b+=text(462,114,"PAGE %d/3"%P[key].get("page",1),11,LABEL,600,0,"end")
     c.alpha_composite(svg(960,272,b+text(500,114,"GROUP OUTPUT" if where[0][0]>"9" else "SOUND OUTPUT",11,LABEL,600)))
     return c
 A=preview("send",[("switch",1),("knob",1),("send-lamp",.5),("signal",.67),("knob",.05)],["On","0.0 dB","Sending","Good","Drums","2","120.0","0"],{0,1,4},("B1","Adder Kit"))
 B=preview("receive",[("switch",1),("knob",.8),("knob",.13),("knob",.5),("knob",0),("receive-lamp",1),("none",0),("signal",.34)],["On","-3.9 dB","Main - Live","200 ms","Time","Tempo differs","240 ms","Low"],{0,1,2,3,4,6},("16","From Live"))
-C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k","60 ms"],(),("16","From Live"))
-s=Image.new("RGBA",(960,1062),(0,0,0,255)); s.paste(A,(0,0)); s.paste(B,(0,282)); s.paste(C,(0,564))
+C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k","60 ms","21 s"],(),("16","From Live"))
+D=preview("receive-catch",[("switch",1),("knob",.67),("switch",1)],["On","4 bars","Slices","Slice 5"],{0,1,2},("16","From Live"))
+s=Image.new("RGBA",(960,1344),(0,0,0,255)); s.paste(A,(0,0)); s.paste(B,(0,282)); s.paste(C,(0,564)); s.paste(D,(0,846))
 for j,key in enumerate(("send","receive")):
-    for f,x in (("icon",10),("logo",210)): i=Image.open(pic/f"link-{key}-{f}.png"); s.alpha_composite(i,(x+480*j,852))
+    for f,x in (("icon",10),("logo",210)): i=Image.open(pic/f"link-{key}-{f}.png"); s.alpha_composite(i,(x+480*j,1134))
 s.convert("RGB").save(here/"preview.png")

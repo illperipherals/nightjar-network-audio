@@ -51,9 +51,12 @@ PANELS = {
                      "knobs": ["link-switch"] + ["link-knob"] * 4
                               + ["link-receive-lamp", "link-none", "link-signal"],
                      "turn": {1, 2, 3, 4, 5, 7}},
-    # The second page of a plug-in's parameters (DETAILS in NightjarPanelPage.lua), not a plug-in of its own
+    # Later pages of a plug-in's parameters (LATER in NightjarPanelPage.lua), not plug-ins of their own
     "nightjarreceivedetails": {"background": "link-receive-details", "knobs": ["link-none"] * 8,
                             "turn": set(), "page": True},
+    "nightjarreceivecatch": {"background": "link-receive-catch",
+                             "knobs": ["link-switch", "link-knob", "link-switch"] + ["link-none"] * 5,
+                             "turn": {1, 2, 3}, "page": True},
 }
 
 BRASS, CREAM, LABEL = "rgb(255, 195, 106)", "rgb(241, 231, 204)", "rgb(193, 195, 173)"   # as in design.py

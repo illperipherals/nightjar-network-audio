@@ -25,6 +25,12 @@ jobs:
           g++ -std=c++20 -O1 -g plugins/linkreceive/test/playout_test.cpp -o "$RUNNER_TEMP/playout"
           "$RUNNER_TEMP/playout"
 
+      - name: Catch
+        if: ${{ !cancelled() }}
+        run: |
+          g++ -std=c++20 -O2 -g plugins/linkreceive/test/catch_test.cpp -o "$RUNNER_TEMP/catch"
+          "$RUNNER_TEMP/catch"
+
       - name: Packet counts
         if: ${{ !cancelled() }}
         run: |

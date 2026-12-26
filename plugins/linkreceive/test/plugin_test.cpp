@@ -2,6 +2,7 @@
 // The two plug-ins as a host sees them: names, states, readouts, the suggested delay, bit-exact audio.
 // Link runs for real; the host is this file. Built by scripts/test-mac.sh.
 #include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
 #include "pluginterfaces/base/ipluginbase.h"
@@ -54,7 +55,7 @@ struct Knobs : IComponentHandler {
 
 struct Host {
     IPtr<IComponent> component; FUnknownPtr<IAudioProcessor> audio{nullptr}; FUnknownPtr<IEditController> edit{nullptr};
-    ParameterChanges in{32}, out{32}; float a[2][128]{}, b[2][128]{}; bool effect; unsigned counted = 0; std::vector<double> value = std::vector<double>(32, 0.); double tempo = 120;
+    ParameterChanges in{32}, out{32}; EventList notes; float a[2][128]{}, b[2][128]{}; bool effect; unsigned counted = 0; std::vector<double> value = std::vector<double>(32, 0.); double tempo = 120;
     Knobs knobs;
     Host(FUnknown *u, bool fx) : effect(fx)
     {
@@ -70,15 +71,16 @@ struct Host {
     ~Host() { edit->setComponentHandler(nullptr); audio->setProcessing(false); component->setActive(false); audio = nullptr; edit = nullptr; component->terminate(); }
     void turn(ParamID id, double v) { int32 i = 0; in.addParameterData(id, i)->addPoint(0, v, i); value[id] = knobs.at[id] = v; }
     void turnBy(ParamID id, double by) { turn(id, std::clamp(knobs.at[id] + by, 0., 1.)); }
+    void note(int pitch, bool on, int at = 0) { Event e{}; e.sampleOffset = at; e.type = on ? Event::kNoteOnEvent : Event::kNoteOffEvent; if (on) { e.noteOn.pitch = int16(pitch); e.noteOn.velocity = .8f; } else e.noteOff.pitch = int16(pitch); notes.addEvent(e); }
     void block()
     {
         ProcessContext c{}; c.state = ProcessContext::kTempoValid | ProcessContext::kPlaying; c.tempo = tempo; c.sampleRate = 48000;
         float *pi[2] = {a[0], a[1]}, *po[2] = {b[0], b[1]}; AudioBusBuffers bi, bo; bi.numChannels = bo.numChannels = 2; bi.channelBuffers32 = pi; bo.channelBuffers32 = po;
         ProcessData d; d.processMode = kRealtime; d.symbolicSampleSize = kSample32; d.numSamples = 128; d.numInputs = effect; d.numOutputs = 1; d.inputs = effect ? &bi : nullptr; d.outputs = &bo;
-        d.inputParameterChanges = &in; d.outputParameterChanges = &out; d.processContext = &c;
+        d.inputParameterChanges = &in; d.outputParameterChanges = &out; d.processContext = &c; d.inputEvents = &notes;
         // Every fourth block without the host's lists, which allocate, and watched by the guard
         const bool watched = in.getParameterCount() == 0 && ++counted % 4 == 0; if (watched) d.outputParameterChanges = nullptr;
-        out.clearQueue(); if (watched) guardEnter(); audio->process(d); if (watched) guardLeave(); in.clearQueue();
+        out.clearQueue(); if (watched) guardEnter(); audio->process(d); if (watched) guardLeave(); in.clearQueue(); notes.clear();
         for (int32 i = 0; i < out.getParameterCount(); ++i) { auto *q = out.getParameterData(i); int32 o; ParamValue v; q->getPoint(q->getPointCount() - 1, o, v); value[q->getParameterId()] = v; }
         for (int32 i = 0; i < out.getParameterCount(); ++i) { const ParamID id = out.getParameterData(i)->getParameterId(); edit->setParamNormalized(id, value[id]); }
     }
@@ -89,9 +91,9 @@ static IPtr<MemoryStream> save(Host &h) { auto s = owned(new MemoryStream); h.co
 int main()
 {
     enum { Enable, Level, Status, Signal, Name, Devices, Tempo, Skipped };
-    enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate, LeftOut };
+    enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate, LeftOut, Memory, CatchOn, Length, Pads, Loop };
     Host tx(newSend(), true), tx2(newSend(), true); Host rx(newReceive(), false);
-    CHECK(tx.edit->getParameterCount() == 8); CHECK(rx.edit->getParameterCount() == 15);
+    CHECK(tx.edit->getParameterCount() == 8); CHECK(rx.edit->getParameterCount() == 20);
 #ifdef __APPLE__
     {   // as a host's audio thread: 128 frames at 48 kHz
         mach_timebase_info_data_t b; mach_timebase_info(&b); const auto ms = [&](double v) { return uint32_t(v * 1e6 * b.denom / b.numer); };
@@ -157,11 +159,29 @@ int main()
         rx.value[LeftOut] = keep; rx.turn(LeftOut, .9); run(.1, nullptr); CHECK(rx.value[LeftOut] < .5);
     }
     {   // a state of 0.5.2, without Left Out: 14 entries of 12 bytes after the 12 of the head, then the channel's name
-        rx.turn(Level, .6); run(.1, nullptr); auto now = save(rx); const std::string s(now->getData(), size_t(now->getSize())); CHECK(uint8_t(s[8]) == 15);
-        std::string old = s.substr(0, 12 + 14 * 12) + s.substr(12 + 15 * 12); old[8] = 14; MemoryStream m(old.data(), TSize(old.size()));
+        rx.turn(Level, .6); run(.1, nullptr); auto now = save(rx); const std::string s(now->getData(), size_t(now->getSize())); CHECK(uint8_t(s[8]) == 20);
+        std::string old = s.substr(0, 12 + 14 * 12) + s.substr(12 + 20 * 12); old[8] = 14; MemoryStream m(old.data(), TSize(old.size()));
         const double delay = rx.value[Delay]; rx.turn(Level, .1); rx.turn(Delay, .9); run(.1, nullptr); CHECK(rx.component->setState(&m) == kResultOk);
         CHECK(std::fabs(rx.edit->getParamNormalized(Level) - .6) < 1e-6 && std::fabs(rx.edit->getParamNormalized(Delay) - delay) < 1e-6);
         rx.value[Delay] = delay; rx.value[Level] = .6; run(.5, nullptr); CHECK(rx.text(Channel) == "Drums - Maschine+" && rx.text(Rate) == "48k");
+    }
+    {   // Catch, from the switch and from the pads
+        auto loud = [&] { float top = 0; for (float x : rx.b[0]) top = std::max(top, std::fabs(x)); return top > .05f; };
+        auto edits = [&] { return std::count(rx.knobs.edited.begin(), rx.knobs.edited.end(), ParamID(CatchOn)); };
+        CHECK(rx.text(Length) == "4 bars" && rx.text(Pads) == "Catch" && rx.text(CatchOn) == "Off");
+        rx.turn(Length, 0); CHECK(run(8, [&] { return rx.text(Loop) == "Ready"; })); CHECK(rx.text(Memory) != "0 s"); run(.5, nullptr);
+        rx.turn(CatchOn, 1); run(.2, nullptr); CHECK(rx.text(Loop) == "1 bar" && loud()); CHECK(edits() == 0);
+        rx.turn(CatchOn, 0); run(.2, nullptr); CHECK(rx.text(Loop) == "Ready");
+        rx.note(60, true, 17); run(.1, nullptr); CHECK(rx.text(Loop) == "1 bar" && rx.text(CatchOn) == "On" && edits() == 1 && rx.knobs.at[CatchOn] == 1);
+        rx.turn(CatchOn, 1); run(.1, nullptr); rx.turn(CatchOn, 0); run(.1, nullptr); CHECK(rx.text(Loop) == "1 bar" && rx.text(CatchOn) == "On");   // late echoes
+        rx.note(60, false); run(.6, nullptr); rx.turn(Pads, 1); run(.1, nullptr); CHECK(rx.text(Pads) == "Slices");
+        rx.note(64, true); run(.1, nullptr); CHECK(rx.text(Loop) == "Slice 5"); rx.note(64, false); run(.1, nullptr); CHECK(rx.text(Loop) == "1 bar");
+        tx.turn(Enable, 0); run(3, nullptr); CHECK(loud() && rx.text(Loop) == "1 bar");   // the sender is gone, the loop goes on
+        auto kept = save(rx); CHECK(rx.component->setState(kept) == kResultOk); run(.2, nullptr); CHECK(rx.text(Loop) != "1 bar" && !loud()); CHECK(rx.edit->getParamNormalized(CatchOn) == 0);
+        rx.value[CatchOn] = 0; tx.turn(Enable, 1); CHECK(run(15, [&] { return rx.text(RStatus) == "Receiving" && loud(); }));
+        rx.turn(Pads, 0); rx.note(60, true); run(.1, nullptr); CHECK(rx.text(CatchOn) == "On"); rx.turn(Enable, 0); run(.7, nullptr); CHECK(rx.text(CatchOn) == "Off" && rx.text(Loop) == "--" && !loud());
+        rx.note(60, true); run(.1, nullptr); CHECK(rx.text(CatchOn) == "Off");   // off means off
+        rx.turn(Enable, 1); CHECK(run(15, [&] { return rx.text(RStatus) == "Receiving"; }));
     }
     // states: the new ones
     tx.turn(Level, .5); run(.1, nullptr); auto state = save(tx); tx2.component->setState(state); CHECK(std::fabs(tx2.edit->getParamNormalized(Level) - .5) < 1e-6);
