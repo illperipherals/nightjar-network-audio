@@ -57,7 +57,7 @@ std::mutex gMutex;                       // never taken on an audio thread
 std::weak_ptr<Peer> gPeer;               // with gMutex held
 struct Taken
 {
-    int index, number;   // of kNames; 0 for "Drums", 2 for "Drums 2"
+    int index, number;   // of channelName(); 0 for "Drums", 2 for "Drums 2"
     bool operator==(const Taken &) const = default;
 };
 std::vector<Taken> gTaken;               // the channel names in use, with gMutex held
@@ -71,7 +71,7 @@ bool isTaken(const Taken &name) { return std::find(gTaken.begin(), gTaken.end(),
 
 std::string text(const Taken &name)
 {
-    const std::string base = kNames[static_cast<size_t>(name.index)];
+    const std::string base = channelName(name.index);
     return name.number == 0 ? base : base + " " + std::to_string(name.number);
 }
 
@@ -238,7 +238,7 @@ void LinkSender::open(double tempo)
     auto peer = gPeer.lock();
     if (!peer)
         gPeer = peer = std::make_shared<Peer>(tempo);
-    const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, static_cast<int>(kNames.size()) - 1);
+    const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, kAllNames - 1);
     const Taken taken = takeName(index);
     const std::string name = text(taken);
     try {
@@ -276,7 +276,7 @@ void LinkSender::close()
 
 void LinkSender::rename()
 {
-    const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, static_cast<int>(kNames.size()) - 1);
+    const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, kAllNames - 1);
     const auto now = std::chrono::steady_clock::now();
     const bool chosen = index != owned_->taken.index;
     if (!chosen && (owned_->taken.number == 0 || now >= owned_->settleUntil))

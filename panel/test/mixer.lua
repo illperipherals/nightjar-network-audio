@@ -33,11 +33,12 @@ MaschineHelper={getModulatedValueNormalized=function(p) return p.value end}
 local leds; LEDHelper={updateLeftRightLEDsWithParameters=function(_,n,i) leds=n.." "..i end}
 package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
 for _,m in ipairs{"Pages/PageMaschine","Components/ScreenMaschine","Helpers/MaschineHelper","Helpers/LedHelper"} do package.preload["Scripts/Shared/"..m]=function() return true end end
+package.preload["Scripts/Mods/nightjar-mixer/SendGroup"]=function() dofile((arg[1]:gsub("[^/]*$","SendGroup.lua"))) return true end   -- sendgroup.lua tests what it does
 local H={}; H.__index=H; function H:update() end
 PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler=setmetatable({Parameters={}},H) end,onShow=function()end,updateParameters=function(s) s.ParameterHandler:update() end}
 ScreenMaschine=function() local s={ScreenLeft=w(),ScreenRight=w(),ScreenButton={},addParameterBar=function()end,addScreenButtonBar=function()end} for i=1,8 do s.ScreenButton[i]=w() end return s end
 dofile(arg[1]); local log={}; NightjarMixerPage.trace=function(t) log[#log+1]=t end
-local p=NightjarMixerPage({updateScreenButtonLEDs=function()end,getShiftPressed=function() return false end,CapacitiveList={assignParametersToCaps=function()end}})
+local p=NightjarMixerPage({updateScreenButtonLEDs=function()end,getShiftPressed=function() return SHIFT==true end,CapacitiveList={assignParametersToCaps=function()end}})
 local h,b=p.ParameterHandler,p.Screen.ScreenButton
 local function tick(n) for _=1,n or 60 do p:onControllerTimer() end assert(not p.Failed,log[#log]) end
 local function part(k,i) return N["NightjarMixer"..k..i] end
@@ -58,6 +59,11 @@ do local st=kick.slots[2].params[3]; local was=st.text; st.text=function() retur
 -- on and off, level, both on plug-ins that have no focus; releases and empty columns do nothing
 p:onScreenButton(3,true); p:onScreenButton(3,false); is(3,"RECEIVE|on|A1 : 3 Bass|Receiving|0.50"); p:onScreenButton(3,true); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.50"); is(4,"SEND|off|B1 Pads|Sending|1.00")
 p:onScreenEncoder(3,0.25); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75"); p:onScreenButton(7,true); p:onScreenEncoder(7,1); assert(not p.Failed)
+-- SHIFT: the first button is about the group, the others do nothing, the strips stay; without SHIFT all is as before
+NightjarSendGroup.getButton=function(shift) if NightjarSendGroup.Run then return "STOP 1/4",true end if shift then return "SEND A1",false end end; local pressed=0; NightjarSendGroup.press=function() pressed=pressed+1 end
+SHIFT=true; tick(6); assert(b[1].text=="SEND A1" and not b[1].selected and b[2].text=="" and not b[2].visible and part("Plate",2).visible and N.NightjarMixerLogo.visible); p:onScreenButton(1,true); p:onScreenButton(1,false); p:onScreenButton(3,true); assert(pressed==1); SHIFT=false; tick(6)
+is(1,"SEND|on|MASTER Master|Sending|1.00"); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75")
+NightjarSendGroup.Run={}; NightjarSendGroup.step=function() end; tick(6); assert(b[1].text=="STOP 1/4" and b[2].text=="SEND"); p:onScreenButton(1,true); assert(pressed==2); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00"); NightjarSendGroup.Run=nil; tick(6); is(1,"SEND|on|MASTER Master|Sending|1.00")
 -- a plug-in is taken out while the page shows: never touched again, and gone after the next search
 kick.slots[2].dead=true; table.remove(kick.slots,2); p:onScreenButton(2,true); p:onScreenEncoder(2,1); assert(not p.Failed,log[#log]); tick(); is(2,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75")
 -- a whole group goes

@@ -12,7 +12,7 @@ CREAM,LABEL,BRASS,MUTED="#f1e7cc","#c1c3ad","#ffc36a","#8f927f"
 rgb=lambda h: tuple(int(h[i:i+2],16) for i in (1,3,5))
 P={"send":dict(name="SEND",sub="SOUND TO NETWORK",labels=["ENABLE","LEVEL","STATUS","SIGNAL","CHANNEL NAME","DEVICES","LINK TEMPO","SKIPPED"],
      notes={5:("Connected","over Link"),6:("BPM of the","Link session"),7:("Blocks not sent,","last minute")}),
-   "send-stems":dict(name="SEND",sub="STEMS TO SD CARD",labels=["RECORD STEMS","STEMS","LENGTH"],page=2,
+   "send-stems":dict(name="SEND",sub="STEMS TO SD CARD",labels=["RECORD STEMS","STEMS","LENGTH","SOUND NAME"],page=2,
      notes={2:("Of this","recording")}),
    "receive":dict(name="RECEIVE",sub="NETWORK TO SOUND",labels=["ENABLE","LEVEL","CHANNEL","DELAY","ALIGN","STATUS","SUGGESTED","SIGNAL"],
      notes={6:("Turn to set","Delay to this")}),
@@ -122,7 +122,7 @@ A=preview("send",[("switch",1),("knob",1),("send-lamp",.5),("signal",.67),("knob
 B=preview("receive",[("switch",1),("knob",.8),("knob",.13),("knob",.5),("knob",0),("receive-lamp",1),("none",0),("signal",.34)],["On","-3.9 dB","Main - Live","200 ms","Time","Tempo differs","240 ms","Low"],{0,1,2,3,4,6},("16","From Live"))
 C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k","60 ms","21 s"],(),("16","From Live"))
 D=preview("receive-catch",[("switch",1),("knob",.67),("switch",1)],["On","4 bars","Slices","Slice 5"],{0,1,2},("16","From Live"))
-E=preview("send-stems",[("switch",1),("stems-lamp",1/6)],["On","Recording","2:35"],{0},("B1","Adder Kit"))
+E=preview("send-stems",[("switch",1),("stems-lamp",1/6),("none",0),("knob",1/47)],["On","Recording","2:35","Kick"],{0,3},("B1","Adder Kit"))
 s=Image.new("RGBA",(960,1626),(0,0,0,255))
 for n,i in enumerate((A,E,B,C,D)): s.paste(i,(0,282*n))
 for j,key in enumerate(("send","receive")):

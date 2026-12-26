@@ -11,6 +11,7 @@ NI={HW={FEATURE={}},UTILS={Symbol=function(x) return x end},GUI={insertLabel=fun
 App={} NHLController={setEncoderMode=function()end} MaschineHelper={getModulatedValueNormalized=function(p) return p[3] end} LEDHelper={updateLeftRightLEDsWithParameters=function()end}
 package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
 for _,m in ipairs{"Pages/PageMaschine","Components/ScreenMaschine","Helpers/MaschineHelper","Helpers/LedHelper"} do package.preload["Scripts/Shared/"..m]=function() return true end end
+package.preload["Scripts/Mods/nightjar-mixer/SendGroup"]=function() dofile((arg[1]:gsub("[^/]*$","SendGroup.lua"))) return true end
 PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler={} end,onShow=function()end}
 ScreenMaschine=function() local s={ScreenLeft={side=0},ScreenRight={side=1},ScreenButton={},addScreenButtonBar=function()end} for i=1,8 do s.ScreenButton[i]=w() end return s end
 local function vec(l) return {size=function() return #l end,at=function(_,i) return l[i+1] end} end
@@ -26,7 +27,7 @@ S.few={obj("Adder Kit",2,-9,-12,{plug(false,true,"0.0 dB","Sending")},{obj("Kick
 S.none={}
 local song=obj("Song",0,-2,-4,arg[3]=="full" and {plug(false,true,"0.0 dB","Sending")} or {}) song.getGroups=function() return vec(S[arg[3]]) end
 NI.DATA.StateHelper={getFocusSong=function() return song end}
-dofile(arg[1]) local p=NightjarMixerPage({updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
+dofile(arg[1]) local p=NightjarMixerPage({updateScreenButtonLEDs=function()end,getShiftPressed=function() return false end,CapacitiveList={assignParametersToCaps=function()end}})
 p:onShow(true) for _=1,70 do p:onControllerTimer() end assert(not p.Failed)
 for _,l in ipairs(list) do
   local f={} for i,k in ipairs{"side","x","y","class","id","look","frame","color","text"} do f[i]=rawget(l,k) or "" end

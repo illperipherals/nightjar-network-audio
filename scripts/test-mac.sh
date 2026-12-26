@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and runs the tests on a Mac. Needs Xcode's command line tools and scripts/setup.sh.
 # The peers of these tests stay inside this computer and use a port of their own: they don't meet Live or a Maschine+.
-#   scripts/test-mac.sh [playout catching counts watch stems names feature recovery safety plugin link]     default: all
+#   scripts/test-mac.sh [playout catching counts watch stems names many feature recovery safety plugin link]     default: all
 . "$(dirname "$0")/common.sh"
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
@@ -40,6 +40,9 @@ recovery() {
 stems() { "${CXX[@]}" -std=c++20 linksend/test/stem_test.cpp linksend/StemRecorder.cpp -o "$OUT/stems"; "$OUT/stems"; }
 names() {
     "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/name_test.cpp linksend/LinkSender.cpp -o "$OUT/names"; "$OUT/names" 2> "$OUT/names.log"
+}
+many() {
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/many_test.cpp linksend/LinkSender.cpp -o "$OUT/many"; "$OUT/many" 2> "$OUT/many.log"
 }
 plugin() {
     local V=$WORK/vst3sdk N=$WORK/ni/common
@@ -80,6 +83,6 @@ link() {
         xcrun clang++ -isysroot "$SDK" "${o[@]}" -o "$OUT/link_$part"; echo "Link, $part:"; "$OUT/link_$part" | tail -n 3
     done
 }
-[ $# -gt 0 ] || set -- playout catching counts watch stems names feature recovery safety plugin link
+[ $# -gt 0 ] || set -- playout catching counts watch stems names many feature recovery safety plugin link
 for t in "$@"; do echo "== $t"; $t; done
 echo "All passed"

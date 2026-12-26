@@ -4,6 +4,8 @@
 - Receive: **Catch and chop.** Receive remembers the last 21 seconds. Catch loops the last 1, 2, 4 or 8 bars at once, on the bar, and goes on if the network fails. With Pads on Slices, 16 pads play slices of it. On a new third page, with **Memory** on the second. Tried briefly on a Maschine+. In a project saved with an older version the page appears after removing and adding the plug-in. Each Receive uses 8.4 MB more memory once it is on.
 - Panels: a third page for Receive.
 - Send: **Record Stems** records every Send in the project to the SD card, each to a WAV file of its own. The files start and end on the same sample. It needs no network and no computer. The front panel has a second page for it.
+- Send: **Sound Name**, on the second page: 47 more channel names, for single drums. Off by default, and then nothing changes. In a project saved with an older version it appears after removing and adding the plug-in.
+- Network mixer (a script mod): hold SHIFT and press the first button to put a Send on every sound of the selected Group, each named after its drum. Press it again to take them off. Not tried on a Maschine+ yet.
 - Docs: how to play into Live over [one USB cable](docs/USB.md), without Wi-Fi. The plug-ins have no changes for this.
 
 ## 0.5.6 (December 2026)

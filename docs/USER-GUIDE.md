@@ -13,7 +13,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 **Newer than 0.5.6:** [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop), with their settings and panel pages, are not in the 0.5.6 download. They are planned for the next version. Everything else here applies to 0.5.6 too.
 
-**In this guide:** [Send a sound](#send-a-sound) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
+**In this guide:** [Send a sound](#send-a-sound) · [Send a Group](#send-a-whole-group-each-drum-on-its-own-channel) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
 
 ## Before you start
 
@@ -57,6 +57,22 @@ Add a Send to each sound or group you want to send. Each one is a channel of its
 
 Send keeps running when you press Stop. Effects placed after it are not in the sent audio. **Muting the sound doesn't mute what is sent.** To stop sending, turn Enable off.
 
+## Send a whole Group, each drum on its own channel
+
+*New, after 0.5.6. Not tried on a Maschine+ yet.* The network mixer can put a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. The mixer is a script mod: it needs the [mod loader](https://github.com/illperipherals/maschine-mod-loader), and the button needs a Send newer than 0.5.6 for the names.
+
+1. Press **SHIFT + MIXER** to open the network mixer, and select the Group.
+2. Hold **SHIFT**. The first button above the screen says **SEND A1**, or whichever Group it is. Press it.
+3. The button counts the sounds. Stay on the page until it says **DONE**. Pressing it meanwhile stops; what is there stays.
+4. In Live, choose the channels as the inputs of your tracks: **Kick**, **Snare**, **Open Hat** and so on.
+
+- It puts the Send last on each sound and switches it on. Empty sounds, and sounds that have a Nightjar plug-in already, are left alone.
+- The name comes from the sound's own name. If it finds no drum in it, the channel is called **Sound 5**, after the pad. A second kick is **Kick 2**. To choose another, turn **Sound Name** on Send's second page.
+- Hold SHIFT again, and the button says **UNSEND A1**: it takes off every Send of the Group whose Sound Name isn't Off.
+- Effects on the Group itself, such as a bus compressor, aren't in the single channels.
+- You still hear the kit on the Maschine+. If Live plays the channels too, turn one of them down.
+- Sixteen channels need about 25 Mbit/s when Live listens to all of them. Use a cable: [Ethernet or USB](USB.md).
+
 ## Record stems to the SD card
 
 *New, after 0.5.6.* Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
@@ -70,6 +86,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Record Stems | Starts and ends the recording of all Sends. A project never starts to record by itself when it opens |
 | Stems | Display only: Ready, Recording, Saving, Saved, No card, Can't write or Card full |
 | Stems Length | Display only: the length of the recording |
+| Sound Name | Off, or one of 47 names such as Kick, Snare or Sound 5. Unless it is Off, it is used instead of Channel Name, also for the stem's file |
 
 Each recording is a folder in `Native Instruments/Nightjar Stems` on the card, named after the date, the time and Maschine's tempo. The files are stereo, 24-bit, after Send Level, and hold about 17 MB a minute each at 48 kHz. All of them start and end on the same sample, so they line up when you put them at the same place in another program. As with sending, effects after Send aren't in the file, and muting the sound doesn't mute it.
 

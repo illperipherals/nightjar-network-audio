@@ -5,6 +5,7 @@
 -- Per plug-in a strip: a bar in the colour of its sound, arrows that run while audio flows, a fader for the plug-in's
 -- level, a meter for what Maschine measures at the sound's output, a lamp with the status, and the level in dB. The
 -- button above switches the plug-in on and off, the encoder turns the level, the arrow buttons turn the pages.
+-- With SHIFT, the first button sends every sound of the focused group, or takes those Sends off again (SendGroup.lua).
 -- Out to the network is the sunset of Nightjar's logo, in from it the blue. design.py draws it all and writes style.txt.
 --
 -- A plug-in can be removed at any moment, and a script that uses an object that is gone can take Maschine down. So
@@ -15,6 +16,7 @@ require "Scripts/Shared/Pages/PageMaschine"
 require "Scripts/Shared/Components/ScreenMaschine"
 require "Scripts/Shared/Helpers/LedHelper"
 require "Scripts/Shared/Helpers/MaschineHelper"
+require "Scripts/Mods/nightjar-mixer/SendGroup"
 
 local class = require 'Scripts/Shared/Helpers/classy'
 NightjarMixerPage = class( 'NightjarMixerPage', PageMaschine )
@@ -383,7 +385,20 @@ function NightjarMixerPage:refresh()
             show(Strip, "Fader", "Frame", math.floor(math.max(0, math.min(1, Value)) * (FADER_FRAMES - 1) + 0.5))
         end
         Buttons[Column] = { Text = Kind and Kind.Label or "", On = On }
-        Seen = Seen.."|"..Buttons[Column].Text..tostring(On)
+    end
+    -- SHIFT changes the buttons, not the strips below them
+    local Shift = self.Controller:getShiftPressed()
+    local Text, Lit = NightjarSendGroup.getButton(Shift)
+    if Shift then
+        for Column = 1, COLUMNS do
+            Buttons[Column] = { Text = "", On = false }
+        end
+    end
+    if Text then
+        Buttons[1] = { Text = Text, On = Lit }
+    end
+    for _, Button in ipairs(Buttons) do
+        Seen = Seen.."|"..Button.Text..tostring(Button.On)
     end
     self.Buttons = Buttons
     self:animate()
@@ -392,12 +407,11 @@ function NightjarMixerPage:refresh()
     -- The words and the logo, where there is room for them
     self.Page = self.Page or { Shown = {}, Logo = self.Logo, Quiet = self.Quiet, Hint = self.Hint }
     local Empty = #self.Places == 0
-    show(self.Page, "Logo", "Visible", Buttons[5].Text == "" and Buttons[6].Text == "" and Buttons[7].Text == ""
-        and Buttons[8].Text == "")
+    show(self.Page, "Logo", "Visible", #self.Places <= self.First * COLUMNS + COLUMNS / 2)
     show(self.Page, "Quiet", "Visible", Empty)
     show(self.Page, "Hint", "Visible", Empty)
     show(self.Page, "Quiet", "Text", self.Searched and "All quiet out there" or "Listening...")
-    show(self.Page, "Hint", "Text", self.Searched and "Add a Nightjar Send or Receive to any sound" or "")
+    show(self.Page, "Hint", "Text", self.Searched and "Add a Nightjar Send or Receive, or hold SHIFT to send a Group" or "")
 
     if Seen ~= self.Seen then
         self.Seen = Seen
@@ -456,6 +470,8 @@ function NightjarMixerPage:onShow(Show)
             end
             self:refresh()
         end)
+    else
+        NightjarSendGroup.stop()    -- the timer that moves it on runs only while the page shows
     end
     PageMaschine.onShow(self, Show)
 
@@ -493,6 +509,7 @@ function NightjarMixerPage:onControllerTimer()
     self.Ticks = self.Ticks + 1
     self:guarded(function()
         if self.Ticks % POLL_TICKS == 0 then
+            NightjarSendGroup.step()
             if self:search() then
                 self.Searched = true
                 self:logPlaces()
@@ -517,6 +534,13 @@ function NightjarMixerPage:onScreenButton(Index, Pressed)
         return
     end
     self:guarded(function()
+        if self.Controller:getShiftPressed() or Index == 1 and NightjarSendGroup.Run then
+            if Index == 1 then
+                NightjarSendGroup.press()
+                self:refresh()
+            end
+            return
+        end
         local Place = self:getPlace(Index)
         local Kind, Module, Object = lookUp(Place)
         local Param = Kind and getParam(Kind, Module, "Enable")

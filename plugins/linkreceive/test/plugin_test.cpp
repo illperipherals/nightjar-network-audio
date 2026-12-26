@@ -32,6 +32,7 @@ using namespace Steinberg::Vst;
 using namespace std::chrono;
 FUnknown *newSend();   // plugin_test_send.cpp
 FUnknown *newReceive();
+constexpr int linksendSoundNames() { return 48; }   // kSoundNames in LinkSender.h
 extern "C" { void guardEnter(); void guardLeave(); int guardCount(); void guardPrint(); }   // tests/mac/realtime_guard.cpp
 static int bad = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); ++bad; } } while (0)
@@ -93,7 +94,7 @@ int main()
     enum { Enable, Level, Status, Signal, Name, Devices, Tempo, Skipped };
     enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate, LeftOut, Memory, CatchOn, Length, Pads, Loop };
     Host tx(newSend(), true), tx2(newSend(), true); Host rx(newReceive(), false);
-    CHECK(tx.edit->getParameterCount() == 11); CHECK(rx.edit->getParameterCount() == 20);
+    CHECK(tx.edit->getParameterCount() == 12); CHECK(rx.edit->getParameterCount() == 20);
 #ifdef __APPLE__
     {   // as a host's audio thread: 128 frames at 48 kHz
         mach_timebase_info_data_t b; mach_timebase_info(&b); const auto ms = [&](double v) { return uint32_t(v * 1e6 * b.denom / b.numer); };
@@ -129,6 +130,13 @@ int main()
     run(.2, nullptr);
     CHECK(tx.text(Name) == "Test Send" && tx.text(Status) == "Off" && tx.text(Tempo) == "--" && rx.text(Suggested) == "--");
     tx.turn(Name, 1. / 19); run(.1, nullptr); CHECK(tx.text(Name) == "Drums");
+    {   // Sound Name goes before Channel Name, and Off gives the channel its old name back
+        constexpr ParamID Sound = 11; constexpr double kStep = 1. / (linksendSoundNames() - 1);
+        CHECK(tx.text(Sound) == "Off"); tx.turn(Sound, kStep); tx2.turn(Sound, kStep); run(.1, nullptr); CHECK(tx.text(Sound) == "Kick");
+        tx.turn(Enable, 1); run(.5, nullptr); tx2.turn(Enable, 1); run(.5, nullptr); CHECK(tx2.text(Sound) == "Kick 2" && tx2.text(Name) == "Test Send");
+        tx.turn(Sound, 1); tx2.turn(Sound, 0); run(.3, nullptr); CHECK(tx.text(Sound) == "Sound 16" && tx.text(Name) == "Drums" && tx2.text(Sound) == "Off");
+        tx.turn(Sound, 0); tx.turn(Enable, 0); tx2.turn(Enable, 0); run(.5, nullptr); CHECK(tx.text(Name) == "Drums");
+    }
     tx.turn(Enable, 1); run(1, nullptr); tx2.turn(Name, 1. / 19); tx2.turn(Enable, 1); run(.5, nullptr);
     printf("names: %s, %s\n", tx.text(Name).c_str(), tx2.text(Name).c_str());
     rx.turn(Enable, 1);   // Auto leaves out our own Send, so choose it as a user would

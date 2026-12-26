@@ -6,6 +6,7 @@
 cd "$REPO/panel"
 lua test/dry.lua NightjarPanelPage.lua
 lua test/mixer.lua mixer/NightjarMixerPage.lua
+lua test/sendgroup.lua mixer/SendGroup.lua
 if [ $# -gt 0 ]; then
     out=$(mktemp -d)
     python3 make_overlay.py "$1" "$out"

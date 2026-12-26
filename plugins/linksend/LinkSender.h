@@ -16,6 +16,26 @@ inline constexpr std::array<const char *, 20> kNames = {
     "Maschine+ Send", "Drums", "Percussion", "Bass",   "Synth",  "Keys",   "Guitar", "Vocals", "Strings", "FX",
     "Loop",           "Mix",   "Send 1",     "Send 2", "Send 3", "Send 4", "Send 5", "Send 6", "Send 7",  "Send 8"};
 
+/// Names for the single sounds of a group. The first means none: the name comes from kNames. A list of
+/// its own, because a longer kNames would change what saved projects mean. The network mixer's
+/// "Send this Group" picks from it (panel/mixer/SendGroup.lua has the same list). Append only.
+inline constexpr std::array<const char *, 48> kSoundNames = {
+    "Off",      "Kick",     "Snare",    "Rim",      "Clap",     "Snap",     "Hi-Hat",   "Closed Hat", "Open Hat", "Ride",
+    "Crash",    "Cymbal",   "Tom",      "Low Tom",  "Mid Tom",  "High Tom", "Shaker",   "Tambourine", "Cowbell",  "Conga",
+    "Bongo",    "Clave",    "Woodblock", "Triangle", "Perc",    "Bass",     "Synth",    "Chord",      "Lead",     "Vocal",
+    "FX",       "Loop",     "Sound 1",  "Sound 2",  "Sound 3",  "Sound 4",  "Sound 5",  "Sound 6",    "Sound 7",  "Sound 8",
+    "Sound 9",  "Sound 10", "Sound 11", "Sound 12", "Sound 13", "Sound 14", "Sound 15", "Sound 16"};
+
+/// All channel names in one row: kNames, then kSoundNames without "Off".
+inline constexpr int kAllNames = static_cast<int>(kNames.size() + kSoundNames.size()) - 1;
+constexpr const char *channelName(int index)
+{
+    const auto i = static_cast<size_t>(index);
+    return i < kNames.size() ? kNames[i] : kSoundNames[i - kNames.size() + 1];
+}
+/// The index for channelName(): the sound's name, or the one from kNames while that is Off.
+constexpr int nameIndex(int name, int sound) { return sound > 0 ? static_cast<int>(kNames.size()) + sound - 1 : name; }
+
 /// What a user sees. Append only: hosts may keep the number.
 enum class Status { Off, Waiting, Sending, TempoDiffers, InUse };   // InUse: up to 0.3
 
@@ -35,7 +55,7 @@ public:
     void stop();    // not real-time. Ends the stream and joins the worker
 
     // Real-time safe
-    /// One of kNames. A name that another sender has gets a number: "Drums 2".
+    /// An index of channelName(). A name that another sender has gets a number: "Drums 2".
     void setName(int index) { name_.store(index, std::memory_order_relaxed); }
     void setEnabled(bool on) { enabled_.store(on, std::memory_order_relaxed); }
     void setFormat(double rate, int maxFrames);   // while the host is not processing
