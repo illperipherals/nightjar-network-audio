@@ -13,7 +13,7 @@ local NAMES={}; for n in text:match("kSoundNames = {(.-)};"):gmatch('"(.-)"') do
 local script=assert(io.open(arg[1])):read("a"); local mine={}; for n in script:match("local NAMES = {(.-)\n}"):gmatch('"(.-)"') do mine[#mine+1]=n end
 assert(#NAMES==48 and table.concat(NAMES,"|")==table.concat(mine,"|"),"the two lists of names differ")
 for name,want in pairs{["Kick Adder 1"]="Kick",SubKick="Kick",["BD 808"]="Kick",["Bass Drum"]="Kick",Snare2="Snare",["SD_01"]="Snare",["OpenHH Tight"]="Open Hat",["Open Hi-Hat"]="Open Hat",["HiHat Closed 3"]="Closed Hat",
-    ["Closed Hat"]="Closed Hat",["Hi-Hat"]="Hi-Hat",["Hat 4"]="Hi-Hat",Chatter="Sound 5",["Custom Low"]="Sound 5",["Tom Low 2"]="Low Tom",["Tom 3"]="Tom",Override="Sound 5",["Bass Deep"]="Bass",[""]="Sound 5",["Sound 9"]="Sound 5",["Clap-Real"]="Clap",["Kl\195\164ng"]="Sound 5"} do
+    ["Closed Hat"]="Closed Hat",["Hi-Hat"]="Hi-Hat",["Hat 4"]="Hi-Hat",Chatter="Sound 5",["Custom Low"]="Sound 5",["Tom Low 2"]="Low Tom",["Tom 3"]="Tom",Override="Sound 5",["Bass Deep"]="Bass",[""]="Sound 5",["Sound 9"]="Sound 5",["Clap-Real"]="Clap",["TomRoll[71] Resonate"]="Tom",["SnareRoll[71] Resonate"]="Snare",["OpenHH Resonate 2"]="Open Hat",["ClosedHH Resonate 1"]="Closed Hat",["Kick Resonate"]="Kick",["Kl\195\164ng"]="Sound 5"} do
   assert(S.nameFor(name,4)==want,name..": "..S.nameFor(name,4)) end
 
 -- the project; Turn is how far one step of the wheel goes, Late after how many looks a new plug-in is there

@@ -74,7 +74,8 @@ local DRUMS = {
 -- The channel name for a sound: the drum in its own name, or else its number, which counts from 0 here
 function NightjarSendGroup.nameFor(Name, Number)
 
-    local Words = " "..string.gsub(string.lower(Name or ""), "%A+", " ").." "
+    local Split = string.gsub(Name or "", "(%l)(%u)", "%1 %2")      -- "TomRoll" is two words
+    local Words = " "..string.gsub(string.lower(Split), "%A+", " ").." "
     local Joined = string.gsub(Words, " ", "")
     Words = string.gsub(Words, " +", " ")
     for _, Drum in ipairs(DRUMS) do
