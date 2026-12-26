@@ -31,15 +31,27 @@ public:
         uint64_t now = state_.load(std::memory_order_acquire);
         bool first = tag != (now & kTagMask) || hand.at == position(now);
         // One that is new can't know who was first in this cycle. Those of one cycle come close
-        // together, so if the last one is a while ago, this is a new cycle.
-        if (hand.at < 0 && !first)
-            first = static_cast<double>(nanos - begun_.load(std::memory_order_relaxed)) > 0.5e9 * frames / rate;
+        // together, so if the clock was moved a while ago, this is a new cycle.
+        while (hand.at < 0 && !first) {
+            const bool known = begunAt_.load(std::memory_order_acquire) == position(now);
+            const int64_t begun = begun_.load(std::memory_order_acquire);
+            const uint64_t again = state_.load(std::memory_order_acquire);
+            if (again == now) {
+                // Not known: another one is moving it at this moment, or nobody has yet
+                first = known ? static_cast<double>(nanos - begun) > 0.5e9 * frames / rate : position(now) == 0;
+                break;
+            }
+            now = again;   // moved meanwhile, so `begun` may be of either cycle
+            first = tag != (now & kTagMask);
+        }
         if (first) {
-            const uint64_t next = static_cast<uint64_t>(position(now) + length_.load(std::memory_order_relaxed)) << kTagBits | tag;
+            const int length = length_.load(std::memory_order_acquire);
+            const uint64_t next = static_cast<uint64_t>(position(now) + (length > 0 ? length : frames)) << kTagBits | tag;
             if (state_.compare_exchange_strong(now, next, std::memory_order_acq_rel)) {
                 now = next;
-                length_.store(frames, std::memory_order_relaxed);
-                begun_.store(nanos, std::memory_order_relaxed);
+                length_.store(frames, std::memory_order_release);
+                begun_.store(nanos, std::memory_order_release);
+                begunAt_.store(position(now), std::memory_order_release);   // last: says that begun_ is ready
             }   // else another Send has just moved it, and `now` is where to
         }
         hand.at = position(now);
@@ -53,8 +65,8 @@ private:
     static constexpr uint64_t kTagMask = (uint64_t{1} << kTagBits) - 1;
     static int64_t position(uint64_t state) { return static_cast<int64_t>(state >> kTagBits); }
 
-    std::atomic<uint64_t> state_{0};
-    std::atomic<int64_t> begun_{0};
+    std::atomic<uint64_t> state_{0};   // position 0: not begun
+    std::atomic<int64_t> begun_{0}, begunAt_{-1};
     std::atomic<int> length_{0};   // of the cycle at the position
 };
 

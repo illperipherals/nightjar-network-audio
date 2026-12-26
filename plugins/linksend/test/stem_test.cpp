@@ -226,9 +226,12 @@ int main()
         CHECK(waitFor(r, StemStatus::Saved) && !r.requested());
         CHECK(last.folder.ends_with(" 92.5 BPM") && filesOf(last.folder).size() == 1);
     }
-    {   // The shared clock: any order within a cycle, on several threads at once, a Send that comes later or pauses
+    const auto startOfClock = std::chrono::steady_clock::now();
+    size_t runs = 0, bad = 0;
+    // Many short runs: Sends that begin or come back in the same moment as others move the clock
+    for (; std::chrono::steady_clock::now() - startOfClock < 6s; ++runs) {   // The shared clock: any order within a cycle, on several threads at once, a Send that comes later or pauses
         StemClock clock;
-        constexpr int kSends = 5, kCycles = 20000;
+        constexpr int kSends = 5, kCycles = 300;
         const int64_t length = 2666667;
         std::array<StemClock::Hand, kSends> hands;
         std::vector<std::array<int64_t, kSends>> at(kCycles);
@@ -245,13 +248,13 @@ int main()
                     const int s = mine[static_cast<size_t>(k)];
                     at[static_cast<size_t>(n)][static_cast<size_t>(s)] = -1;
                     auto &hand = hands[static_cast<size_t>(s)];
-                    if ((s == 1 && n < 500) || (s == 4 && n % 1000 > 900)) {
+                    if ((s == 1 && n < 50) || (s == 4 && n % 20 > 15)) {
                         hand = {};
                         continue;
                     }
                     // Stopped, then playing with a project time that is a sample off at times, as
                     // on the Maschine+, and jumps back in a loop
-                    const int64_t project = n % 4000 < 2000 ? 0 : (n % 4000 - 2000) % 700 * kBlock + n % 3;
+                    const int64_t project = n % 200 < 120 ? 0 : (n % 200 - 120) % 35 * kBlock + n % 3;
                     at[static_cast<size_t>(n)][static_cast<size_t>(s)] =
                         clock.tick(hand, kBlock, project, 1000000000 + n * length + 20000 * k, 48000);
                 }
@@ -265,8 +268,10 @@ int main()
         for (size_t n = 0; n < at.size(); ++n)
             for (int64_t p : at[n])
                 wrong += p >= 0 && p != at[0][0] + static_cast<int64_t>(n) * kBlock;
-        CHECK(wrong == 0);
+        bad += wrong > 0;
     }
+    CHECK(bad == 0);
+    printf("clock: %zu runs, %zu wrong\n", runs, bad);
     {   // Two that disagree, because the host was slow when the second one came, agree once it plays
         StemClock clock;
         StemClock::Hand a, b;
