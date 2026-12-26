@@ -11,16 +11,19 @@ dofile(arg[1]); local S=NightjarSendGroup; local log={}; S.trace=function(t) log
 local file=assert(io.open(arg[0]:gsub("[^/]*$","").."../../plugins/linksend/LinkSender.h")); local text=file:read("a"); file:close()
 local NAMES={}; for n in text:match("kSoundNames = {(.-)};"):gmatch('"(.-)"') do NAMES[#NAMES+1]=n end
 local script=assert(io.open(arg[1])):read("a"); local mine={}; for n in script:match("local NAMES = {(.-)\n}"):gmatch('"(.-)"') do mine[#mine+1]=n end
-assert(#NAMES==48 and table.concat(NAMES,"|")==table.concat(mine,"|"),"the two lists of names differ")
+assert(#NAMES==52 and table.concat(NAMES,"|")==table.concat(mine,"|"),"the two lists of names differ")
 for name,want in pairs{["Kick Adder 1"]="Kick",SubKick="Kick",["BD 808"]="Kick",["Bass Drum"]="Kick",Snare2="Snare",["SD_01"]="Snare",["OpenHH Tight"]="Open Hat",["Open Hi-Hat"]="Open Hat",["HiHat Closed 3"]="Closed Hat",
-    ["Closed Hat"]="Closed Hat",["Hi-Hat"]="Hi-Hat",["Hat 4"]="Hi-Hat",Chatter="Sound 5",["Custom Low"]="Sound 5",["Tom Low 2"]="Low Tom",["Tom 3"]="Tom",Override="Sound 5",["Bass Deep"]="Bass",[""]="Sound 5",["Sound 9"]="Sound 5",["Clap-Real"]="Clap",["TomRoll[71] Resonate"]="Tom",["SnareRoll[71] Resonate"]="Snare",["OpenHH Resonate 2"]="Open Hat",["ClosedHH Resonate 1"]="Closed Hat",["Kick Resonate"]="Kick",["Kl\195\164ng"]="Sound 5"} do
+    ["Closed Hat"]="Closed Hat",["Hi-Hat"]="Hi-Hat",["Hat 4"]="Hi-Hat",Chatter="Sound 5",["Custom Low"]="Sound 5",["Tom Low 2"]="Low Tom",["Tom 3"]="Tom",Override="Sound 5",["Bass Deep"]="Bass",[""]="Sound 5",["Sound 9"]="Sound 5",["Clap-Real"]="Clap",["TomRoll[71] Resonate"]="Tom Roll",["SnareRoll[71] Resonate"]="Snare Roll",Organ="Organ",Organic="Sound 5",Guitar="Guitar",Crash="Crash",CrashLong="Crash",SFX="FX",["Bass G"]="Bass",["OpenHH Resonate 2"]="Open Hat",["ClosedHH Resonate 1"]="Closed Hat",["Kick Resonate"]="Kick",["Kl\195\164ng"]="Sound 5"} do
   assert(S.nameFor(name,4)==want,name..": "..S.nameFor(name,4)) end
 
 -- the project; Turn is how far one step of the wheel goes, Late after how many looks a new plug-in is there
 local Turn,Late,Old,Installed=1,0,false,true
-local undo=0
+-- the file for the exact name, which a new Send takes when Exact is on
+local Exact,NoCard,file2=false,false,nil
+io.open=function(path,mode) assert(path:match("/Native Instruments/Nightjar Sound Name.txt$")) if NoCard then return nil,"no card" end if mode=="r" then return file2 and {close=function() end} end local t={} return {write=function(_,...) t[#t+1]=table.concat{...} end,close=function() file2=table.concat(t) end} end
+os.remove=function() file2=nil return true end
 local function plug(name) local s={name=name,on=0,at=0,pos=0} return s end
-local function shown(s) if s.at==0 then return "Off" end return NAMES[s.at+1]..(s.number and " "..s.number or "") end
+local function shown(s) if s.at==0 then return "Off" end if s.exact and NAMES[s.at+1]==s.exact[1] then return s.exact[2] end return NAMES[s.at+1]..(s.number and " "..s.number or "") end
 local function slotObj(s) return {raw=s,getModule=function() return live{getInfo=function() return live{getId=function() return s.internal and 1 or HOST end} end,getNumPages=function() return s.old and 1 or 2 end,
   getParameter=function(_,g,p,i) assert(g==0) if s.name=="Nightjar Send" and p==0 and i==0 then return live{name="Enable",slot=s} elseif s.name=="Nightjar Send" and p==1 and i==3 and not s.old then return live{name="Sound",slot=s} end end} end} end
 local function sound(name,...) local s={name=name,slots={},focus=name=="Kick 1" and 1 or 0,pending=nil} for _,n in ipairs{...} do local p=type(n)=="table" and n or plug(n) p.internal=p.internal or n=="Sampler" s.slots[#s.slots+1]=p end return s end
@@ -28,7 +31,7 @@ local function soundObj(s) return {getDisplayName=function() return s.name end,g
     local l={} for i,x in ipairs(s.slots) do l[i]=slotObj(x) end
     return vector(l,{raw=s,getFocusObject=function() return s.slots[s.focus] and live(slotObj(s.slots[s.focus])) or nil end,calcIndex=function(_,o) for i,x in ipairs(s.slots) do if x==o.raw then return i-1 end end error("not in it") end}) end} end} end
 local kit; local groups
-local function arrive() for _,s in ipairs(kit) do if s.pending then s.pending=s.pending-1 if s.pending<0 then s.pending=nil epoch=epoch+1 local p=plug("Nightjar Send") p.old=Old local at=(BAD=="front" and 0 or s.focus)+1 if BAD=="replace" then s.slots[#s.slots]=p at=#s.slots else table.insert(s.slots,at,p) end p.owner=s s.focus=at end end end end
+local function arrive() for _,s in ipairs(kit) do if s.pending then s.pending=s.pending-1 if s.pending<0 then s.pending=nil epoch=epoch+1 local p=plug("Nightjar Send") p.old=Old if Exact and file2 then local n,e=file2:match("^(.-)\n(.-)\n$") if e~="" then p.exact={n,e} end end local at=(BAD=="front" and 0 or s.focus)+1 if BAD=="replace" then s.slots[#s.slots]=p at=#s.slots else table.insert(s.slots,at,p) end p.owner=s s.focus=at end end end end
 App={}; NI={HOSTING={PluginFilter={SKIP_NOT_EFFECT_PLUGINS=2,SKIP_NOT_VST3_PLUGINS=8}},GUI={ParameterWidgetHelper={getValueString=function(p) return p.name=="Enable" and (p.slot.on==1 and "On" or "Off") or shown(p.slot) end,getParameterName=function(p) return p.name end}},DATA={
   ModuleInfo={ID_PLUGINHOST=HOST},SlotAlgorithms={getDisplayName=function(s) return s.raw.name end},Group={getLabel=function(i) return string.char(65+i).."1" end},
   StateHelper={getFocusGroupIndex=function() return focus end,getFocusSoundIndex=function() return at end,getFocusSong=function() arrive() return groups and live{getGroups=function() local l={} for i,g in ipairs(groups) do l[i]={raw=g,getSounds=function() local m={} for j,s in ipairs(g) do m[j]=soundObj(s) end return vector(m) end} end return vector(l) end} end},
@@ -74,4 +77,9 @@ fresh(); BAD="replace"; S.press(); run(); assert(S.Message=="CHECK 1" and create
 fresh(); S.press(); for i=1,2000 do if i%7==0 then at=5 end S.step() if not S.Run then break end end assert(S.Message=="DONE" and list()==DONE,list())
 fresh(); STUCK=true; S.press(); run(); assert(S.Message=="FAILED" and created==1,S.Message); STUCK=nil
 fresh(); S.press(); S.step(); focus=1; run(); assert(S.Message=="STOPPED")
+-- exact names: shown when the Send takes them, no file left behind, and all goes on without a card
+fresh(); Exact=true; kit[2]=sound("Sound 3","Sampler"); kit[6]=sound("Off","Sampler"); kit[7]=sound("OpenHH Resonate 2","Sampler"); S.press(); run()
+assert(S.Message=="DONE" and list()=="2Kick 11 2Sound 31 3Snare1 2Off0 1 2Sound 61 2OpenHH Resonate 21" and file2==nil,list()); S.Message=nil; assert(S.getButton(true)=="UNSEND A1")
+fresh(); S.press(); S.step() S.step(); while not file2 do S.step() end S.stop(); assert(file2==nil)
+fresh(); NoCard=true; S.press(); run(); assert(S.Message=="DONE" and list()==DONE); NoCard,Exact=false,false
 print("send group ok")

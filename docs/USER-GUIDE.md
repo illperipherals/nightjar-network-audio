@@ -67,7 +67,8 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 4. In Live, choose the channels as the inputs of your tracks: **Kick**, **Snare**, **Open Hat** and so on.
 
 - It puts the Send last on each sound and switches it on. Empty sounds, and sounds that have a Nightjar plug-in already, are left alone.
-- The name comes from the sound's own name. If it finds no drum in it, the channel is called **Sound 5**, after the pad. A second kick is **Kick 2**. To choose another, turn **Sound Name** on Send's second page.
+- Each channel has the exact name of its sound, up to 60 characters, and a second one with the same name gets a number. If that doesn't work, it takes the drum from Send's own list, such as **Kick**, or else **Sound 5**, after the pad. To choose another name, turn **Sound Name** on Send's second page.
+- The name stays as it was when the Send was added. After you rename a sound, take the Sends off and add them again. (The exact names are not tried on a Maschine+ yet.)
 - Hold SHIFT again, and the button says **UNSEND A1**: it takes off every Send of the Group whose Sound Name isn't Off.
 - **FAILED** means that a Send didn't arrive, came to the wrong place or didn't switch on. **CHECK 3** means that sound 3 lost a plug-in: press UNDO. Either way it stops there and leaves the other sounds alone.
 - Effects on the Group itself, such as a bus compressor, aren't in the single channels.
@@ -88,7 +89,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Record Stems | Starts and ends the recording of all Sends. A project never starts to record by itself when it opens |
 | Stems | Display only: Ready, Recording, Saving, Saved, No card, Can't write or Card full |
 | Stems Length | Display only: the length of the recording |
-| Sound Name | Off, or one of 47 names such as Kick, Snare or Sound 5. Unless it is Off, it is used instead of Channel Name, also for the stem's file |
+| Sound Name | Off, or one of 51 names such as Kick, Snare or Sound 5. The mixer's button puts the exact name of the sound in place of one of them. Unless it is Off, it is used instead of Channel Name, also for the stem's file |
 
 Each recording is a folder in `Native Instruments/Nightjar Stems` on the card, named after the date, the time and Maschine's tempo. The files are stereo, 24-bit, after Send Level, and hold about 17 MB a minute each at 48 kHz. All of them start and end on the same sample, so they line up when you put them at the same place in another program. As with sending, effects after Send aren't in the file, and muting the sound doesn't mute it.
 

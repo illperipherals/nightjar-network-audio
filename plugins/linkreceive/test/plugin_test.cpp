@@ -11,6 +11,7 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "../../linkshared/Readouts.h"
+#include "../../linksend/SoundName.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -21,6 +22,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <dlfcn.h>
 #ifdef __APPLE__
 #include <mach/mach.h>
 #include <mach/mach_time.h>
@@ -32,7 +34,7 @@ using namespace Steinberg::Vst;
 using namespace std::chrono;
 FUnknown *newSend();   // plugin_test_send.cpp
 FUnknown *newReceive();
-constexpr int linksendSoundNames() { return 48; }   // kSoundNames in LinkSender.h
+constexpr int linksendSoundNames() { return 52; }   // kSoundNames in LinkSender.h
 extern "C" { void guardEnter(); void guardLeave(); int guardCount(); void guardPrint(); }   // tests/mac/realtime_guard.cpp
 static int bad = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); ++bad; } } while (0)
@@ -134,8 +136,31 @@ int main()
         constexpr ParamID Sound = 11; constexpr double kStep = 1. / (linksendSoundNames() - 1);
         CHECK(tx.text(Sound) == "Off"); tx.turn(Sound, kStep); tx2.turn(Sound, kStep); run(.1, nullptr); CHECK(tx.text(Sound) == "Kick");
         tx.turn(Enable, 1); run(.5, nullptr); tx2.turn(Enable, 1); run(.5, nullptr); CHECK(tx2.text(Sound) == "Kick 2" && tx2.text(Name) == "Test Send");
-        tx.turn(Sound, 1); tx2.turn(Sound, 0); run(.3, nullptr); CHECK(tx.text(Sound) == "Sound 16" && tx.text(Name) == "Drums" && tx2.text(Sound) == "Off");
+        tx.turn(Sound, 1); tx2.turn(Sound, 0); run(.3, nullptr); CHECK(tx.text(Sound) == "Guitar" && tx.text(Name) == "Drums" && tx2.text(Sound) == "Off");
         tx.turn(Sound, 0); tx.turn(Enable, 0); tx2.turn(Enable, 0); run(.5, nullptr); CHECK(tx.text(Name) == "Drums");
+    }
+    {   // The exact name of a sound, from the file that Maschine's script writes. test-mac.sh runs this from a folder VST
+        constexpr ParamID Sound = 11; constexpr double kStep = 1. / (linksendSoundNames() - 1);
+        Dl_info me{}; dladdr(reinterpret_cast<void *>(&save), &me); std::string path = me.dli_fname; path = path.substr(0, path.rfind("/VST/")) + "/Nightjar Sound Name.txt";
+        auto put = [&](const char *s) { FILE *f = fopen(path.c_str(), "wb"); CHECK(f); if (f) { fputs(s, f); fclose(f); } };
+        put("Open Hat\nOpenHH Resonate 2\n"); Host a(newSend(), true), b(newSend(), true); remove(path.c_str()); Host c(newSend(), true);
+        auto on = [&](Host &h, double step) { h.turn(Sound, step * kStep); h.turn(Enable, 1); for (int i = 0; i < 300; ++i) { a.block(); b.block(); c.block(); std::this_thread::sleep_for(2ms); } };
+        CHECK(a.text(Sound) == "Off"); on(a, 8); on(b, 8); on(c, 8);
+        CHECK(a.text(Sound) == "OpenHH Resonate 2" && b.text(Sound) == "OpenHH Resonate 2 2" && c.text(Sound) == "Open Hat");
+        // another name is a turn away, and the exact one is still there; it stays with the project, and others don't get it
+        on(b, 7); CHECK(b.text(Sound) == "Closed Hat"); on(b, 8); CHECK(b.text(Sound) == "OpenHH Resonate 2 2");
+        auto kept = save(a); CHECK(c.component->setState(kept) == kResultOk); c.value[Sound] = 8 * kStep; on(c, 8); CHECK(c.text(Sound) == "OpenHH Resonate 2 3");
+        const std::string with(kept->getData(), size_t(kept->getSize())); std::string without = with.substr(0, 12 + 12 * 12); CHECK(with.size() == without.size() + 12 + 17);
+        MemoryStream old(without.data(), TSize(without.size())); CHECK(c.component->setState(&old) == kResultOk); on(c, 8); CHECK(c.text(Sound) == "Open Hat");
+        std::string cut = with.substr(0, with.size() - 1); MemoryStream m(cut.data(), TSize(cut.size())); CHECK(b.component->setState(&m) == kResultOk); on(b, 8); CHECK(b.text(Sound) == "Open Hat 2");
+        // what the script writes may be anything
+        for (const char *s : {"", "Kick", "Kick\n", "Kick\nHalf", "Nothing\nName\n", "Off\nName\n", "Kick\n \n"}) CHECK(linksend::parseSoundName(s).step == 0);
+        CHECK((linksend::parseSoundName("Snare Roll\n Kl\xC3\xA4ng\t1 \n") == linksend::SoundName{48, "Kl\xC3\xA4ng 1"}));
+        CHECK(linksend::cleanName("a\xFF\xC3") == "a??" && linksend::cleanName(std::string(59, 'x') + "\xC3\xA4").size() == 59 && linksend::cleanName("\xED\xA0\x80") == "???");
+        char16_t w[8]; linksend::toUtf16("K\xC3\xA4\xE2\x82\xAC", w, 8); CHECK(w[0] == 'K' && w[1] == 0xE4 && w[2] == 0x20AC && w[3] == 0); linksend::toUtf16("abcdefghij", w, 8); CHECK(w[6] == 'g' && w[7] == 0);
+        for (auto *h : {&a, &b, &c}) h->turn(Enable, 0); on(a, 0);
+        a.turn(Enable, 0); on(b, 0); b.turn(Enable, 0); a.block(); b.block(); std::this_thread::sleep_for(300ms);
+        k = long(duration<double, std::milli>(steady_clock::now() - t0).count() / 2.666667) + 1; worst = 0;   // the others did not run meanwhile
     }
     tx.turn(Enable, 1); run(1, nullptr); tx2.turn(Name, 1. / 19); tx2.turn(Enable, 1); run(.5, nullptr);
     printf("names: %s, %s\n", tx.text(Name).c_str(), tx2.text(Name).c_str());

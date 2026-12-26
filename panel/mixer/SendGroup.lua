@@ -31,11 +31,13 @@ local NAMES = {
     "Low Tom", "Mid Tom", "High Tom", "Shaker", "Tambourine", "Cowbell", "Conga", "Bongo", "Clave", "Woodblock", "Triangle",
     "Perc", "Bass", "Synth", "Chord", "Lead", "Vocal", "FX", "Loop", "Sound 1", "Sound 2", "Sound 3", "Sound 4", "Sound 5",
     "Sound 6", "Sound 7", "Sound 8", "Sound 9", "Sound 10", "Sound 11", "Sound 12", "Sound 13", "Sound 14", "Sound 15",
-    "Sound 16",
+    "Sound 16", "Snare Roll", "Tom Roll", "Organ", "Guitar",
 }
 
 -- The drum in a sound's name, first match first: parts it has when the spaces are taken out, or whole words
 local DRUMS = {
+    { "Snare Roll", Parts = { "snareroll" } },
+    { "Tom Roll", Parts = { "tomroll" } },
     { "Kick", Parts = { "kick", "bassdrum" }, Words = { "bd" } },
     { "Snare", Parts = { "snare" }, Words = { "sd", "snr" } },
     { "Rim", Parts = { "rimshot", "sidestick" }, Words = { "rim" } },
@@ -45,7 +47,7 @@ local DRUMS = {
     { "Closed Hat", Parts = { "closedhat", "closedhihat", "closedhh", "hatclosed", "hhclosed" }, Words = { "ch", "chh" } },
     { "Hi-Hat", Parts = { "hihat" }, Words = { "hat", "hats", "hh" } },
     { "Ride", Words = { "ride" } },
-    { "Crash", Words = { "crash" } },
+    { "Crash", Parts = { "crash" } },
     { "Cymbal", Parts = { "cymbal" }, Words = { "cym" } },
     { "Low Tom", Words = { "low tom", "lowtom", "tom low", "tom lo" } },
     { "Mid Tom", Words = { "mid tom", "midtom", "tom mid" } },
@@ -61,11 +63,13 @@ local DRUMS = {
     { "Triangle", Words = { "triangle" } },
     { "Perc", Parts = { "percussion" }, Words = { "perc" } },
     { "Bass", Words = { "bass" } },
+    { "Organ", Words = { "organ" } },
+    { "Guitar", Parts = { "guitar" }, Words = { "gtr" } },
     { "Synth", Words = { "synth" } },
     { "Chord", Words = { "chord", "chords" } },
     { "Lead", Words = { "lead" } },
     { "Vocal", Words = { "vocal", "vocals", "vox" } },
-    { "FX", Words = { "fx" } },
+    { "FX", Words = { "fx", "sfx" } },
     { "Loop", Words = { "loop" } },
 }
 
@@ -234,6 +238,38 @@ local function findDescriptor()
 end
 
 ------------------------------------------------------------------------------------------------------------------------
+-- The exact name. A plug-in takes only numbers, so the name goes into a file that a new Send looks for when it starts
+-- (plugins/linksend/SoundName.h). It shows in place of the name from the list, which stays when this does not work.
+------------------------------------------------------------------------------------------------------------------------
+
+local NAME_FILE = "/run/media/mmcblk0p1/Native Instruments/Nightjar Sound Name.txt"
+
+-- Writes the name, or takes the file away without one
+local function setNameFile(Name, Exact)
+
+    local Ok, Error = pcall(function()
+        if not Name then
+            local File = io.open(NAME_FILE, "r")
+            if File then
+                File:close()
+                if not os.remove(NAME_FILE) then
+                    File = assert(io.open(NAME_FILE, "w"))      -- empty does as well
+                    File:close()
+                end
+            end
+            return
+        end
+        local File = assert(io.open(NAME_FILE, "w"))
+        File:write(Name, "\n", (string.gsub(Exact, "%c", " ")), "\n")
+        File:close()
+    end)
+    if not Ok then
+        NightjarSendGroup.trace("  name file: "..tostring(Error))
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
 -- What the button can do
 ------------------------------------------------------------------------------------------------------------------------
 
@@ -294,6 +330,9 @@ local function finish(Message)
 
     local Run = NightjarSendGroup.Run
     NightjarSendGroup.Run = nil
+    if Run and Run.Adding then
+        setNameFile(nil)
+    end
     if Run and Run.FocusSound and NI.DATA.StateHelper.getFocusGroupIndex(App) == Run.Group then
         local Ok, Error = pcall(setFocusSound, Run.Group, Run.FocusSound)
         if not Ok then
@@ -383,6 +422,9 @@ function STEPS.start(Run, Sound, Slots)
     NightjarSendGroup.trace("  sound "..(Run.Sounds[Run.At] + 1).." \""..(Sound:getDisplayName() or "").."\" has "..Run.Before
         ..", focus "..tostring(Run.Focus))
     NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(Slots:size() - 1), false)
+    Run.Name = NightjarSendGroup.nameFor(Sound:getDisplayName(), Run.Sounds[Run.At])
+    Run.Exact = Sound:getDisplayName() or ""
+    setNameFile(Run.Name, Run.Exact ~= "Off" and Run.Exact or "")       -- a Send that says Off is not marked
     NI.DATA.PluginHelper.createPluginModule(App, findDescriptor(), Sound:getChain(), nil, false, true)
     Run.Step, Run.Waited = "appear", 0
 
@@ -414,7 +456,7 @@ function STEPS.appear(Run, Sound, Slots)
     if Run.Focus and Run.Focus < Index then
         NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(Run.Focus), false)
     end
-    Run.Name, Run.Turns, Run.Fine, Run.Way = NightjarSendGroup.nameFor(Sound:getDisplayName(), Run.Sounds[Run.At]), 0, false, nil
+    Run.Turns, Run.Fine, Run.Way = 0, false, nil
     Run.Step = "name"
 
 end
@@ -431,9 +473,10 @@ function STEPS.name(Run, Sound, Slots)
     end
     local Want = getNameIndex(Run.Name)
     for _ = 1, TURNS_PER_STEP do
-        local Now = getNameIndex(getText(Param))
-        if not Now or Now == Want or Run.Turns >= MOST_TURNS then
-            NightjarSendGroup.trace("  named "..getText(Param)..", wanted "..Run.Name..", "..Run.Turns.." turns")
+        local Text = getText(Param)
+        local Now = getNameIndex(Text)
+        if not Now or Text == Run.Exact and Text ~= "Off" or Now == Want or Run.Turns >= MOST_TURNS then
+            NightjarSendGroup.trace("  named "..Text..", wanted "..Run.Exact.." or "..Run.Name..", "..Run.Turns.." turns")
             Run.Step = "enable"
             return
         end

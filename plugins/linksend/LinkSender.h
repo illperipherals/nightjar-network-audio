@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <thread>
 
 namespace linksend {
@@ -18,13 +19,14 @@ inline constexpr std::array<const char *, 20> kNames = {
 
 /// Names for the single sounds of a group. The first means none: the name comes from kNames. A list of
 /// its own, because a longer kNames would change what saved projects mean. The network mixer's
-/// "Send this Group" picks from it (panel/mixer/SendGroup.lua has the same list). Append only.
-inline constexpr std::array<const char *, 48> kSoundNames = {
+/// "Send this Group" picks from it (panel/mixer/SendGroup.lua has the same list). Fixed once released.
+inline constexpr std::array<const char *, 52> kSoundNames = {
     "Off",      "Kick",     "Snare",    "Rim",      "Clap",     "Snap",     "Hi-Hat",   "Closed Hat", "Open Hat", "Ride",
     "Crash",    "Cymbal",   "Tom",      "Low Tom",  "Mid Tom",  "High Tom", "Shaker",   "Tambourine", "Cowbell",  "Conga",
     "Bongo",    "Clave",    "Woodblock", "Triangle", "Perc",    "Bass",     "Synth",    "Chord",      "Lead",     "Vocal",
     "FX",       "Loop",     "Sound 1",  "Sound 2",  "Sound 3",  "Sound 4",  "Sound 5",  "Sound 6",    "Sound 7",  "Sound 8",
-    "Sound 9",  "Sound 10", "Sound 11", "Sound 12", "Sound 13", "Sound 14", "Sound 15", "Sound 16"};
+    "Sound 9",  "Sound 10", "Sound 11", "Sound 12", "Sound 13", "Sound 14", "Sound 15", "Sound 16", "Snare Roll", "Tom Roll",
+    "Organ",    "Guitar"};
 
 /// All channel names in one row: kNames, then kSoundNames without "Off".
 inline constexpr int kAllNames = static_cast<int>(kNames.size() + kSoundNames.size()) - 1;
@@ -32,6 +34,30 @@ constexpr const char *channelName(int index)
 {
     const auto i = static_cast<size_t>(index);
     return i < kNames.size() ? kNames[i] : kSoundNames[i - kNames.size() + 1];
+}
+
+/// Names that aren't in the lists, such as "OpenHH Resonate 2", with indices from kAllNames on. All
+/// Sends share them, so that two with the same name get numbers. They stay until the process ends.
+class ExtraNames
+{
+public:
+    /// Not real-time. The index of the name, or -1 when there is no room for more.
+    static int add(const std::string &name);
+    /// Real-time safe. For an index that add() returned.
+    static const char *get(int index) { return names_[static_cast<size_t>(index - kAllNames)].load(std::memory_order_acquire); }
+    static bool has(int index)
+    {
+        return index >= kAllNames && index < kAllNames + kMost && get(index);
+    }
+
+private:
+    static constexpr int kMost = 4096;
+    static std::array<std::atomic<const char *>, kMost> names_;
+};
+/// The text for any index, also one of ExtraNames. Real-time safe, and valid until the process ends.
+inline const char *nameText(int index)
+{
+    return ExtraNames::has(index) ? ExtraNames::get(index) : channelName(index >= 0 && index < kAllNames ? index : 0);
 }
 /// The index for channelName(): the sound's name, or the one from kNames while that is Off.
 constexpr int nameIndex(int name, int sound) { return sound > 0 ? static_cast<int>(kNames.size()) + sound - 1 : name; }
@@ -55,7 +81,7 @@ public:
     void stop();    // not real-time. Ends the stream and joins the worker
 
     // Real-time safe
-    /// An index of channelName(). A name that another sender has gets a number: "Drums 2".
+    /// An index of nameText(). A name that another sender has gets a number: "Drums 2".
     void setName(int index) { name_.store(index, std::memory_order_relaxed); }
     void setEnabled(bool on) { enabled_.store(on, std::memory_order_relaxed); }
     void setFormat(double rate, int maxFrames);   // while the host is not processing

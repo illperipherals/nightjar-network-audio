@@ -61,7 +61,8 @@ plugin() {
     "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.6"' -framework CoreFoundation \
         linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linksend/StemRecorder.cpp linkreceive/LinkReceiver.cpp \
         "$N"/vst/{ParamEffect,ParamTable,State}.cpp "$OUT"/vst/*.o "$OUT/guard.dylib" -o "$OUT/plugin"
-    "$OUT/plugin" 2> "$OUT/plugin.log"
+    mkdir -p "$OUT/names-from/VST"; cp "$OUT/plugin" "$OUT/names-from/VST/"   # the Send looks for a sound's name beside a folder VST
+    "$OUT/names-from/VST/plugin" 2> "$OUT/plugin.log"
 }
 # Link's own unit tests, with our changes. Two programs: both parts of Link have a test case named "PeerGateways".
 link() {
