@@ -58,7 +58,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
 
 1. Add a Send to each sound or group you want as a stem, and choose its **Channel Name**: the file is named after it.
-2. On the second page, turn **Record Stems** on, on any of the Sends. It starts all of them.
+2. On Send's second page (the arrow buttons turn the pages, also on the front panel), turn **Record Stems** on, on any of the Sends. It starts all of them.
 3. Turn it off again, on any of them. Wait until **Stems** says Saved before you take the card out or switch off.
 
 | Setting | What it does |

@@ -12,6 +12,8 @@ CREAM,LABEL,BRASS,MUTED="#f1e7cc","#c1c3ad","#ffc36a","#8f927f"
 rgb=lambda h: tuple(int(h[i:i+2],16) for i in (1,3,5))
 P={"send":dict(name="SEND",sub="SOUND TO NETWORK",labels=["ENABLE","LEVEL","STATUS","SIGNAL","CHANNEL NAME","DEVICES","LINK TEMPO","SKIPPED"],
      notes={5:("Connected","over Link"),6:("BPM of the","Link session"),7:("Blocks not sent,","last minute")}),
+   "send-stems":dict(name="SEND",sub="STEMS TO SD CARD",labels=["RECORD STEMS","STEMS","LENGTH"],page=2,
+     notes={2:("Of this","recording")}),
    "receive":dict(name="RECEIVE",sub="NETWORK TO SOUND",labels=["ENABLE","LEVEL","CHANNEL","DELAY","ALIGN","STATUS","SUGGESTED","SIGNAL"],
      notes={6:("Turn to set","Delay to this")}),
    "receive-details":dict(name="RECEIVE",sub="DETAILS",labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE","LEFT OUT"],page=2,
@@ -23,7 +25,9 @@ def text(x,y,t,size,fill,w=600,ls=0,a="start"): return f'<text x="{x}" y="{y}" f
 def box(x,y,w,h,fill,r=5): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{EDGE}" stroke-width="1.5"/><path d="M{x+r} {y+h-.5}H{x+w-r}" stroke="{LIGHT}" stroke-width="1"/>'
 def head(x,y,c): return f'<path d="M{x-8} {y-5}L{x} {y}L{x-8} {y+5}Z" fill="{c}"/>'
 def line(d,c): return f'<path d="{d}" fill="none" stroke="{c}" stroke-width="2"/>'
-def route(send):   # where the sound goes
+def route(key):   # where the sound goes
+    send=key=="send"
+    if key=="send-stems": return (text(618,36,"EVERY SEND",10.5,LABEL,600,.8)+line("M700 32H776",BRASS)+head(782,32,BRASS)+text(790,36,"SD CARD",10.5,BRASS,600,.8))
     if send: return (text(618,27,"SOUND",10.5,LABEL,600,.8)+line("M664 23H766",CREAM)+head(772,23,CREAM)+text(780,27,"OUTPUT",10.5,LABEL,600,.8)
         +f'<circle cx="706" cy="23" r="3.5" fill="{BRASS}"/>'+line("M706 23V42H766",BRASS)+head(772,42,BRASS)+text(780,46,"NETWORK",10.5,BRASS,600,.8))
     return (text(618,36,"NETWORK",10.5,BRASS,600,.8)+line("M680 32H702",BRASS)+box(702,21,56,22,WELL,4)+text(730.4,36,"DELAY",10,LABEL,600,.8,"middle")
@@ -45,7 +49,7 @@ def panel(key):
     b+=text(22,24,"NIGHTJAR",11.5,BRASS,700,2.6)+text(22,47,p["name"],22,CREAM,700,2.6)+box(226,11,240,32,WELL)
     b+=box(6,62,466,25,WELL)+text(22,79,p["sub"],11,LABEL,600,1.8)
     # right: badge, route and logo, and below them the meter in a window of its own
-    b+=box(488,4,466,54,PLATE)+route(key=="send")+box(488,62,466,25,WELL)
+    b+=box(488,4,466,54,PLATE)+route(key)+box(488,62,466,25,WELL)
     for i,l in enumerate(p["labels"]):
         x=120*i+60
         if i in p["notes"]: b+="".join(text(x,121+17*k,n,12.5,LABEL,500,0,"middle") for k,n in enumerate(p["notes"][i]))
@@ -72,6 +76,7 @@ def switch(i,n):
     for y in (29,33,37): g.line([(x+6)*Q,y*Q,(x+18)*Q,y*Q],fill=c+(255,),width=round(1.4*Q))
 OFF,PALE,YELLOW,GREEN,ORANGE,RED=(58,61,53),(232,232,220),(255,210,60),(134,214,96),(255,138,40),(240,76,64)
 LAMPS={"send-lamp":[OFF,PALE,GREEN,YELLOW,RED],                          # Off, Waiting, Sending, Tempo differs, In use
+       "stems-lamp":[PALE,RED,YELLOW,GREEN,ORANGE,ORANGE,ORANGE],         # Ready, Recording, Saving, Saved, No card, Can't write, Card full
        "receive-lamp":[OFF,PALE,YELLOW,GREEN,ORANGE,RED,YELLOW],         # Off, Searching, Connecting, Receiving, Gaps, In use, Tempo differs
        "signal":[OFF,PALE,GREEN,RED]}                                    # None, Low, Good, Clipping
 def lamp(LAMP):
@@ -108,13 +113,14 @@ def preview(key,vals,texts,turn,where):
     c.alpha_composite(strips["meter"].crop((0,46*METER[1],METER[0],47*METER[1])),(616,35+67))
     b="".join(text(120*i+60,35+209,t,14,BRASS if i in turn else CREAM,600,0,"middle") for i,t in enumerate(texts))
     b+=f'<rect x="230" y="50" width="24" height="24" fill="#ffb000"/>'+text(242,67,where[0],13,"#000",600,0,"middle")+text(260,68,where[1],14,"#ffb000",600)+text(430,68,"37%",14,"#fff",600,0,"end")+text(461,68,"CPU",11,"#8a8a8a",600,0,"end")
-    if key!="send": b+=text(462,114,"PAGE %d/2"%P[key].get("page",1),11,LABEL,600,0,"end")
+    b+=text(462,114,"PAGE %d/2"%P[key].get("page",1),11,LABEL,600,0,"end")
     c.alpha_composite(svg(960,272,b+text(500,114,"GROUP OUTPUT" if where[0][0]>"9" else "SOUND OUTPUT",11,LABEL,600)))
     return c
 A=preview("send",[("switch",1),("knob",1),("send-lamp",.5),("signal",.67),("knob",.05)],["On","0.0 dB","Sending","Good","Drums","2","120.0","0"],{0,1,4},("B1","Adder Kit"))
 B=preview("receive",[("switch",1),("knob",.8),("knob",.13),("knob",.5),("knob",0),("receive-lamp",1),("none",0),("signal",.34)],["On","-3.9 dB","Main - Live","200 ms","Time","Tempo differs","240 ms","Low"],{0,1,2,3,4,6},("16","From Live"))
 C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k","60 ms"],(),("16","From Live"))
-s=Image.new("RGBA",(960,1062),(0,0,0,255)); s.paste(A,(0,0)); s.paste(B,(0,282)); s.paste(C,(0,564))
+D=preview("send-stems",[("switch",1),("stems-lamp",1/6)],["On","Recording","2:35"],{0},("B1","Adder Kit"))
+s=Image.new("RGBA",(960,1344),(0,0,0,255)); s.paste(A,(0,0)); s.paste(D,(0,282)); s.paste(B,(0,564)); s.paste(C,(0,846))
 for j,key in enumerate(("send","receive")):
-    for f,x in (("icon",10),("logo",210)): i=Image.open(pic/f"link-{key}-{f}.png"); s.alpha_composite(i,(x+480*j,852))
+    for f,x in (("icon",10),("logo",210)): i=Image.open(pic/f"link-{key}-{f}.png"); s.alpha_composite(i,(x+480*j,1134))
 s.convert("RGB").save(here/"preview.png")

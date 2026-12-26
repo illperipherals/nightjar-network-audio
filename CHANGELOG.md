@@ -1,7 +1,7 @@
 # Changelog
 
 ## Not released yet
-- Send: **Record Stems** records every Send in the project to the SD card, each to a WAV file of its own. The files start and end on the same sample. It needs no network and no computer.
+- Send: **Record Stems** records every Send in the project to the SD card, each to a WAV file of its own. The files start and end on the same sample. It needs no network and no computer. The front panel has a second page for it.
 - Docs: how to play into Live over [one USB cable](docs/USB.md), without Wi-Fi. The plug-ins have no changes for this.
 
 ## 0.5.6 (December 2026)

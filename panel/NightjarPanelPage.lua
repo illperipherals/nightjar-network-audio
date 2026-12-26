@@ -49,12 +49,13 @@ local ATTR_FRAME = NI.UTILS.Symbol("frame")
 local SIGNALS = { "None", "Low", "Good", "Clipping" }
 local LAMPS = {
     nightjarsend = { [3] = { "Off", "Waiting", "Sending", "Tempo differs", "In use" }, [4] = SIGNALS },
+    nightjarsendstems = { [2] = { "Ready", "Recording", "Saving", "Saved", "No card", "Can't write", "Card full" } },
     nightjarreceive = { [6] = { "Off", "Searching", "Connecting", "Receiving", "Gaps", "In use", "Tempo differs" },
                      [8] = SIGNALS },
 }
 
 -- The look of a panel while the second page of its plug-in's parameters shows
-local DETAILS = { nightjarreceive = "nightjarreceivedetails" }
+local DETAILS = { nightjarsend = "nightjarsendstems", nightjarreceive = "nightjarreceivedetails" }
 
 -- The level meter shows what Maschine measures at the output of the sound, the group or the master the plug-in is on
 local METER_X, METER_Y = 136, 67     -- on the right display, below the head row
