@@ -517,7 +517,9 @@ function NightjarMixerPage:onControllerTimer()
             NightjarSendGroup.step()
             if self:search() then
                 self.Searched = true
-                self:logPlaces()
+                if not NightjarSendGroup.Run then       -- it adds one after the other, and the log takes only 200 lines
+                    self:logPlaces()
+                end
             end
             self:refresh()
         else
