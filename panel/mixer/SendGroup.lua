@@ -7,6 +7,9 @@
 -- restarts Maschine, and so many plug-ins at once would be heard. As in the mixer page, no slot or parameter object
 -- is kept from one step to the next.
 --
+-- Each sound gets the focus while it is worked on, and its last plug-in too. On a sound without them the device put
+-- the Send in front of the instrument, and Enable did not turn. What was in the sound is compared before and after.
+--
 -- The plug-in carries the mark of what was added here: a Sound Name other than Off. Only those come off again.
 ------------------------------------------------------------------------------------------------------------------------
 
@@ -18,6 +21,8 @@ local WAIT_STEPS = 30       -- for a plug-in to appear, at ten steps a second
 local SETTLE_STEPS = 2      -- between two plug-ins, so that Maschine can draw and play
 local TURNS_PER_STEP = 8    -- of the Sound Name knob
 local MOST_TURNS = 240
+local MOST_FOCUS = 20       -- times a sound gets the focus back, when the pads take it away
+local ON_STEPS = 10         -- for Enable to show On
 local MESSAGE_STEPS = 40
 
 -- As kSoundNames in plugins/linksend/LinkSender.h: append only, in the same order
@@ -155,6 +160,19 @@ local function getText(Param)
 
 end
 
+-- What is in a sound, in order: "Sampler, Nightjar Send". Without leaves out one index.
+local function listSlots(Slots, Without)
+
+    local Names = {}
+    for Index = 0, Slots:size() - 1 do
+        if Index ~= Without then
+            Names[#Names + 1] = NI.DATA.SlotAlgorithms.getDisplayName(Slots:at(Index)) or "?"
+        end
+    end
+    return table.concat(Names, ", ")
+
+end
+
 -- The Enable or the Sound Name of a Send. A Send from before Sound Name has none.
 local function getEnable(Slot)
 
@@ -262,10 +280,25 @@ function NightjarSendGroup.getButton(Shift)
 
 end
 
+local function setFocusSound(GroupIndex, SoundIndex)
+
+    local Group, Sound = getGroup(GroupIndex), getSound(GroupIndex, SoundIndex)
+    if Sound then
+        NI.DATA.GroupAccess.setFocusSound(App, Group, Sound, false)
+    end
+
+end
+
 local function finish(Message)
 
     local Run = NightjarSendGroup.Run
     NightjarSendGroup.Run = nil
+    if Run and Run.FocusSound and NI.DATA.StateHelper.getFocusGroupIndex(App) == Run.Group then
+        local Ok, Error = pcall(setFocusSound, Run.Group, Run.FocusSound)
+        if not Ok then
+            NightjarSendGroup.trace("  focus: "..tostring(Error))
+        end
+    end
     NightjarSendGroup.Message, NightjarSendGroup.MessageSteps = Message, MESSAGE_STEPS
     if Run then
         NightjarSendGroup.trace("send group ended: "..Message..", "..Run.Done.." of "..#Run.Sounds.." sounds")
@@ -287,7 +320,8 @@ function NightjarSendGroup.press()
     end
     local Adding = #Lacking > 0
     NightjarSendGroup.Run = { Group = GroupIndex, Adding = Adding, Sounds = Adding and Lacking or Added, At = 1, Done = 0,
-                              Step = "start", Wait = 0 }
+                              Step = "start", Wait = 0, Focused = 0,
+                              FocusSound = NI.DATA.StateHelper.getFocusSoundIndex(App) }
     NightjarSendGroup.trace("send group "..NI.DATA.Group.getLabel(GroupIndex)..": "..(Adding and "add to " or "remove from ")
         ..#NightjarSendGroup.Run.Sounds.." sounds")
     if Adding and not findDescriptor() then
@@ -316,7 +350,7 @@ local function nextSound(Run, Done)
         finish(Run.Done == #Run.Sounds and "DONE" or "DONE "..Run.Done.."/"..#Run.Sounds)
         return
     end
-    Run.At, Run.Step, Run.Wait = Run.At + 1, "start", SETTLE_STEPS
+    Run.At, Run.Step, Run.Wait, Run.Focused = Run.At + 1, "start", SETTLE_STEPS, 0
 
 end
 
@@ -340,10 +374,14 @@ function STEPS.start(Run, Sound, Slots)
         nextSound(Run, false)       -- it changed since the button was pressed
         return
     end
-    -- As Maschine's plug-in page adds one: no slot to replace, and the last argument asks for a new one
+    -- As Maschine's plug-in page adds one: no slot to replace, and the last argument asks for a new one, which comes
+    -- after the plug-in in focus
     local Focus = Slots:getFocusObject()
     Run.Focus = Focus and Slots:calcIndex(Focus) or nil
-    Run.Before = Slots:size()
+    Run.Before = listSlots(Slots)
+    NightjarSendGroup.trace("  sound "..(Run.Sounds[Run.At] + 1).." \""..(Sound:getDisplayName() or "").."\" has "..Run.Before
+        ..", focus "..tostring(Run.Focus))
+    NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(Slots:size() - 1), false)
     NI.DATA.PluginHelper.createPluginModule(App, findDescriptor(), Sound:getChain(), nil, false, true)
     Run.Step, Run.Waited = "appear", 0
 
@@ -359,10 +397,20 @@ function STEPS.appear(Run, Sound, Slots)
         end
         return
     end
-    NightjarSendGroup.trace("  sound "..(Run.Sounds[Run.At] + 1).." \""..(Sound:getDisplayName() or "").."\": slot "..Index
-        .." of "..Slots:size()..", "..Run.Before.." before, after "..Run.Waited.." steps")
+    NightjarSendGroup.trace("  now "..listSlots(Slots)..", after "..Run.Waited.." steps")
+    if listSlots(Slots, Index) ~= Run.Before then
+        NightjarSendGroup.trace("  the sound lost something")
+        finish("CHECK "..(Run.Sounds[Run.At] + 1))
+        return
+    end
+    if Index ~= Slots:size() - 1 then
+        NightjarSendGroup.trace("  not at the end: taken off again")
+        NI.DATA.ChainAccess.removeSlot(App, Slots, Send)
+        finish("FAILED")
+        return
+    end
     -- The sound shows its instrument again, not the new Send
-    if Run.Focus and Run.Focus < Slots:size() and Run.Focus ~= Index then
+    if Run.Focus and Run.Focus < Index then
         NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(Run.Focus), false)
     end
     Run.Name, Run.Turns, Run.Fine, Run.Way = NightjarSendGroup.nameFor(Sound:getDisplayName(), Run.Sounds[Run.At]), 0, false, nil
@@ -403,9 +451,24 @@ function STEPS.enable(Run, Sound, Slots)
     local Param = Send and getEnable(Send)
     if Param then
         NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, 200, true, false)
-        NightjarSendGroup.trace("  Enable is "..getText(Param))
     end
-    nextSound(Run, Param ~= nil)
+    Run.Step, Run.Waited = "check", 0
+
+end
+
+function STEPS.check(Run, Sound, Slots)
+
+    local Send = findSend(Slots)
+    local Text = Send and getText(getEnable(Send)) or "missing"
+    Run.Waited = Run.Waited + 1
+    if Text == "On" or Run.Waited > ON_STEPS then
+        NightjarSendGroup.trace("  Enable is "..Text)
+        if Text == "On" then
+            nextSound(Run, true)
+        else
+            finish("FAILED")        -- the next ones would not come on either
+        end
+    end
 
 end
 
@@ -426,11 +489,21 @@ function NightjarSendGroup.step()
         Run.Wait = Run.Wait - 1
         return
     end
-    local Sound = getSound(Run.Group, Run.Sounds[Run.At])
+    local Index = Run.Sounds[Run.At]
+    local Sound = getSound(Run.Group, Index)
     local Slots = getSlots(Sound)
-    if not Slots then
-        finish("STOPPED")           -- another project, or the group is gone
+    if not Slots or NI.DATA.StateHelper.getFocusGroupIndex(App) ~= Run.Group then
+        finish("STOPPED")           -- another project or group, or the group is gone
         return
+    end
+    if NI.DATA.StateHelper.getFocusSoundIndex(App) ~= Index and Run.Focused < MOST_FOCUS then
+        Run.Focused = Run.Focused + 1
+        local Ok, Error = pcall(setFocusSound, Run.Group, Index)
+        if not Ok then
+            NightjarSendGroup.trace("  error in focus: "..tostring(Error))
+            finish("FAILED")
+        end
+        return                      -- Maschine takes note of it first
     end
     local Ok, Error = pcall(STEPS[Run.Step], Run, Sound, Slots)
     if not Ok then

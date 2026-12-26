@@ -23,30 +23,31 @@ local function plug(name) local s={name=name,on=0,at=0,pos=0} return s end
 local function shown(s) if s.at==0 then return "Off" end return NAMES[s.at+1]..(s.number and " "..s.number or "") end
 local function slotObj(s) return {raw=s,getModule=function() return live{getInfo=function() return live{getId=function() return s.internal and 1 or HOST end} end,getNumPages=function() return s.old and 1 or 2 end,
   getParameter=function(_,g,p,i) assert(g==0) if s.name=="Nightjar Send" and p==0 and i==0 then return live{name="Enable",slot=s} elseif s.name=="Nightjar Send" and p==1 and i==3 and not s.old then return live{name="Sound",slot=s} end end} end} end
-local function sound(name,...) local s={name=name,slots={},focus=1,pending=nil} for _,n in ipairs{...} do local p=type(n)=="table" and n or plug(n) p.internal=p.internal or n=="Sampler" s.slots[#s.slots+1]=p end return s end
+local function sound(name,...) local s={name=name,slots={},focus=name=="Kick 1" and 1 or 0,pending=nil} for _,n in ipairs{...} do local p=type(n)=="table" and n or plug(n) p.internal=p.internal or n=="Sampler" s.slots[#s.slots+1]=p end return s end
 local function soundObj(s) return {getDisplayName=function() return s.name end,getChain=function() return live{raw=s,getSlots=function()
     local l={} for i,x in ipairs(s.slots) do l[i]=slotObj(x) end
     return vector(l,{raw=s,getFocusObject=function() return s.slots[s.focus] and live(slotObj(s.slots[s.focus])) or nil end,calcIndex=function(_,o) for i,x in ipairs(s.slots) do if x==o.raw then return i-1 end end error("not in it") end}) end} end} end
 local kit; local groups
-local function arrive() for _,s in ipairs(kit) do if s.pending then s.pending=s.pending-1 if s.pending<0 then s.pending=nil epoch=epoch+1 local p=plug("Nightjar Send") p.old=Old s.slots[#s.slots+1]=p s.focus=#s.slots end end end end
+local function arrive() for _,s in ipairs(kit) do if s.pending then s.pending=s.pending-1 if s.pending<0 then s.pending=nil epoch=epoch+1 local p=plug("Nightjar Send") p.old=Old local at=(BAD=="front" and 0 or s.focus)+1 if BAD=="replace" then s.slots[#s.slots]=p at=#s.slots else table.insert(s.slots,at,p) end p.owner=s s.focus=at end end end end
 App={}; NI={HOSTING={PluginFilter={SKIP_NOT_EFFECT_PLUGINS=2,SKIP_NOT_VST3_PLUGINS=8}},GUI={ParameterWidgetHelper={getValueString=function(p) return p.name=="Enable" and (p.slot.on==1 and "On" or "Off") or shown(p.slot) end,getParameterName=function(p) return p.name end}},DATA={
   ModuleInfo={ID_PLUGINHOST=HOST},SlotAlgorithms={getDisplayName=function(s) return s.raw.name end},Group={getLabel=function(i) return string.char(65+i).."1" end},
-  StateHelper={getFocusGroupIndex=function() return focus end,getFocusSong=function() arrive() return groups and live{getGroups=function() local l={} for i,g in ipairs(groups) do l[i]={getSounds=function() local m={} for j,s in ipairs(g) do m[j]=soundObj(s) end return vector(m) end} end return vector(l) end} end},
+  StateHelper={getFocusGroupIndex=function() return focus end,getFocusSoundIndex=function() return at end,getFocusSong=function() arrive() return groups and live{getGroups=function() local l={} for i,g in ipairs(groups) do l[i]={raw=g,getSounds=function() local m={} for j,s in ipairs(g) do m[j]=soundObj(s) end return vector(m) end} end return vector(l) end} end},
   PluginHelper={getVendors=function(f) assert(f==10) return vector2{"Other",Installed and "Nightjar Solutions" or nil} end,getValidPluginDescriptorsByVendorSize=function(v) return v=="Other" and 1 or 2 end,
     getValidPluginDescriptorByVendorName=function(v,_,i) return v=="Other" and "Send" or ({"Nightjar Receive","Nightjar Send"})[i+1] end,getValidPluginDescriptorByVendor=function(v,_,i) assert(v=="Nightjar Solutions" and i==1) return "descriptor" end,
     createPluginModule=function(a,d,chain,slot,x,fresh) assert(a==App and d=="descriptor" and slot==nil and x==false and fresh==true) created=(created or 0)+1 chain.raw.pending=Late end},
+  GroupAccess={setFocusSound=function(_,g,s,b) assert(b==false) focused=(focused or 0)+1 if STUCK then return end for i,x in ipairs(kit) do if x.name==s.getDisplayName() then at=i-1 end end end},
   ChainAccess={removeSlot=function(_,slots,slot) for i,x in ipairs(slots.raw.slots) do if x==slot.raw then table.remove(slots.raw.slots,i) epoch=epoch+1 return end end error("not in it") end,setFocusSlot=function(_,slots,slot,b) assert(b==false) for i,x in ipairs(slots.raw.slots) do if x==slot.raw then slots.raw.focus=i end end end},
-  ParameterAccess={addParameterWheelDelta=function(_,p,d,fine,u) assert(u==false) local s=p.slot if p.name=="Enable" then s.on=d>0 and 1 or 0 else s.pos=math.max(0,math.min(#NAMES-1,s.pos+d*(fine and Turn/4 or Turn))) s.at=math.floor(s.pos) end end}}}
+  ParameterAccess={addParameterWheelDelta=function(_,p,d,fine,u) assert(u==false) local s=p.slot if s.owner and kit[at+1]~=s.owner then return end if p.name=="Enable" then s.on=d>0 and 1 or 0 else s.pos=math.max(0,math.min(#NAMES-1,s.pos+d*(fine and Turn/4 or Turn))) s.at=math.floor(s.pos) end end}}}
 function vector2(l) return {size=function() return #l end,at=function(_,i) return l[i+1] end} end
-focus=0
-local function fresh() kit={sound("Kick 1","Sampler"),sound("Sound 2"),sound("Snare","Sampler","EQ"),sound("My Own","Sampler","Nightjar Send"),sound("From Live","Nightjar Receive"),sound("Blip","Sampler"),sound("Kick 2","Sampler")} groups={kit} log={} S.Run=nil S.Message=nil created=0 end
+focus,at=0,0
+local function fresh() kit={sound("Kick 1","Sampler"),sound("Sound 2"),sound("Snare","Sampler","EQ"),sound("My Own","Sampler","Nightjar Send"),sound("From Live","Nightjar Receive"),sound("Blip","Sampler"),sound("Kick 2","Sampler")} groups={kit} log={} S.Run=nil S.Message=nil created=0 focus,at=0,2 end
 local function run() for i=1,2000 do S.step() if not S.Run then return i end end error("never ends") end
 local function list() local t={} for i,s in ipairs(kit) do local l=s.slots[#s.slots] t[i]=#s.slots..(l and l.name=="Nightjar Send" and shown(l)..l.on or "") end return table.concat(t," ") end
 local DONE="2Kick1 0 3Snare1 2Off0 1 2Sound 61 2Kick1"
 for _,case in ipairs{{1,0},{1,5},{0.3,0},{3,1}} do Turn,Late=case[1],case[2] fresh()
   assert(S.getButton(false)==nil); local t,lit=S.getButton(true); assert(t=="SEND A1" and not lit)
   S.press(); assert(S.getButton(false)=="STOP 1/4"); run(); assert(S.getButton(false)=="DONE",S.getButton(false).." "..table.concat(log,"\n")); assert(list()==DONE,list().." turn "..Turn); assert(created==4)
-  for _,i in ipairs{1,3,6,7} do assert(kit[i].focus==1,"the instrument stays in focus") end
+  for _,i in ipairs{1,3,6,7} do assert(kit[i].focus==(i==1 and 1 or 2) or kit[i].focus==#kit[i].slots,"focus") end assert(at==2,"the sound that had the focus has it again")
   for _=1,50 do S.step() end assert(S.getButton(false)==nil); t,lit=S.getButton(true); assert(t=="UNSEND A1" and lit)
   S.press(); run(); assert(list()=="1 0 2 2Off0 1 1 1",list()); assert(S.getButton(false)=="DONE") end
 -- names with a number, as the second of two kicks shows
@@ -67,4 +68,10 @@ fresh(); local real=NI.DATA.PluginHelper.createPluginModule; NI.DATA.PluginHelpe
 fresh(); Old=true; S.press(); run(); assert(S.Message=="DONE" and kit[1].slots[2].on==1); S.Message=nil; assert(S.getButton(true)=="","does not remove what it cannot tell apart"); Old=false
 -- nothing to do
 fresh(); groups={{sound("Sound 1")}}; assert(S.getButton(true)==""); S.press(); assert(not S.Run); focus=99; assert(S.getButton(true)==""); S.press(); assert(not S.Run)
+-- as on the device: a Send in front of the instrument, one in its place, pads that take the focus, one that never gives it
+fresh(); BAD="front"; S.press(); run(); assert(S.Message=="FAILED" and created==1 and #kit[1].slots==1 and kit[1].slots[1].name=="Sampler")
+fresh(); BAD="replace"; S.press(); run(); assert(S.Message=="CHECK 1" and created==1); BAD=nil
+fresh(); S.press(); for i=1,2000 do if i%7==0 then at=5 end S.step() if not S.Run then break end end assert(S.Message=="DONE" and list()==DONE,list())
+fresh(); STUCK=true; S.press(); run(); assert(S.Message=="FAILED" and created==1,S.Message); STUCK=nil
+fresh(); S.press(); S.step(); focus=1; run(); assert(S.Message=="STOPPED")
 print("send group ok")

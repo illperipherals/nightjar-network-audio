@@ -59,16 +59,17 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ## Send a whole Group, each drum on its own channel
 
-*New, after 0.5.6. Not tried on a Maschine+ yet.* The network mixer can put a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. The mixer is a script mod: it needs the [mod loader](https://github.com/illperipherals/maschine-mod-loader), and the button needs a Send newer than 0.5.6 for the names.
+*New, after 0.5.6. The first try on a Maschine+ failed (it stopped after each plug-in, and some pads went silent); the repaired version is not tried on one yet, so use a project you can spare.* The network mixer can put a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. The mixer is a script mod: it needs the [mod loader](https://github.com/illperipherals/maschine-mod-loader), and the button needs a Send newer than 0.5.6 for the names.
 
 1. Press **SHIFT + MIXER** to open the network mixer, and select the Group.
 2. Hold **SHIFT**. The first button above the screen says **SEND A1**, or whichever Group it is. Press it.
-3. The button counts the sounds. Stay on the page until it says **DONE**. Pressing it meanwhile stops; what is there stays.
+3. The button counts the sounds. Stay on the page until it says **DONE**. Pressing it meanwhile stops; what is there stays. It selects each sound in turn, so don't play the pads meanwhile.
 4. In Live, choose the channels as the inputs of your tracks: **Kick**, **Snare**, **Open Hat** and so on.
 
 - It puts the Send last on each sound and switches it on. Empty sounds, and sounds that have a Nightjar plug-in already, are left alone.
 - The name comes from the sound's own name. If it finds no drum in it, the channel is called **Sound 5**, after the pad. A second kick is **Kick 2**. To choose another, turn **Sound Name** on Send's second page.
 - Hold SHIFT again, and the button says **UNSEND A1**: it takes off every Send of the Group whose Sound Name isn't Off.
+- **FAILED** means that a Send didn't arrive, came to the wrong place or didn't switch on. **CHECK 3** means that sound 3 lost a plug-in: press UNDO. Either way it stops there and leaves the other sounds alone.
 - Effects on the Group itself, such as a bus compressor, aren't in the single channels.
 - You still hear the kit on the Maschine+. If Live plays the channels too, turn one of them down.
 - Sixteen channels need about 25 Mbit/s when Live listens to all of them. Use a cable: [Ethernet or USB](USB.md).

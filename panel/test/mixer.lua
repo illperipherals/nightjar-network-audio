@@ -25,7 +25,7 @@ local B=holder("Pads",{send(0)},{getSounds=function() return vector{} end})
 local groups={A,B}
 local song=holder("Song",{send(1)},{getGroups=function() return vector(groups) end})
 
-N={}; App={}; NHLController={setEncoderMode=function()end,setPadMode=function()end}
+N={}; App={}; local inStack=false; NHLController={getPageStack=function() return {isPageInStack=function(_,id) return id==42 and inStack end} end,setEncoderMode=function()end,setPadMode=function()end}
 NI={HW={FEATURE={PADS=true},ENC_MODE_NONE=0,PAD_MODE_SOUND=1},UTILS={Symbol=function(x) return x end},GUI={insertLabel=function(_,n) local l=w() l.id=n N[#N+1]=l N[n]=l return l end,enableCropModeForLabel=function()end,ParameterWidgetHelper={getValueString=function(p) return p.text(p) end,getParameterName=function(p) return p.name end}},
  DATA={ModuleInfo={ID_PLUGINHOST=TYPE_HOST},SlotAlgorithms={getDisplayName=function(s) return s.name end},StateHelper={getFocusSong=function() return song end},Group={getLabel=function(i) return string.char(65+i).."1" end},
  ParameterAccess={addParameterWheelDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d/100)) end,addParameterEncoderDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d)) end}}}
@@ -38,7 +38,7 @@ local H={}; H.__index=H; function H:update() end
 PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler=setmetatable({Parameters={}},H) end,onShow=function()end,updateParameters=function(s) s.ParameterHandler:update() end}
 ScreenMaschine=function() local s={ScreenLeft=w(),ScreenRight=w(),ScreenButton={},addParameterBar=function()end,addScreenButtonBar=function()end} for i=1,8 do s.ScreenButton[i]=w() end return s end
 dofile(arg[1]); local log={}; NightjarMixerPage.trace=function(t) log[#log+1]=t end
-local p=NightjarMixerPage({updateScreenButtonLEDs=function()end,getShiftPressed=function() return SHIFT==true end,CapacitiveList={assignParametersToCaps=function()end}})
+local p=NightjarMixerPage({PageManager={getPageID=function() return 42 end},updateScreenButtonLEDs=function()end,getShiftPressed=function() return SHIFT==true end,CapacitiveList={assignParametersToCaps=function()end}})
 local h,b=p.ParameterHandler,p.Screen.ScreenButton
 local function tick(n) for _=1,n or 60 do p:onControllerTimer() end assert(not p.Failed,log[#log]) end
 local function part(k,i) return N["NightjarMixer"..k..i] end
@@ -75,4 +75,7 @@ for i=1,9 do table.remove(bass.slots) end; tick(); assert(h.PageIndex==1 and led
 groups[1]=nil; table.remove(song.slots); tick(); assert(N.NightjarMixerQuiet.text:match("^All quiet") and N.NightjarMixerQuiet.visible and N.NightjarMixerHint.text~=""); song=nil; tick()
 NI.DATA.StateHelper.getFocusSong=function() error("x") end; local n=#log; for _=1,100 do p:onControllerTimer() end; assert(p.Failed and #log==n+1); p:onShow(false)
 if arg[2] then dofile(arg[2]) end
+-- Maschine's busy page covers this one while a plug-in loads: the run goes on. Leaving the page stops it
+local stops=0; NightjarSendGroup.stop=function() stops=stops+1 end
+inStack=true; p:onShow(false); assert(stops==0); p:onShow(true); inStack=false; p:onShow(false); assert(stops==1); p:onShow(true)
 print("mixer ok")

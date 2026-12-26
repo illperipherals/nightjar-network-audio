@@ -471,7 +471,12 @@ function NightjarMixerPage:onShow(Show)
             self:refresh()
         end)
     else
-        NightjarSendGroup.stop()    -- the timer that moves it on runs only while the page shows
+        -- The timer that moves it on runs only while the page shows. But Maschine covers the page with its own busy page
+        -- for each plug-in it loads, and comes back to it: then the page is still in the stack.
+        local Id = self.Controller.PageManager:getPageID(self)
+        if not Id or not NHLController:getPageStack():isPageInStack(Id) then
+            NightjarSendGroup.stop()
+        end
     end
     PageMaschine.onShow(self, Show)
 
