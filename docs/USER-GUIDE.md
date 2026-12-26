@@ -59,7 +59,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ## Send a whole Group, each drum on its own channel
 
-*New, after 0.5.6. Tried once on a Maschine+ with one kit.* The network mixer can put a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. The mixer is a script mod: it needs the [mod loader](https://github.com/illperipherals/maschine-mod-loader), and the button needs a Send newer than 0.5.6 for the names.
+*New, after 0.5.6. Tried on a Maschine+ with one kit of 16 sounds.* The network mixer can put a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. The mixer is a script mod: it needs the [mod loader](https://github.com/illperipherals/maschine-mod-loader), and the button needs a Send newer than 0.5.6 for the names.
 
 1. Press **SHIFT + MIXER** to open the network mixer, and select the Group.
 2. Hold **SHIFT**. The first button above the screen says **SEND A1**, or whichever Group it is. Press it.
@@ -68,7 +68,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 - It puts the Send last on each sound and switches it on. Empty sounds, and sounds that have a Nightjar plug-in already, are left alone.
 - Each channel has the exact name of its sound, up to 60 characters, and a second one with the same name gets a number. If that doesn't work, it takes the drum from Send's own list, such as **Kick**, or else **Sound 5**, after the pad. To choose another name, turn **Sound Name** on Send's second page.
-- The name stays as it was when the Send was added. After you rename a sound, take the Sends off and add them again. (The exact names are not tried on a Maschine+ yet.)
+- The name stays as it was when the Send was added. After you rename a sound, take the Sends off and add them again.
 - Hold SHIFT again, and the button says **UNSEND A1**: it takes off every Send of the Group whose Sound Name isn't Off.
 - **FAILED** means that a Send didn't arrive, came to the wrong place or didn't switch on. **CHECK 3** means that sound 3 lost a plug-in: press UNDO. Either way it stops there and leaves the other sounds alone.
 - Effects on the Group itself, such as a bus compressor, aren't in the single channels.
