@@ -2,6 +2,7 @@
 // Nightjar Send: a stereo pass-through that also publishes its input as a Link Audio channel.
 // It never changes the session's tempo or transport. Based on the structure of NI's Spur example.
 #include "LinkSender.h"
+#include "Stems.h"
 #include "../linkshared/Readouts.h"
 
 #include "dsp/Denormals.h"
@@ -14,6 +15,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -26,7 +28,7 @@ namespace linksend {
 const FUID kClassId(0x4C5B5903, 0x2ADE4E68, 0xA790B058, 0xC40B0E28);
 
 // Append only: saved states use the numbers
-enum Param : ParamID { kEnable, kLevel, kStatus, kSignal, kName, kDevices, kTempo, kSkipped, kNumParams };
+enum Param : ParamID { kEnable, kLevel, kStatus, kSignal, kName, kDevices, kTempo, kSkipped, kRecord, kStems, kLength, kNumParams };
 
 using lab::vst::Display;
 using lab::vst::Scale;
@@ -39,10 +41,15 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Devices"), STR16("Devices"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Link Tempo"), STR16("Tempo"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Skipped"), STR16("Skipped"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Record Stems"), STR16("Record"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Stems"), STR16("Stems"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Stems Length"), STR16("Length"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
 }};
 
 constexpr std::array<const char *, 2> kOffOn = {"Off", "On"};
 constexpr std::array<const char *, 5> kStatuses = {"Off", "Waiting", "Sending", "Tempo differs", "In use"};
+constexpr std::array<const char *, 7> kStemStatuses = {"Ready", "Recording", "Saving", "Saved", "No card", "Can't write", "Card full"};
+constexpr int kLongest = 14400;   // seconds; a take ends before, at 4 GB a file
 constexpr std::array<const char *, 4> kSignals = {"None", "Low", "Good", "Clipping"};
 
 class Plugin : public lab::vst::ParamEffect, public IAudioPresentationLatency, public ChannelContext::IInfoListener
@@ -57,7 +64,7 @@ public:
         const tresult result = ParamEffect::initialize(context);
         if (result != kResultOk)
             return result;
-        for (ParamID id : {kEnable, kStatus, kSignal, kName, kDevices, kSkipped})   // not the tempo: too many to list
+        for (ParamID id : {kEnable, kStatus, kSignal, kName, kDevices, kSkipped, kRecord, kStems, kLength})   // not the tempo: too many to list
             parameters.getParameter(id)->getInfo().stepCount = steps(id);
         addAudioInput(STR16("Stereo In"), SpeakerArr::kStereo);
         addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
@@ -67,6 +74,11 @@ public:
     tresult PLUGIN_API terminate() override
     {
         sender_.stop();
+        if (stems_) {
+            stems_->recorder.remove(track_);
+            track_.reset();
+            Stems::release(stems_);
+        }
         return ParamEffect::terminate();
     }
 
@@ -99,8 +111,12 @@ public:
     tresult PLUGIN_API setState(IBStream *stream) override
     {
         const tresult result = ParamEffect::setState(stream);
-        for (auto *readout : {&status_, &signal_, &devices_, &tempo_, &skipped_})
+        for (auto *readout : {&status_, &signal_, &devices_, &tempo_, &skipped_, &stemStatus_, &length_})
             readout->resend();   // the state put back what they showed when it was saved
+        // A project that was saved during a recording must not begin one when it opens.
+        ignoreUntil_.store(nanos() + kSettleNanos, std::memory_order_relaxed);
+        setNormalized(kRecord, 0.0);
+        recordShown_.store(-1, std::memory_order_relaxed);
         return result;
     }
 
@@ -125,6 +141,12 @@ public:
 
     tresult PLUGIN_API setActive(TBool state) override
     {
+        if (state && !stems_) {
+            ignoreUntil_.store(nanos() + kSettleNanos, std::memory_order_relaxed);
+            stems_ = Stems::get();
+            track_ = stems_->recorder.add(kNames[static_cast<size_t>(stepOf(normalized(kName), steps(kName)))]);
+        }
+        hand_ = {};
         if (state)
             sender_.start();   // stays up over deactivation, so that peers keep the channel
         return ParamEffect::setActive(state);
@@ -159,11 +181,14 @@ public:
         devices_.send(sender_.peers(), data.inputParameterChanges, data.outputParameterChanges);
         tempo_.send(linkshared::tempoStep(sender_.sessionTempo()), data.inputParameterChanges, data.outputParameterChanges);
         skipped_.send(sender_.skipped(), data.inputParameterChanges, data.outputParameterChanges);
+        record(data);
         if (const ProcessContext *c = data.processContext)
             sender_.noteHostContext(c->state, (c->state & ProcessContext::kTempoValid) != 0, c->tempo);
         if (data.numSamples <= 0 || data.numOutputs < 1 || data.outputs[0].numChannels < 2)
             return kResultOk;
 
+        const int64_t project = data.processContext ? data.processContext->projectTimeSamples : 0;
+        const int64_t position = stems_ ? stems_->clock.tick(hand_, data.numSamples, project, nanos(), processSetup.sampleRate) : 0;
         const size_t bytes = static_cast<size_t>(data.numSamples) * sizeof(float);
         float **out = data.outputs[0].channelBuffers32;
         if (data.numInputs < 1 || data.inputs[0].numChannels < 2) {
@@ -179,6 +204,8 @@ public:
         }
         // Silence is sent too, so that the stream has no holes.
         const float gain = static_cast<float>(plain(kLevel));
+        if (stems_)
+            track_->push(out[0], out[1], data.numSamples, position, gain);
         sender_.process(out[0], out[1], data.numSamples, gain);
         const auto signal = watch_.update(out[0], out[1], data.numSamples, on ? gain : 0.0f, processSetup.sampleRate);
         signal_.send(static_cast<int>(signal), data.inputParameterChanges, data.outputParameterChanges);
@@ -193,6 +220,44 @@ public:
     REFCOUNT_METHODS(ParamEffect)
 
 private:
+    static int64_t nanos() { return std::chrono::steady_clock::now().time_since_epoch().count(); }
+
+    /// One button for all Sends: each shows whether a take runs, and turning any of them starts or
+    /// ends it. Audio thread.
+    void record(ProcessData &data)
+    {
+        if (!stems_)
+            return;
+        auto &recorder = stems_->recorder;
+        const int64_t now = nanos();
+        for (int32 i = 0, n = data.inputParameterChanges ? data.inputParameterChanges->getParameterCount() : 0; i < n; ++i)
+            if (auto *queue = data.inputParameterChanges->getParameterData(i); queue && queue->getParameterId() == kRecord) {
+                int32 offset = 0;
+                ParamValue value = 0.0;
+                if (queue->getPoint(queue->getPointCount() - 1, offset, value) != kResultOk)
+                    continue;
+                const int turned = value >= 0.5;
+                recordShown_.store(turned, std::memory_order_relaxed);
+                // Maschine sends back, late, what it was told: that is no turn.
+                if (now >= ignoreUntil_.load(std::memory_order_relaxed) && now - toldAt_[static_cast<size_t>(turned)] > kEchoNanos)
+                    recorder.request(turned != 0);
+            }
+        const StemStatus status = recorder.status();
+        const int on = recorder.requested();
+        if (on != recordShown_.load(std::memory_order_relaxed) && data.outputParameterChanges
+            && linkshared::Readout::tell(data.outputParameterChanges, kRecord, on)) {
+            toldAt_[static_cast<size_t>(on)] = now;
+            recordShown_.store(on, std::memory_order_relaxed);
+            setNormalized(kRecord, on);
+        }
+        stemStatus_.send(static_cast<int>(status), data.inputParameterChanges, data.outputParameterChanges);
+        length_.send(recorder.seconds(), data.inputParameterChanges, data.outputParameterChanges);
+        track_->setName(kNames[static_cast<size_t>(stepOf(normalized(kName), steps(kName)))]);
+        recorder.setRate(processSetup.sampleRate);
+        if (const ProcessContext *c = data.processContext; c && (c->state & ProcessContext::kTempoValid))
+            recorder.setTempo(c->tempo);
+    }
+
     static constexpr int steps(ParamID id)
     {
         switch (id) {
@@ -203,6 +268,9 @@ private:
         case kDevices: return linkshared::kMostDevices;
         case kTempo: return linkshared::kTempoSteps;
         case kSkipped: return linkshared::kMostCounted;
+        case kRecord: return 1;
+        case kStems: return static_cast<int>(kStemStatuses.size()) - 1;
+        case kLength: return kLongest;
         default: return 0;
         }
     }
@@ -217,6 +285,12 @@ private:
         case kDevices: return std::to_string(step);
         case kTempo: return linkshared::tempoText(step);
         case kSkipped: return linkshared::countText(step);
+        case kRecord: return kOffOn[i];
+        case kStems: return kStemStatuses[i];
+        case kLength: {
+            const std::string seconds = std::to_string(step % 60);
+            return std::to_string(step / 60) + (seconds.size() < 2 ? ":0" : ":") + seconds;
+        }
         default: break;
         }
         // The name in use shows its number when another sender has the same one.
@@ -227,7 +301,16 @@ private:
     LinkSender sender_;
     linkshared::SignalWatch watch_;
     linkshared::Readout status_{kStatus, steps(kStatus)}, signal_{kSignal, steps(kSignal)},
-        devices_{kDevices, steps(kDevices)}, tempo_{kTempo, steps(kTempo)}, skipped_{kSkipped, steps(kSkipped)};
+        devices_{kDevices, steps(kDevices)}, tempo_{kTempo, steps(kTempo)}, skipped_{kSkipped, steps(kSkipped)},
+        stemStatus_{kStems, steps(kStems)}, length_{kLength, steps(kLength)};
+
+    static constexpr int64_t kSettleNanos = 2'000'000'000, kEchoNanos = 1'000'000'000;
+    std::shared_ptr<Stems> stems_;         // from the first setActive() to terminate()
+    std::shared_ptr<StemTrack> track_;
+    StemClock::Hand hand_;                 // audio thread
+    std::array<int64_t, 2> toldAt_{INT64_MIN / 2, INT64_MIN / 2};   // audio thread
+    std::atomic<int64_t> ignoreUntil_{0};
+    std::atomic<int> recordShown_{-1};
 };
 
 } // namespace linksend

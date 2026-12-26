@@ -184,7 +184,8 @@ public:
                 probe_.number = ++shared_->last;
                 shared_->probes.push_back(&probe_);
             }
-            track_ = shared_->recorder.add("Sound " + std::to_string(probe_.number));
+            name_ = "Sound " + std::to_string(probe_.number);
+            track_ = shared_->recorder.add(name_.c_str());
         }
         return ParamEffect::setActive(state);
     }
@@ -355,6 +356,7 @@ private:
     std::shared_ptr<Shared> shared_;
     std::shared_ptr<linksend::StemTrack> track_;
     Probe probe_;
+    std::string name_;
     bool on_ = false, wasRecording_ = false;
     std::array<int, kNumParams> shown_ = [] { std::array<int, kNumParams> a; a.fill(-1); return a; }();
 };

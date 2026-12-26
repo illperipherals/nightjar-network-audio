@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Stem recorder: files that line up to the sample, late tracks, gaps, clock resets, and errors.
 //   g++ -std=c++20 -pthread plugins/linksend/test/stem_test.cpp plugins/linksend/StemRecorder.cpp -o /tmp/stems && /tmp/stems
-#include "../StemRecorder.h"
+#include "../Stems.h"
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -181,7 +182,7 @@ int main()
         refused.request(true);
         CHECK(waitFor(refused, StemStatus::CannotWrite));
         CHECK(refused.error() != 0);
-        refused.request(false);
+        CHECK(!refused.requested());   // the button goes off by itself
 
         auto o = options("limit");
         o.longestFile = 48000 * 6 * 21;
@@ -209,6 +210,74 @@ int main()
         }
         for (const auto &[name, wav] : filesOf(last.folder))
             CHECK(wav.good && wav.left.size() == size_t{10} * kBlock);
+    }
+    {   // Another project is opened during a take: it ends, and the tempo is in its name
+        StemRecorder r(options("project"));
+        auto a = r.add("Old");
+        r.setTempo(92.54);
+        r.request(true);
+        CHECK(waitFor(r, StemStatus::Recording));
+        for (int64_t at = 0; at < 10 * kBlock; at += kBlock)
+            push(*a, at, at);
+        auto b = r.add("New");
+        std::this_thread::sleep_for(500ms);
+        CHECK(r.status() == StemStatus::Recording);
+        r.remove(a);
+        CHECK(waitFor(r, StemStatus::Saved) && !r.requested());
+        CHECK(last.folder.ends_with(" 92.5 BPM") && filesOf(last.folder).size() == 1);
+    }
+    {   // The shared clock: any order within a cycle, on several threads at once, a Send that comes later or pauses
+        StemClock clock;
+        constexpr int kSends = 5, kCycles = 20000;
+        const int64_t length = 2666667;
+        std::array<StemClock::Hand, kSends> hands;
+        std::vector<std::array<int64_t, kSends>> at(kCycles);
+        std::array<std::atomic<int>, 2> turn{};
+        const auto half = [&](int which) {
+            unsigned random = 7 + static_cast<unsigned>(which);
+            for (int n = 0; n < kCycles; ++n) {
+                while (turn[static_cast<size_t>(1 - which)].load() < n) {}   // the end of the cycle before
+                std::array<int, 3> mine = which ? std::array{3, 4, 4} : std::array{0, 1, 2};
+                random = random * 1103515245 + 12345;
+                if (random >> 20 & 1)
+                    std::swap(mine[0], mine[1]);
+                for (int k = 0; k < (which ? 2 : 3); ++k) {
+                    const int s = mine[static_cast<size_t>(k)];
+                    at[static_cast<size_t>(n)][static_cast<size_t>(s)] = -1;
+                    auto &hand = hands[static_cast<size_t>(s)];
+                    if ((s == 1 && n < 500) || (s == 4 && n % 1000 > 900)) {
+                        hand = {};
+                        continue;
+                    }
+                    // Stopped, then playing with a project time that is a sample off at times, as
+                    // on the Maschine+, and jumps back in a loop
+                    const int64_t project = n % 4000 < 2000 ? 0 : (n % 4000 - 2000) % 700 * kBlock + n % 3;
+                    at[static_cast<size_t>(n)][static_cast<size_t>(s)] =
+                        clock.tick(hand, kBlock, project, 1000000000 + n * length + 20000 * k, 48000);
+                }
+                turn[static_cast<size_t>(which)].store(n + 1);
+            }
+        };
+        std::thread other([&] { half(1); });
+        half(0);
+        other.join();
+        size_t wrong = 0;
+        for (size_t n = 0; n < at.size(); ++n)
+            for (int64_t p : at[n])
+                wrong += p >= 0 && p != at[0][0] + static_cast<int64_t>(n) * kBlock;
+        CHECK(wrong == 0);
+    }
+    {   // Two that disagree, because the host was slow when the second one came, agree once it plays
+        StemClock clock;
+        StemClock::Hand a, b;
+        clock.tick(a, kBlock, 0, 1000000000, 48000);
+        clock.tick(b, kBlock, 0, 1002000000, 48000);
+        CHECK(a.at != b.at);
+        for (int n = 1; n < 5; ++n) {
+            clock.tick(a, kBlock, n * kBlock, 1000000000 + n * 2666667, 48000);
+            clock.tick(b, kBlock, n * kBlock, 1002000000 + n * 2666667, 48000);
+            CHECK(a.at == b.at);
+        }
     }
     fs::remove_all(root);
     printf(failures ? "%d failed\n" : "Stem recorder: all passed\n", failures);

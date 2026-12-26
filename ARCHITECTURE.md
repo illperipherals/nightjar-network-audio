@@ -48,6 +48,8 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 |---|---|
 | `plugins/linksend/LinkSendPlugin.cpp` | VST3 shell of Send: parameters, state, pass-through, readouts |
 | `plugins/linksend/LinkSender.{h,cpp}` | Send's engine: shared peer, channel names, worker thread, real-time `process()` |
+| `plugins/linksend/StemRecorder.{h,cpp}` | Records all Sends to WAV files on the card. Knows nothing of Link or VST3 |
+| `plugins/linksend/Stems.h` | What the Sends share for that: the sample clock, the recorder, the folder |
 | `plugins/linkreceive/LinkReceivePlugin.cpp` | VST3 shell of Receive: parameters, state with the channel's name, level |
 | `plugins/linkreceive/LinkReceiver.{h,cpp}` | Receive's engine: discovery, choice of channel, subscription, recovery, status |
 | `plugins/linkreceive/Playout.h` | Jitter buffer, clock-drift correction, resampler, fades. Knows nothing of Link or beats |
@@ -97,6 +99,12 @@ Details:
 
 **Names.** Maschine never tells a plug-in the name of its sound or group **[measured]**, so there is a fixed, append-only list of 20 names. Duplicates become "Drums 2", "Drums 3". When a project opens, Maschine starts new plug-ins before it ends the old ones, so a new Send may move up to a freed name for 5 seconds; after that its name is stable.
 
+**Stems.** The first Send creates one recorder for the process and the last one ends it.
+- `process()` copies each block, with its position, to a lock-free queue of 10.9 s (allocated only while a take runs). One thread at normal priority writes all files, so a slow card never holds up audio. The slowest write on the Maschine+ took 507 ms **[measured]**.
+- Every block is written at its own position. A gap becomes silence, so the files stay lined up whatever happens to one of them.
+- **Position.** Maschine's `continousTimeSamples` isn't valid, and its project time stands at 0 while it is stopped **[measured]**. `StemClock` counts cycles instead: the first Send to run in a cycle moves the clock on, the others find it moved. This relies on Maschine running every plug-in once in each cycle and never overlapping two cycles **[measured with two sounds and a light load]**. While Maschine plays, the project time also tells cycles apart.
+- The card's folder comes from the path of the plug-in itself.
+
 ## 6. Receive
 
 **Link thread: `Engine::receive()`**
@@ -139,7 +147,7 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 |---|---|---|
 | 0-3 | Enable, Send Level, Status, Signal | Enable, Level, Channel, Delay (20-2,000 ms, default 200) |
 | 4-7 | Channel Name, Devices, Link Tempo, Skipped | Align, Status, Suggested Delay, Signal |
-| 8-14 | | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
+| 8-14 | 8-10: Record Stems, Stems, Stems Length | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
 
 - **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
 - **Suggested Delay moves Delay's knob.** The likely reason for a knob that stuck: Maschine shows a value that `process()` sends out, but its knob goes on from the value it had. So `process()` also leaves the new Delay in `takenDelay_`, and the next `setParamNormalized()`, which the host calls on its UI thread, passes it on as an edit (`beginEdit`, `performEdit`, `endEdit`). A turn of Delay or a loaded state in between cancels it. **[the knob follows on the device, checked once from 200 down to 20 ms and then up; the cause itself is not proven]**

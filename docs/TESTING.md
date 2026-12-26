@@ -34,6 +34,7 @@ Version 0.5.6, December 2026. It differs from 0.5.5 only in how much work and me
 | Check | Result |
 |---|---|
 | Two Sends at once, two Receives at once | Work |
+| Writing to the SD card from a plug-in, 26 December 2026, with a test plug-in (`tests/device/cardtest`) on two sounds: takes of 2, 9 and 11 s, the last with 16 files at once | All saved, no audio lost. Slowest write 507 ms, queue at most 9% full. Not tested yet: Record Stems in Send itself, long takes |
 | Opening a project again with 0.5.1 | Send became "Drums 2" for a moment, then took back "Drums" |
 | Time Send takes | At most 0.3 ms of the 2.7 ms available, over 4.5 hours |
 | Live and Maschine+, both directions | Work |

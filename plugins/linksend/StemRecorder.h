@@ -22,7 +22,10 @@ enum class StemStatus { Ready, Recording, Saving, Saved, NoCard, CannotWrite, Ca
 class StemTrack
 {
 public:
-    explicit StemTrack(std::string name) : name_(std::move(name)) {}
+    /// `name` must have static storage.
+    explicit StemTrack(const char *name) : name_(name) {}
+
+    void setName(const char *name) { name_.store(name, std::memory_order_relaxed); }   // for the next take
 
     /// Audio thread; never allocates, locks or does I/O. `position` is the block's place, in samples,
     /// on a clock that all tracks share.
@@ -42,7 +45,7 @@ private:
         std::atomic<uint64_t> dropped{0};                        // frames that found no room
     };
 
-    const std::string name_;
+    std::atomic<const char *> name_;
     std::atomic<Queue *> queue_{nullptr};   // null unless a take runs
     std::atomic<bool> inPush_{false};
 };
@@ -68,13 +71,14 @@ public:
     explicit StemRecorder(Options options);
     ~StemRecorder();   // completes the take
 
-    std::shared_ptr<StemTrack> add(std::string name);       // not real-time
+    std::shared_ptr<StemTrack> add(const char *name);       // not real-time
     void remove(const std::shared_ptr<StemTrack> &track);   // not real-time. A running take keeps its file
 
     // Real-time safe
     void request(bool on) { wanted_.store(on, std::memory_order_relaxed); }
     bool requested() const { return wanted_.load(std::memory_order_relaxed); }
     void setRate(double rate) { rate_.store(rate, std::memory_order_relaxed); }
+    void setTempo(double bpm) { tempo_.store(bpm, std::memory_order_relaxed); }   // for the take's name; 0: none
     void setCopies(int copies) { copies_.store(copies, std::memory_order_relaxed); }   // to test the load
     StemStatus status() const { return status_.load(std::memory_order_acquire); }
     int seconds() const { return seconds_.load(std::memory_order_relaxed); }
@@ -86,6 +90,7 @@ private:
     void run();
     std::unique_ptr<Take> begin();
     void join(Take &take);
+    bool orphaned(const Take &take);
     bool write(Take &take, bool last);
     bool drain(Take &take, Lane &lane);
     bool put(Take &take, Lane &lane, const uint8_t *bytes, size_t size);
@@ -97,7 +102,7 @@ private:
     const Options options_;
     std::atomic<bool> wanted_{false};
     std::atomic<int> copies_{1}, seconds_{0}, error_{0};
-    std::atomic<double> rate_{48000.0};
+    std::atomic<double> rate_{48000.0}, tempo_{0.0};
     std::atomic<StemStatus> status_{StemStatus::Ready};
 
     std::mutex mutex_;   // never taken on an audio thread, nor held during I/O

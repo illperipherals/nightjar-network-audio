@@ -136,6 +136,7 @@ struct StemRecorder::Take
     size_t toSave = 0;                       // the track to save next
     uint32_t rate = 48000;
     int copies = 1;
+    size_t founders = 0;                     // the tracks at its beginning
     StemStatus result = StemStatus::Saved;
     Figures figures;
     std::vector<uint8_t> buffer;
@@ -156,9 +157,9 @@ StemRecorder::~StemRecorder()
     thread_.join();
 }
 
-std::shared_ptr<StemTrack> StemRecorder::add(std::string name)
+std::shared_ptr<StemTrack> StemRecorder::add(const char *name)
 {
-    auto track = std::make_shared<StemTrack>(std::move(name));
+    auto track = std::make_shared<StemTrack>(name);
     std::lock_guard<std::mutex> lock(mutex_);
     tracks_.push_back(track);
     return track;
@@ -181,11 +182,15 @@ std::unique_ptr<StemRecorder::Take> StemRecorder::begin()
         take->result = StemStatus::NoCard;
         return take;
     }
-    char stamp[32];
+    char stamp[64];
     const time_t now = time(nullptr);
     tm local{};
     localtime_r(&now, &local);
     strftime(stamp, sizeof(stamp), "%Y-%m-%d %H-%M-%S", &local);
+    if (const double tempo = tempo_.load(std::memory_order_relaxed); tempo > 0.0) {
+        const size_t used = strlen(stamp);
+        snprintf(stamp + used, sizeof(stamp) - used, " %g BPM", std::round(tempo * 10.0) / 10.0);
+    }
     std::error_code error;
     std::filesystem::create_directories(options_.folder, error);
     // The device's clock may be wrong or go back: never write into an older take.
@@ -219,12 +224,20 @@ void StemRecorder::join(Take &take)
     }
 }
 
+/// Whether all tracks that began the take are gone.
+bool StemRecorder::orphaned(const Take &take)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::none_of(take.lanes.begin(), take.lanes.begin() + static_cast<std::ptrdiff_t>(take.founders),
+        [&](const auto &lane) { return std::find(tracks_.begin(), tracks_.end(), lane->track) != tracks_.end(); });
+}
+
 bool StemRecorder::openFiles(Take &take, Lane &lane)
 {
     char number[16];
     snprintf(number, sizeof(number), "%02d ", take.figures.files / take.copies + 1);
     for (int copy = 1; copy <= take.copies; ++copy) {
-        const std::string path = take.figures.folder + "/" + number + fileName(lane.track->name_)
+        const std::string path = take.figures.folder + "/" + number + fileName(lane.track->name_.load(std::memory_order_relaxed))
                                  + (copy > 1 ? " copy " + std::to_string(copy) : std::string()) + ".wav";
         const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
         if (fd < 0)
@@ -394,6 +407,8 @@ void StemRecorder::finish(Take &take)
             take.result = errno == ENOSPC ? StemStatus::CardFull : StemStatus::CannotWrite;
         }
     }
+    if (take.figures.files == 0 && !take.figures.folder.empty())
+        rmdir(take.figures.folder.c_str());
     for (auto &lane : take.lanes)
         take.figures.dropped += lane->queue->dropped.load();
     error_.store(take.figures.error, std::memory_order_relaxed);
@@ -410,17 +425,15 @@ void StemRecorder::run()
     pthread_setname_np(pthread_self(), "nightjar-stems");
 #endif
     std::unique_ptr<Take> take;
-    bool ended = false;   // a take that ended by itself: wait until the button is off
     std::unique_lock<std::mutex> lock(mutex_);
     while (!quit_) {
         lock.unlock();
         const bool wanted = wanted_.load(std::memory_order_relaxed);
-        if (!wanted)
-            ended = false;
-        if (wanted && !take && !ended) {
+        if (wanted && !take) {
             take = begin();
             if (take->result == StemStatus::Saved) {
                 join(*take);
+                take->founders = take->lanes.size();
                 status_.store(StemStatus::Recording, std::memory_order_release);
             }
         }
@@ -432,13 +445,14 @@ void StemRecorder::run()
                     take->result = errno == ENOSPC ? StemStatus::CardFull : StemStatus::CannotWrite;
                 }
             }
-            if (!wanted || take->result != StemStatus::Saved) {
+            // Without its first tracks it belongs to a project that was closed.
+            if (!wanted || take->result != StemStatus::Saved || (take->founders > 0 && orphaned(*take))) {
+                wanted_.store(false, std::memory_order_relaxed);   // also when it ends by itself
                 status_.store(StemStatus::Saving, std::memory_order_relaxed);
                 finish(*take);
                 const StemStatus result = take->result;
                 take.reset();   // closes the files first: the card can go now
                 status_.store(result, std::memory_order_release);
-                ended = wanted;
             }
         }
         lock.lock();

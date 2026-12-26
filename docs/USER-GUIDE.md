@@ -53,6 +53,26 @@ Add a Send to each sound or group you want to send. Each one is a channel of its
 
 Send keeps running when you press Stop. Effects placed after it are not in the sent audio. **Muting the sound doesn't mute what is sent.** To stop sending, turn Enable off.
 
+## Record stems to the SD card
+
+Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
+
+1. Add a Send to each sound or group you want as a stem, and choose its **Channel Name**: the file is named after it.
+2. On the second page, turn **Record Stems** on, on any of the Sends. It starts all of them.
+3. Turn it off again, on any of them. Wait until **Stems** says Saved before you take the card out or switch off.
+
+| Setting | What it does |
+|---|---|
+| Record Stems | Starts and ends the recording of all Sends. A project never starts to record by itself when it opens |
+| Stems | Display only: Ready, Recording, Saving, Saved, No card, Can't write or Card full |
+| Stems Length | Display only: the length of the recording |
+
+Each recording is a folder in `Native Instruments/Nightjar Stems` on the card, named after the date, the time and Maschine's tempo. The files are stereo, 24-bit, after Send Level, and hold about 17 MB a minute each at 48 kHz. All of them start and end on the same sample, so they line up when you put them at the same place in another program. As with sending, effects after Send aren't in the file, and muting the sound doesn't mute it.
+
+The recording ends by itself when the card has less than 200 MB left, when a file comes near 4 GB (almost four hours), or when you open another project. The files are saved every few seconds, so if the power goes, most of the recording should still be there.
+
+If you update from 0.5.6 or older, remove the Send from the sound and add it again to see these settings.
+
 ## Receive audio
 
 1. Select an empty sound and add **Nightjar Receive** (vendor: Nightjar Solutions). On a sound that already has an instrument, it replaces that instrument.
