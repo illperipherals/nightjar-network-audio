@@ -99,7 +99,9 @@ Details:
 
 **One shared peer.** All Sends share a `Peer` through a `weak_ptr`. The last Send to close ends it. One peer each would add tempo participants, threads and duplicate "Maschine+" entries.
 
-**Names.** Maschine never tells a plug-in the name of its sound or group **[measured]**, so there is a fixed, append-only list of 20 names. Duplicates become "Drums 2", "Drums 3". When a project opens, Maschine starts new plug-ins before it ends the old ones, so a new Send may move up to a freed name for 5 seconds; after that its name is stable.
+**Names.** Maschine never tells a plug-in the name of its sound or group **[measured]**, so there is a fixed list of 20 names. **Sound Name** has a second list (`kSoundNames`) and goes first unless it is Off. It is a parameter of its own because projects save normalized values: a longer first list would rename the channels of saved projects. Duplicates become "Drums 2", "Drums 3". When a project opens, Maschine starts new plug-ins before it ends the old ones, so a new Send may move up to a freed name for 5 seconds; after that its name is stable.
+
+**Many Sends.** Sixteen at once, all listened to by one peer, arrive whole on a Linux computer (`many_test.cpp`). On the Maschine+ no more than three have run.
 
 **Stems.** The first Send creates one recorder for the process and the last one ends it.
 - `process()` copies each block, with its position, to a lock-free queue of 10.9 s (allocated only while a take runs). One thread at normal priority writes all files, so a slow card never holds up audio. The slowest write on the Maschine+ took 507 ms **[measured]**.
@@ -156,7 +158,7 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 |---|---|---|
 | 0-3 | Enable, Send Level, Status, Signal | Enable, Level, Channel, Delay (20-2,000 ms, default 200) |
 | 4-7 | Channel Name, Devices, Link Tempo, Skipped | Align, Status, Suggested Delay, Signal |
-| 8-14 | 8-10: Record Stems, Stems, Stems Length | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
+| 8-14 | 8-11: Record Stems, Stems, Stems Length, Sound Name | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
 | 15-19 | | Memory; then Catch, Length, Pads, Loop on a page of their own |
 
 - **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
@@ -165,6 +167,8 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 - **Status enums are append-only** too. `InUse` is obsolete but keeps its number.
 
 ## 8. Front panel (optional)
+
+The network mixer in `panel/mixer/` is separate: a mod for the shared mod loader. Its `SendGroup.lua` puts a Send on every sound of a Group with `NI.DATA.PluginHelper.createPluginModule`, the call that Maschine's own plug-in page uses, one sound at a time from the controller timer, and picks Sound Name by turning it until the text fits. The exact name of the sound goes through a file, `Native Instruments/Nightjar Sound Name.txt`: the script writes it just before it adds a Send, the Send reads it in `initialize()` and shows it in place of one step of Sound Name (`SoundName.h`), and the script takes it away. The Send keeps the name after the parameters in its state. Its list of names must equal `kSoundNames`; `panel/test/sendgroup.lua` checks that.
 
 `panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`NightjarPanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.
 

@@ -11,9 +11,9 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 > **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
 
-**Newer than 0.5.6:** [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop), with their settings and panel pages, are not in the 0.5.6 download. They are planned for the next version. Everything else here applies to 0.5.6 too.
+**Newer than 0.5.6:** [the network mixer](#the-network-mixer), [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel), [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop), with their settings and panel pages, are not in the 0.5.6 download. They are planned for the next version. Everything else here applies to 0.5.6 too.
 
-**In this guide:** [Send a sound](#send-a-sound) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
+**In this guide:** [Send a sound](#send-a-sound) · [Network mixer](#the-network-mixer) · [Send a Group](#send-a-whole-group-each-drum-on-its-own-channel) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
 
 ## Before you start
 
@@ -57,6 +57,73 @@ Add a Send to each sound or group you want to send. Each one is a channel of its
 
 Send keeps running when you press Stop. Effects placed after it are not in the sent audio. **Muting the sound doesn't mute what is sent.** To stop sending, turn Enable off.
 
+## The network mixer
+
+*New, after 0.5.6. Tried on a Maschine+ with up to 16 Sends in one Group.* One page with every Nightjar Send and Receive in your project: on the master, on groups and on sounds. It is an add-on of its own: see [Install the network mixer](#install-the-network-mixer).
+
+**SHIFT + MIXER** opens it, and closes it again.
+
+![Drawing of the network mixer: eight strips, four Sends in orange and four Receives in blue, each with a name, a fader, a level meter, a lamp with the status and the level in dB](images/mixer.png)
+
+*The network mixer (a drawing, not a photo).*
+
+| On the page | What it does |
+|---|---|
+| Buttons above the screen | Switch that Send or Receive on and off, like Enable on its own page |
+| Knobs below the screen | Turn its level: Send Level or Receive's Level. Hold SHIFT for small steps |
+| Arrow buttons | Show the next eight, when there are more |
+| Orange strip, arrows to the right | A Send. The arrows move while audio goes out |
+| Blue strip, arrows to the left | A Receive. The arrows move while audio comes in |
+| Name and colour at the top | The sound, group or master that the plug-in is on, and where it is: A1 : 3 is sound 3 of Group A1 |
+| Fader and number | The level that the knob turns |
+| Meter | The output of that sound, group or master on the Maschine+, not the level on the network |
+| Lamp and text | The status, with the same words as on the plug-in's page |
+
+- A plug-in that you add or remove shows up here after a moment.
+- Switching a Send off stops it on the network. The sound goes on playing on the Maschine+.
+- With no Send or Receive in the project, the page says "All quiet out there".
+
+## Send a whole Group, each drum on its own channel
+
+*New, after 0.5.6. Tried on a Maschine+ with one kit of 16 sounds.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. For the names it needs a Send newer than 0.5.6.
+
+![Drawing of the network mixer while SHIFT is held: the first button says SEND A1, and the others are empty](images/mixer-send-group.png)
+
+*The mixer while you hold SHIFT (a drawing, not a photo).*
+
+**Send the Group**
+1. Select the Group, then press **SHIFT + MIXER**.
+2. Hold **SHIFT**. The first button above the screen says **SEND A1**, or whichever Group it is. Press it.
+3. The button counts the sounds. Stay on the page and leave the pads alone until it says **DONE**, because it selects one sound after the other.
+4. In Live, choose the channels as the inputs of your tracks: see [Use with Ableton Live](#use-with-ableton-live).
+
+To stop it halfway, press the button again. The Sends that are there already stay.
+
+**Take the Sends off again:** hold **SHIFT**. The button now says **UNSEND A1**. Press it. It removes the Sends that this button added, and any other Send in the Group whose Sound Name isn't Off. If the button says SEND, some sounds have no Send yet: press it, and after that it says UNSEND.
+
+**Channel names**
+- Each channel has the full name of its sound, such as "TomRoll[71] Resonate", up to 60 characters. If two sounds have the same name, the second one gets a number.
+- The name stays as it was when the Send was added. After you rename a sound, take the Sends off and add them again.
+- To choose another name, turn **Sound Name** on Send's second page.
+- If a channel is just called **Kick** or **Sound 5**, the full name couldn't be passed on. Then Send uses the drum it finds in the name, or the number of the pad.
+
+**Good to know**
+- Empty sounds, and sounds that have a Nightjar plug-in already, are left alone.
+- The Send comes last on each sound, so the sound's own effects are in its channel. Effects on the Group, such as a bus compressor, are not.
+- You still hear the kit on the Maschine+. If Live plays the channels too, you hear it twice: turn one of them down.
+- To play the pads while Live is listening, see [Playing the pads through Live](#playing-the-pads-through-live).
+- Sixteen channels need about 25 Mbit/s when Live listens to all of them. Use a cable: [Ethernet or USB](USB.md). How much processor load 16 Sends take on the Maschine+ is not measured, so watch the CPU display.
+
+| The button says | Meaning | What to do |
+|---|---|---|
+| STOP 3/16 | It is working on the third of 16 sounds | Wait, or press it to stop |
+| DONE | All sounds are done | Nothing |
+| DONE 14/16 | Some sounds were left out, because they changed meanwhile | Press the button again if it still says SEND |
+| STOPPED | You stopped it, left the page or selected another Group | Start it again: it goes on with the sounds that have no Send |
+| FAILED | A Send didn't arrive, came to the wrong place or didn't switch on. It leaves the other sounds alone | Look at the plug-ins of the selected sound and remove a Send that is off. Then try again |
+| CHECK 3 | Sound 3 lost a plug-in. It leaves the other sounds alone | Press UNDO until the plug-in is back |
+| NO PLUG-IN | Maschine doesn't know Nightjar Send | Install it, and press RESCAN |
+
 ## Record stems to the SD card
 
 *New, after 0.5.6.* Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
@@ -70,6 +137,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Record Stems | Starts and ends the recording of all Sends. A project never starts to record by itself when it opens |
 | Stems | Display only: Ready, Recording, Saving, Saved, No card, Can't write or Card full |
 | Stems Length | Display only: the length of the recording |
+| Sound Name | Off, or one of 51 names such as Kick, Snare or Sound 5. The mixer's button puts the exact name of the sound in place of one of them. Unless it is Off, it is used instead of Channel Name, also for the stem's file |
 
 Each recording is a folder in `Native Instruments/Nightjar Stems` on the card, named after the date, the time and Maschine's tempo. The files are stereo, 24-bit, after Send Level, and hold about 17 MB a minute each at 48 kHz. All of them start and end on the same sample, so they line up when you put them at the same place in another program. As with sending, effects after Send aren't in the file, and muting the sound doesn't mute it.
 
@@ -294,6 +362,13 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 **Live sounds late:** Bluetooth headphones can add around 200 ms. Use speakers or wired headphones to judge timing.
 
+### Playing the pads through Live
+
+Pads that you hear through Live sound late, because the audio goes over the network and Live holds it back by the **Latency** under Settings > Link. At 300 ms that is far too late to play with. The Sends don't delay what the Maschine+ itself plays.
+
+- **To play or record a part:** listen to the Maschine+, on its own headphones or speakers. In Live, turn down the tracks that play its channels. They still record.
+- **To hear it through Live with less delay:** lower Latency step by step until the audio breaks up, then go back up a little. A cable should allow less than Wi-Fi. Some delay always stays.
+
 ## If something isn't right
 
 | Problem | What to check |
@@ -321,6 +396,9 @@ You need Live 12.4 or later. Live 12 Lite works.
 | The caught loop is off the beat | Turn on Maschine's Link, then catch again |
 | The Catch or stems settings are missing | The version is 0.5.6 or older, or the project was saved with one. Remove the plug-in from the sound and add it again |
 | Stems says No card, Can't write or Card full | Check the card and its free space: at least 200 MB must be left |
+| The pads sound late in Live | That is mostly Live's Latency. See [Playing the pads through Live](#playing-the-pads-through-live) |
+| SHIFT + MIXER doesn't open the network mixer | It isn't installed, or Custom Resources need a RELOAD: see [Install the network mixer](#install-the-network-mixer) |
+| Sound Name is missing on Send's second page | The version is 0.5.6 or older, or the project was saved with one. Remove the Send from the sound and add it again |
 | Feedback or a growing echo | The sound goes round in a circle. Two common ways: a Receive plays a channel from the Maschine+ that contains that same Receive; or a Receive plays Live's Main while Live plays a Send that contains that Receive. Turn off the Send on the group the Receive is in, or put the Receive in a group without a Send. Or choose a single Live track that doesn't play the Maschine+ |
 
 ## Limits
@@ -340,6 +418,21 @@ You need Live 12.4 or later. Live 12 Lite works.
 **Update:** open a project that doesn't use the plug-ins, replace the files, then press RESCAN.
 
 **Remove:** take the plug-ins out of your projects first. Then delete the two `.vst3` folders from `Native Instruments/VST` and press RESCAN.
+
+### Install the network mixer
+
+The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. You need the files of this project, the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
+
+1. On the Maschine+, press EXPORT once in Settings > SYSTEM > ADVANCED > Custom Resources.
+2. Connect the card, and make a copy of `Native Instruments/Maschine Resources/Custom`.
+3. Copy the folder `panel/mixer` of this project and name the copy `nightjar-mixer`. The tool needs that name.
+4. In the mod loader's folder, run this with the paths on your computer:
+
+       python3 modtool.py install "<card>/Native Instruments/Maschine Resources/Custom/3.7.3" "<path to>/nightjar-mixer"
+
+5. Put the card back and press RELOAD in the same place in Settings.
+
+To remove it, run `python3 modtool.py remove "<card>/Native Instruments/Maschine Resources/Custom/3.7.3" nightjar-mixer` and press RELOAD. After a Maschine update, install it again once it supports the new version.
 
 The plug-ins contain Ableton Link, so they are licensed under GPLv2 or later. They are not made or supported by Native Instruments or Ableton.
 

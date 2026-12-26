@@ -2,6 +2,7 @@
 // Nightjar Send: a stereo pass-through that also publishes its input as a Link Audio channel.
 // It never changes the session's tempo or transport. Based on the structure of NI's Spur example.
 #include "LinkSender.h"
+#include "SoundName.h"
 #include "Stems.h"
 #include "../linkshared/Readouts.h"
 
@@ -12,6 +13,7 @@
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstchannelcontextinfo.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "base/source/fstreamer.h"
 #include "public.sdk/source/main/pluginfactory.h"
 
 #include <array>
@@ -28,7 +30,7 @@ namespace linksend {
 const FUID kClassId(0x4C5B5903, 0x2ADE4E68, 0xA790B058, 0xC40B0E28);
 
 // Append only: saved states use the numbers
-enum Param : ParamID { kEnable, kLevel, kStatus, kSignal, kName, kDevices, kTempo, kSkipped, kRecord, kStems, kLength, kNumParams };
+enum Param : ParamID { kEnable, kLevel, kStatus, kSignal, kName, kDevices, kTempo, kSkipped, kRecord, kStems, kLength, kSound, kNumParams };
 
 using lab::vst::Display;
 using lab::vst::Scale;
@@ -44,6 +46,7 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Record Stems"), STR16("Record"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Stems"), STR16("Stems"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Stems Length"), STR16("Length"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Sound Name"), STR16("Sound"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
 }};
 
 constexpr std::array<const char *, 2> kOffOn = {"Off", "On"};
@@ -64,10 +67,11 @@ public:
         const tresult result = ParamEffect::initialize(context);
         if (result != kResultOk)
             return result;
-        for (ParamID id : {kEnable, kStatus, kSignal, kName, kDevices, kSkipped, kRecord, kStems, kLength})   // not the tempo: too many to list
+        for (ParamID id : {kEnable, kStatus, kSignal, kName, kDevices, kSkipped, kRecord, kStems, kLength, kSound})   // not the tempo: too many to list
             parameters.getParameter(id)->getInfo().stepCount = steps(id);
         addAudioInput(STR16("Stereo In"), SpeakerArr::kStereo);
         addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
+        give(readSoundName(soundNameFile()));
         return kResultOk;
     }
 
@@ -87,7 +91,7 @@ public:
         const int count = steps(id);
         if (count == 0)
             return ParamEffect::getParamStringByValue(id, value, string);
-        UString(string, 128).fromAscii(textOf(id, stepOf(value, count)).c_str());
+        toUtf16(textOf(id, stepOf(value, count)), string, 128);
         return kResultOk;
     }
 
@@ -98,7 +102,7 @@ public:
             return ParamEffect::getParamValueByString(id, string, value);
         if (!string)
             return kResultFalse;
-        char text[32];
+        char text[128];
         UString(string, 128).toAscii(text, sizeof(text));
         for (int i = 0; i <= count; ++i)
             if (textOf(id, i) == text) {
@@ -111,6 +115,12 @@ public:
     tresult PLUGIN_API setState(IBStream *stream) override
     {
         const tresult result = ParamEffect::setState(stream);
+        if (result == kResultOk) {
+            const SoundName name = readName(stream);
+            // A state with Sound Name off says nothing about the name: Maschine may set one right after it adds a Send
+            if (name.step > 0 || stepOf(normalized(kSound), steps(kSound)) > 0)
+                give(name);
+        }
         for (auto *readout : {&status_, &signal_, &devices_, &tempo_, &skipped_, &stemStatus_, &length_})
             readout->resend();   // the state put back what they showed when it was saved
         // A project that was saved during a recording must not begin one when it opens.
@@ -118,6 +128,21 @@ public:
         setNormalized(kRecord, 0.0);
         recordShown_.store(-1, std::memory_order_relaxed);
         return result;
+    }
+
+    /// The exact name comes after the parameters. Versions without it don't read on.
+    tresult PLUGIN_API getState(IBStream *stream) override
+    {
+        const tresult result = ParamEffect::getState(stream);
+        const int given = given_.load(std::memory_order_relaxed);
+        if (result != kResultOk || given == 0)
+            return result;
+        const std::string text = nameText(given >> kStepBits);
+        IBStreamer out(stream, kLittleEndian);
+        const auto size = static_cast<uint32>(text.size());
+        return out.writeInt32u(kNameMagic) && out.writeInt32u(static_cast<uint32>(given & kStepMask)) && out.writeInt32u(size)
+                       && out.writeRaw(text.data(), static_cast<TSize>(size)) == static_cast<TSize>(size)
+                   ? kResultOk : kResultFalse;
     }
 
     tresult PLUGIN_API setBusArrangements(SpeakerArrangement *in, int32 numIns, SpeakerArrangement *out,
@@ -144,7 +169,7 @@ public:
         if (state && !stems_) {
             ignoreUntil_.store(nanos() + kSettleNanos, std::memory_order_relaxed);
             stems_ = Stems::get();
-            track_ = stems_->recorder.add(kNames[static_cast<size_t>(stepOf(normalized(kName), steps(kName)))]);
+            track_ = stems_->recorder.add(nameText(nameNow()));
         }
         hand_ = {};
         if (state)
@@ -175,7 +200,7 @@ public:
         const lab::dsp::ScopedFlushDenormals flushDenormals;
         applyParameterChanges(data.inputParameterChanges);
         const bool on = normalized(kEnable) >= 0.5;
-        sender_.setName(stepOf(normalized(kName), steps(kName)));
+        sender_.setName(nameNow());
         sender_.setEnabled(on);
         status_.send(static_cast<int>(sender_.status()), data.inputParameterChanges, data.outputParameterChanges);
         devices_.send(sender_.peers(), data.inputParameterChanges, data.outputParameterChanges);
@@ -252,7 +277,7 @@ private:
         }
         stemStatus_.send(static_cast<int>(status), data.inputParameterChanges, data.outputParameterChanges);
         length_.send(recorder.seconds(), data.inputParameterChanges, data.outputParameterChanges);
-        track_->setName(kNames[static_cast<size_t>(stepOf(normalized(kName), steps(kName)))]);
+        track_->setName(nameText(nameNow()));
         recorder.setRate(processSetup.sampleRate);
         if (const ProcessContext *c = data.processContext; c && (c->state & ProcessContext::kTempoValid))
             recorder.setTempo(c->tempo);
@@ -271,8 +296,39 @@ private:
         case kRecord: return 1;
         case kStems: return static_cast<int>(kStemStatuses.size()) - 1;
         case kLength: return kLongest;
+        case kSound: return static_cast<int>(kSoundNames.size()) - 1;
         default: return 0;
         }
+    }
+    /// Beside the plug-in's own VST folder, where the script writes it
+    static std::string soundNameFile()
+    {
+        const std::string stems = Stems::folder();
+        const auto at = stems.rfind('/');
+        return at == std::string::npos ? std::string() : stems.substr(0, at) + "/Nightjar Sound Name.txt";
+    }
+    static SoundName readName(IBStream *stream)
+    {
+        IBStreamer in(stream, kLittleEndian);
+        uint32 magic = 0, step = 0, size = 0;
+        char text[kLongestName];
+        if (!in.readInt32u(magic) || magic != kNameMagic || !in.readInt32u(step) || step == 0 || step >= kSoundNames.size()
+            || !in.readInt32u(size) || size == 0 || size > sizeof(text)
+            || in.readRaw(text, static_cast<TSize>(size)) != static_cast<TSize>(size))
+            return {};
+        return {static_cast<int>(step), cleanName({text, size})};
+    }
+    void give(const SoundName &name)
+    {
+        const int index = name.step > 0 && !name.text.empty() ? ExtraNames::add(name.text) : -1;
+        given_.store(index < 0 ? 0 : index << kStepBits | name.step, std::memory_order_relaxed);
+    }
+    int nameNow() const
+    {
+        const int given = given_.load(std::memory_order_relaxed);
+        if (given != 0 && stepOf(normalized(kSound), steps(kSound)) == (given & kStepMask))
+            return given >> kStepBits;
+        return nameIndex(stepOf(normalized(kName), steps(kName)), stepOf(normalized(kSound), steps(kSound)));
     }
     static int stepOf(double value, int count) { return std::min(count, static_cast<int>(value * (count + 1))); }
     std::string textOf(ParamID id, int step) const
@@ -294,9 +350,19 @@ private:
         default: break;
         }
         // The name in use shows its number when another sender has the same one.
-        const int number = step == stepOf(normalized(kName), steps(kName)) ? sender_.number() : 0;
-        return kNames[i] + (number > 1 ? " " + std::to_string(number) : std::string());
+        const bool isSound = id == kSound;
+        const int given = given_.load(std::memory_order_relaxed);
+        const bool isGiven = isSound && given != 0 && step == (given & kStepMask);
+        const int index = isGiven ? given >> kStepBits : isSound ? nameIndex(0, step) : step;
+        const int number = index == nameNow() && !(isSound && step == 0) ? sender_.number() : 0;
+        const std::string name = isGiven ? nameText(index) : isSound ? kSoundNames[i] : kNames[i];
+        return number > 1 ? name + " " + std::to_string(number) : name;
     }
+
+    // The exact name of the sound and the step of Sound Name that it stands for, in one value: 0 is none
+    static constexpr int kStepBits = 8, kStepMask = (1 << kStepBits) - 1;
+    static constexpr uint32 kNameMagic = lab::vst::stateMagic('N', 'A', 'M', 'E');
+    std::atomic<int> given_{0};
 
     LinkSender sender_;
     linkshared::SignalWatch watch_;

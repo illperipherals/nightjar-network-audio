@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <pthread.h>
 #include <string>
 #include <vector>
@@ -16,6 +17,22 @@
 namespace linksend {
 
 using namespace std::chrono_literals;
+
+std::array<std::atomic<const char *>, ExtraNames::kMost> ExtraNames::names_{};
+
+int ExtraNames::add(const std::string &name)
+{
+    static auto *gate = new std::mutex;   // never destroyed: a host may unload the plug-in at the end of the process
+    std::lock_guard<std::mutex> lock(*gate);
+    for (size_t i = 0; i < names_.size(); ++i) {
+        const char *text = names_[i].load(std::memory_order_relaxed);
+        if (!text)
+            names_[i].store(strdup(name.c_str()), std::memory_order_release);
+        if (!text || name == text)
+            return kAllNames + static_cast<int>(i);
+    }
+    return -1;
+}
 
 namespace {
 constexpr double kQuantum = 4.0;
@@ -57,7 +74,7 @@ std::mutex gMutex;                       // never taken on an audio thread
 std::weak_ptr<Peer> gPeer;               // with gMutex held
 struct Taken
 {
-    int index, number;   // of kNames; 0 for "Drums", 2 for "Drums 2"
+    int index, number;   // of nameText(); 0 for "Drums", 2 for "Drums 2"
     bool operator==(const Taken &) const = default;
 };
 std::vector<Taken> gTaken;               // the channel names in use, with gMutex held
@@ -71,7 +88,7 @@ bool isTaken(const Taken &name) { return std::find(gTaken.begin(), gTaken.end(),
 
 std::string text(const Taken &name)
 {
-    const std::string base = kNames[static_cast<size_t>(name.index)];
+    const std::string base = nameText(name.index);
     return name.number == 0 ? base : base + " " + std::to_string(name.number);
 }
 
@@ -238,7 +255,7 @@ void LinkSender::open(double tempo)
     auto peer = gPeer.lock();
     if (!peer)
         gPeer = peer = std::make_shared<Peer>(tempo);
-    const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, static_cast<int>(kNames.size()) - 1);
+    const int index = name_.load(std::memory_order_relaxed);
     const Taken taken = takeName(index);
     const std::string name = text(taken);
     try {
@@ -276,7 +293,7 @@ void LinkSender::close()
 
 void LinkSender::rename()
 {
-    const int index = std::clamp(name_.load(std::memory_order_relaxed), 0, static_cast<int>(kNames.size()) - 1);
+    const int index = name_.load(std::memory_order_relaxed);
     const auto now = std::chrono::steady_clock::now();
     const bool chosen = index != owned_->taken.index;
     if (!chosen && (owned_->taken.number == 0 || now >= owned_->settleUntil))

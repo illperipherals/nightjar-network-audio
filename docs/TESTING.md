@@ -37,6 +37,7 @@ Version 0.5.6, December 2026. It differs from 0.5.5 only in how much work and me
 | Two Sends at once, two Receives at once | Work |
 | Writing to the SD card from a plug-in, 26 December 2026, with a test plug-in (`tests/device/cardtest`) on two sounds: takes of 2, 9 and 11 s, the last with 16 files at once | All saved, no audio lost. Slowest write 507 ms, queue at most 9% full. |
 | Record Stems in Send on the Maschine+, 26 December 2026: seven takes, the longest 5 min 4 s with two Sends, one of 39 s with three | In each take all files have the same length. No dropouts found in the three longest. Two Sends in a row on one sound gave identical files, byte for byte (the 39 s take). Not tested yet: many Sends at once, a full card, taking the card out |
+| "Send this Group" in the network mixer, 26 December 2026, on a kit of 16 sounds | The first version stopped after each plug-in and put Sends in front of the instrument on sounds that weren't selected. A pad went silent; the cause wasn't found. The repaired version ran to the end, and the kit played in Live. With the next one the channels had the exact names of the sounds. Not measured: Maschine's processor load. Not checked: a saved project with exact names, opened again |
 | Opening a project again with 0.5.1 | Send became "Drums 2" for a moment, then took back "Drums" |
 | Time Send takes | At most 0.3 ms of the 2.7 ms available, over 4.5 hours |
 | Live and Maschine+, both directions | Work |
