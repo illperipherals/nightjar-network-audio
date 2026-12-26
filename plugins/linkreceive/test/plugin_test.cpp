@@ -93,7 +93,7 @@ int main()
     enum { Enable, Level, Status, Signal, Name, Devices, Tempo, Skipped };
     enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate, LeftOut, Memory, CatchOn, Length, Pads, Loop };
     Host tx(newSend(), true), tx2(newSend(), true); Host rx(newReceive(), false);
-    CHECK(tx.edit->getParameterCount() == 8); CHECK(rx.edit->getParameterCount() == 20);
+    CHECK(tx.edit->getParameterCount() == 11); CHECK(rx.edit->getParameterCount() == 20);
 #ifdef __APPLE__
     {   // as a host's audio thread: 128 frames at 48 kHz
         mach_timebase_info_data_t b; mach_timebase_info(&b); const auto ms = [&](double v) { return uint32_t(v * 1e6 * b.denom / b.numer); };
