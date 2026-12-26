@@ -158,7 +158,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 ## Catch and chop
 
-*New, and not tried on a Maschine+ yet.* Receive remembers the last 21 seconds it played. **Catch** makes a loop of the last bars at once, in time, and the pads can play slices of it. The settings are on Receive's third page.
+*New: tried only briefly on a Maschine+.* Receive remembers the last 21 seconds it played. **Catch** makes a loop of the last bars at once, in time, and the pads can play slices of it. The settings are on Receive's third page.
 
 | Setting | Range | Default | What it does |
 |---|---|---|---|
