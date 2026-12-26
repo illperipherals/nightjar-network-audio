@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.6.0 (December 2026)
 - Receive: **Catch and chop.** Receive remembers the last 21 seconds. Catch loops the last 1, 2, 4 or 8 bars at once, on the bar, and goes on if the network fails. With Pads on Slices, 16 pads play slices of it. On a new third page, with **Memory** on the second. Tried briefly on a Maschine+. In a project saved with an older version the page appears after removing and adding the plug-in. Each Receive uses 8.4 MB more memory once it is on.
 - Panels: a third page for Receive.
 - Send: **Record Stems** records every Send in the project to the SD card, each to a WAV file of its own. The files start and end on the same sample. It needs no network and no computer. The front panel has a second page for it.

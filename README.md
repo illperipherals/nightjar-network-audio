@@ -11,7 +11,7 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 
 ![The front panels of both plug-ins](panel/preview.png)
 
-**Version 0.5.6, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
+**Version 0.6.0, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
 
 ## Start here
 
@@ -31,7 +31,7 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 |---|---|
 | `plugins/` | The two plug-ins, what they share, and their tests |
 | `patches/` | Our changes to Ableton Link 5.0b4 and to NI's plug-in examples |
-| `panel/` | The front panels for the Maschine+ displays, and the script that makes them |
+| `panel/` | The front panels for the Maschine+ displays, and the script that makes them. `panel/mixer` is the network mixer |
 | `probe/` | A command-line tool that lists, sends and records Link Audio channels |
 | `scripts/` | Fetch, build and test |
 | `tests/mac/` | Keeps the Mac tests away from real Link sessions |
