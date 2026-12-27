@@ -377,7 +377,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 1. On the Maschine+, open the [network mixer](#the-network-mixer) for a few seconds. It passes the colours on only while it is open, so open it again after you change a colour.
 2. In Live, choose the Sends as the inputs of your tracks. Each track takes its colour within a few seconds. After you open a Set it can take a minute or two, until Live has found the channels again.
 
-- Live has a fixed set of colours for tracks. Each of Maschine's 16 gets a similar one of its own, so they look a little different.
+- Live has a fixed set of colours for tracks. Each of Maschine's 16 gets the closest one that no other has. Most look alike; orange-red, the deep blues and the purples are duller in Live.
 - A colour that you pick in Live stays, until the track gets another input or the colour of the sound changes. After you open Live again, the tracks take the colours of their sounds again.
 - The colours travel over the local network on UDP port 47852. If they don't arrive, a firewall on the computer may block it. The audio doesn't need this port.
 - The script writes what it sees to `last-seen.txt` in its own folder.

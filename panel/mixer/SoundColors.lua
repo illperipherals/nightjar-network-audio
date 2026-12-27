@@ -11,7 +11,8 @@ NightjarSoundColors.trace = function() end      -- the loader's log, set by mod.
 
 local FILE = "/run/media/mmcblk0p1/Native Instruments/Nightjar Colors.txt"
 
--- The 16 colours of Maschine's palette for sounds and groups, as the page's bars show them. 0 is white, for no colour
+-- A name for each of the 16 colours of Maschine's palette. The displays show stronger ones, and the script for Live knows
+-- which of Live's colours comes closest to those. 0 is white, for no colour
 local PALETTE = {
     "FF2D29", "FF652E", "FC8D0D", "FFD900", "FFFF00", "99FF00", "40FF40", "00E899", "00E8E9", "00C9FF", "3A88FF", "7763FF",
     "AE5EFF", "DB4EFF", "FF40EF", "FF3372",
