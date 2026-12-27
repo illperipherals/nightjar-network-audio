@@ -375,7 +375,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 **Use it**
 1. On the Maschine+, open the [network mixer](#the-network-mixer) for a few seconds. It passes the colours on only while it is open, so open it again after you change a colour.
-2. In Live, choose the Sends as the inputs of your tracks. Each track takes its colour within a few seconds.
+2. In Live, choose the Sends as the inputs of your tracks. Each track takes its colour within a few seconds. After you open a Set it can take a minute or two, until Live has found the channels again.
 
 - Live has a fixed set of colours for tracks. Each of Maschine's 16 gets a similar one of its own, so they look a little different.
 - A colour that you pick in Live stays, until the track gets another input or the colour of the sound changes. After you open Live again, the tracks take the colours of their sounds again.
