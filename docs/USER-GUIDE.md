@@ -340,7 +340,7 @@ The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Me
 
 *Send's stems page while it records (a drawing, not a photo).*
 
-**Two buttons for Receive** (not released yet, and not tried on a Maschine+), above the right screen on every page of its panel:
+**Two buttons for Receive** (not released yet, tried briefly on a Maschine+), above the right screen on every page of its panel:
 
 - **USE 70 ms** sets Delay to the Suggested Delay, whatever that is now. It is there once Receive has a suggestion.
 - **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays.
