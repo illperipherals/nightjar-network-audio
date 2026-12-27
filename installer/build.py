@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Builds the web installer as a folder that any web server can serve:
 
-    python3 installer/build.py <nightjar-send-receive-X.Y.Z.zip> <source> <maschine-mod-loader> <new folder>
+    python3 installer/build.py <version> <nightjar-send-receive-X.Y.Z.zip> <source> <maschine-mod-loader> <new folder>
 
-The plug-ins come from the released download. The front panels, the mixer and the script for Live are taken from <source>, a
+<version> is the one of the release. The plug-ins come from its download, and can be older: a release that changes only scripts
+has the plug-ins of the one before it. The front panels, the mixer and the script for Live are taken from <source>, a
 checkout of this repository at the tag of the same release, so that they always fit the plug-ins. Needs Python 3 only.
 
 Nothing of Native Instruments goes into the result: the panel's stylesheet is made with stand-ins for Maschine's files.
@@ -19,16 +20,19 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-if len(sys.argv) != 5:
+if len(sys.argv) != 6 or not re.fullmatch(r"\d+\.\d+\.\d+", sys.argv[1]):
     sys.exit(__doc__)
-download, source, loader, out = map(Path, sys.argv[1:])
+version = sys.argv[1]
+download, source, loader, out = map(Path, sys.argv[2:])
 here = Path(__file__).resolve().parent
 found = re.fullmatch(r"nightjar-send-receive-(\d+\.\d+\.\d+)\.zip", download.name)
 if not found:
     sys.exit(f"{download.name}: expected nightjar-send-receive-X.Y.Z.zip")
+if [int(n) for n in found[1].split(".")] > [int(n) for n in version.split(".")]:
+    sys.exit(f"{download.name} is newer than {version}")
 if out.exists():
     sys.exit(f"{out} exists already")
-version, top = found[1], f"nightjar-send-receive-{found[1]}/"
+plugins_version, top = found[1], f"nightjar-send-receive-{found[1]}/"
 
 
 def git(folder, *args):
@@ -88,8 +92,8 @@ with zipfile.ZipFile(download) as archive:
             (out / "licences/plug-ins-gpl-2.txt").write_bytes(archive.read(name))
     for name in ("NightjarSend", "NightjarReceive"):
         for file in (f"{name}.vst3/Contents/x86_64-linux/{name}.so", f"{name}.vst3/Contents/Resources/moduleinfo.json"):
-            if version.encode() not in archive.read(top + file):
-                sys.exit(f"{file} is not version {version}")
+            if plugins_version.encode() not in archive.read(top + file):
+                sys.exit(f"{file} is not version {plugins_version}")
 shutil.copy(source / "panel/LICENSE", out / "licences/panels-mixer-loader-apache-2.txt")
 
 with tempfile.TemporaryDirectory() as scratch:
@@ -118,6 +122,7 @@ with tempfile.TemporaryDirectory() as scratch:
 
 catalog = {
     "version": version,
+    "pluginsVersion": plugins_version,
     "commit": git(source, "rev-parse", "HEAD"),
     "loaderCommit": git(loader, "rev-parse", "HEAD"),
     "plugins": plugins,
@@ -128,4 +133,4 @@ catalog = {
 }
 (out / "catalog.json").write_text(json.dumps(catalog, indent=1) + "\n", encoding="utf-8")
 (out / ".nojekyll").touch()
-print(f"built {out}: Nightjar {version}, {sum(1 for _ in (out / 'data').iterdir())} files")
+print(f"built {out}: Nightjar {version} with plug-ins {plugins_version}, {sum(1 for _ in (out / 'data').iterdir())} files")

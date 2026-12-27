@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag of the release that the page installs, such as v0.7.0
+        description: Tag of the release that the page installs, such as v0.8.0
         required: true
 
 permissions:
@@ -34,10 +34,12 @@ jobs:
           git clone -q https://github.com/illperipherals/maschine-mod-loader work/loader
           git -C work/loader checkout -q "$(cat installer/loader-commit.txt)"
           node installer/test/run.mjs work/loader
-          file="nightjar-send-receive-${TAG#v}.zip"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir work/release --pattern "$file" --pattern "$file.sha256"
-          (cd work/release && sha256sum --check "$file.sha256")
-          python3 installer/build.py "work/release/$file" work/source work/loader work/site
+          # The plug-ins can be older than the release, when it changed only scripts
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir work/release --pattern 'nightjar-send-receive-*'
+          files=(work/release/nightjar-send-receive-*.zip)
+          [ "${#files[@]}" = 1 ]
+          (cd work/release && sha256sum --check "$(basename "${files[0]}").sha256")
+          python3 installer/build.py "${TAG#v}" "${files[0]}" work/source work/loader work/site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: work/site

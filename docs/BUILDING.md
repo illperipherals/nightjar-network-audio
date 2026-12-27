@@ -76,13 +76,13 @@ Other panels in the same Custom folder keep working. If an installer for other i
 
 `installer/` is a page that puts the plug-ins, the front panels and the network mixer on the SD card from Chrome or Edge, and the script for Live in the User Library. Other browsers get a ZIP to copy over. Here the panels run as a mod of the [mod loader](https://github.com/illperipherals/maschine-mod-loader), so they change none of the three files above. An older panel made with `make_overlay.py` is taken out first.
 
-It is built for one release, from the released plug-ins and a checkout of the same tag:
+It is built for one release, from the plug-ins in its download and a checkout of its tag. A release that changes only scripts has the plug-ins of an earlier one, as 0.8.0 has:
 
 ```bash
-git worktree add ../nightjar-0.7.0 v0.7.0
+git worktree add ../nightjar-0.8.0 v0.8.0
 git clone https://github.com/illperipherals/maschine-mod-loader ../maschine-mod-loader
 git -C ../maschine-mod-loader checkout "$(cat installer/loader-commit.txt)"
-python3 installer/build.py nightjar-send-receive-0.7.0.zip ../nightjar-0.7.0 ../maschine-mod-loader site
+python3 installer/build.py 0.8.0 nightjar-send-receive-0.7.0.zip ../nightjar-0.8.0 ../maschine-mod-loader site
 ```
 
 **Try it on your computer:** `python3 -m http.server --directory site 8000`, then open `http://localhost:8000` in Chrome.

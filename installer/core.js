@@ -127,7 +127,7 @@ export async function inspect(tree, catalog, digest) {
     const result = { plugins: null, mods: {} };
     const info = await text(tree, `VST/${PLUGINS[0]}.vst3/Contents/Resources/moduleinfo.json`)
         ?? await text(tree, `VST/${PLUGINS[1]}.vst3/Contents/Resources/moduleinfo.json`);
-    result.plugins = await stateOf(tree, catalog.plugins, catalog.version, info?.match(/"Version":\s*"([\d.]+)"/)?.[1], digest);
+    result.plugins = await stateOf(tree, catalog.plugins, catalog.pluginsVersion, info?.match(/"Version":\s*"([\d.]+)"/)?.[1], digest);
 
     const ids = await readEnabled(tree);
     for (const id of MOD_IDS) {

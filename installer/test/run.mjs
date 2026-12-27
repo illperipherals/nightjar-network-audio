@@ -22,7 +22,7 @@ const STYLES = "stylesheets/Maschine/HW/MaschineMH1071/MaschineMH1071Styles.txt"
 const CONTROLLER = "Scripts/Maschine/MaschineMH1071/MaschineControllerMH1071.lua";
 const PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua";
 
-// The page as build.py makes it, with stand-ins for the released plug-ins
+// The page as build.py makes it, with stand-ins for the released plug-ins, which are older than the scripts
 const release = path.join(temp, "nightjar-send-receive-9.8.7.zip"), site = path.join(temp, "site");
 execFileSync("python3", ["-c", `
 import sys, zipfile
@@ -34,7 +34,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr(top + "LICENSE.txt", "GPL")
     z.writestr(top + "licences/asio.txt", "ASIO")
 `, release]);
-execFileSync("python3", [path.join(repo, "installer/build.py"), release, repo, loader, site]);
+execFileSync("python3", [path.join(repo, "installer/build.py"), "9.9.0", release, repo, loader, site]);
 const catalog = JSON.parse(fs.readFileSync(path.join(site, "catalog.json"), "utf8"));
 const load = async (file) => new Uint8Array(fs.readFileSync(path.join(site, "data", file.sha256)));
 
@@ -92,7 +92,7 @@ const tests = {
         const now = await inspect(tree, catalog, sha);
         assert.deepEqual(now.plugins, { state: "current", installed: "9.8.7" });
         for (const id of MOD_IDS) assert.equal(now.mods[id].state, "current");
-        assert.equal(now.mods["nightjar-panel"].installed, "9.8.7");
+        assert.equal(now.mods["nightjar-panel"].installed, "9.9.0");
         assert.equal((await install(tree)).steps.length, 0);
 
         const other = card();
@@ -133,6 +133,20 @@ print("\\n".join(z.namelist())); print(z.read("Native Instruments/" + sys.argv[2
         assert.ok(listed.includes("Native Instruments/" + C + "Scripts/Mods/enabled.lua\n") && listed.endsWith("Changed { }\n"));
         await remove(tree, everything);
         assert.deepEqual(contents(tree)[C + "Scripts/Mods/enabled.lua"], theirs[C + "Scripts/Mods/enabled.lua"]);
+    },
+
+    async "plug-ins older than the release"() {
+        assert.deepEqual([catalog.version, catalog.pluginsVersion, catalog.mods["nightjar-panel"].version], ["9.9.0", "9.8.7", "9.9.0"]);
+        const info = "VST/NightjarSend.vst3/Contents/Resources/moduleinfo.json", tree = card();
+        await install(tree);
+        assert.deepEqual((await inspect(tree, catalog, sha)).plugins, { state: "current", installed: "9.8.7" });
+        // The same version with another file is not an old one
+        await tree.write("VST/NightjarSend.vst3/Contents/x86_64-linux/NightjarSend.so", new Uint8Array(1));
+        assert.equal((await inspect(tree, catalog, sha)).plugins.state, "other");
+        await tree.write(info, new TextEncoder().encode('{ "Version": "9.9.0" }'));
+        assert.equal((await inspect(tree, catalog, sha)).plugins.state, "newer");
+        assert.throws(() => execFileSync("python3", [path.join(repo, "installer/build.py"), "9.8.6", release, repo, loader,
+            path.join(temp, "never")], { stdio: "pipe" }), /is newer than 9\.8\.6/);
     },
 
     async "an update"() {
