@@ -49,10 +49,10 @@ def plate(kind):
     for y in range(229*Q): body.putpixel((0,y),mix((40,37,58),(24,22,38),y/(229*Q))+(255,))
     m=Image.new("L",i.size); ImageDraw.Draw(m).rounded_rectangle([0,0,i.width-1,i.height-1],7*Q,fill=255)
     i.paste(body.resize(i.size),(0,0),m); rr(g,0,0,114,229,7,outline=mix(c[1],(24,22,38),.45)+(255,),width=1.4)
-    rr(g,3,3,108,22,4,fill=EDGE+(255,))                                             # behind the name
-    rr(g,5,42,104,127,5,fill=WELL+(255,),outline=EDGE+(255,))                        # fader and meter
+    rr(g,3,1.4,108,29.2,4,fill=EDGE+(255,))                                             # behind the name
+    rr(g,5,46,104,127,5,fill=WELL+(255,),outline=EDGE+(255,))                        # fader and meter
     for k in range(7):                                                              # scale between them, -60 to 0 dB
-        y=46+4+k*(120-8)/6; g.line([50*Q,y*Q,(56 if k else 58)*Q,y*Q],fill=mix(c[2],WELL,.45)+(255,),width=Q)
+        y=50+4+k*(120-8)/6; g.line([50*Q,y*Q,(56 if k else 58)*Q,y*Q],fill=mix(c[2],WELL,.45)+(255,),width=Q)
     rr(g,5,196,104,28,5,fill=WELL+(255,),outline=mix(c[1],WELL,.6)+(255,))
     g.line([12*Q,226*Q,102*Q,226*Q],fill=c[1]+(255,),width=round(1.6*Q))
     return small(i)
@@ -110,7 +110,9 @@ S.append(rule("Label.NightjarMixerFader",f"width: {FW}",f"height: {FH}"))
 S.append(rule("Label.NightjarMixerMeter",f"width: {MW}",f"height: {FH}"))
 S.append(rule("Label.NightjarMixerFlow","width: 42","height: 14"))
 S.append(rule("Label.NightjarMixerLamp","width: 22","height: 22",url("lamp"),"animations: 6"))
-S.append(words("Name",106,20,13,"center","foreground-color: $colorBlack","background-color-palette: 2"))
+S.append(rule("Label.NightjarMixerBar","width: 106","height: 28","background-color-palette: 2"))
+S.append(words("Name",102,28,13,"center","foreground-color: $colorBlack"))
+S.append(words("NameLine",102,14,12,"center","foreground-color: $colorBlack"))
 S.append(words("Where",56,14,11,"left",fg((196,190,220))))
 S.append(words("Status",80,22,12,"left",fg((240,234,250))))
 S.append(words("Value",100,24,15,"center",fg(GREY)))

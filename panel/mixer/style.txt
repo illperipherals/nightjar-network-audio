@@ -53,16 +53,33 @@ Label.NightjarMixerLamp
     animations: 6;
 }
 
-Label.NightjarMixerName
+Label.NightjarMixerBar
 {
     width: 106;
-    height: 20;
+    height: 28;
+    background-color-palette: 2;
+}
+
+Label.NightjarMixerName
+{
+    width: 102;
+    height: 28;
     font-name: $fontPragmatica;
     font-size: 13;
     horizontal-alignment: center;
     vertical-alignment: center;
     foreground-color: $colorBlack;
-    background-color-palette: 2;
+}
+
+Label.NightjarMixerNameLine
+{
+    width: 102;
+    height: 14;
+    font-name: $fontPragmatica;
+    font-size: 12;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: $colorBlack;
 }
 
 Label.NightjarMixerWhere

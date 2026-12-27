@@ -42,14 +42,19 @@ local p=NightjarMixerPage({PageManager={getPageID=function() return 42 end},upda
 local h,b=p.ParameterHandler,p.Screen.ScreenButton
 local function tick(n) for _=1,n or 60 do p:onControllerTimer() end assert(not p.Failed,log[#log]) end
 local function part(k,i) return N["NightjarMixer"..k..i] end
-local function col(i) if not part("Plate",i).visible then for _,k in ipairs{"Name","Fader","MeterLeft","Lamp","Value"} do assert(not part(k,i).visible) end return b[i].text.."|off|||" end return table.concat({b[i].text,b[i].selected and "on" or "off",part("Where",i).text.." "..part("Name",i).text,part("Status",i).text,part("Value",i).text},"|") end
+local function col(i) if not part("Plate",i).visible then for _,k in ipairs{"Bar","Name","NameTop","NameBottom","Fader","MeterLeft","Lamp","Value"} do assert(not part(k,i).visible) end return b[i].text.."|off|||" end return table.concat({b[i].text,b[i].selected and "on" or "off",part("Where",i).text.." "..part("Name",i).text,part("Status",i).text,part("Value",i).text},"|") end
 local function is(i,want) assert(col(i)==want,i..": "..col(i).." instead of "..want) end
 p:onShow(true); assert(N.NightjarMixerQuiet.text=="Listening..." and N.NightjarMixerQuiet.visible and N.NightjarMixerLogo.visible); tick()
 is(1,"SEND|on|MASTER Master|Sending|1.00"); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00"); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.50"); is(4,"SEND|off|B1 Pads|Sending|1.00"); is(5,"|off|||")
 assert(b[4].visible and not b[5].visible and leds=="1 1"); song.slots[1].params[1].value=0; kick.slots[2].params[1].value=0; tick(); local before=drawn; tick(); assert(drawn==before,"draws only changes"); song.slots[1].params[1].value=1; kick.slots[2].params[1].value=1; tick()
 -- looks: out and in differ, off is grey, the colour is the sound's, the logo stays while the right display is free
 assert(part("Fader",1).look=="send" and part("Fader",3).look=="off" and part("Plate",3).look=="receive" and part("Fader",1).frame=="f63" and part("Fader",3).frame=="f32")
-assert(part("Name",1).color==0 and part("Name",2).color==5 and N.NightjarMixerLogo.visible and not N.NightjarMixerQuiet.visible and part("Name",6).x==127)
+assert(part("Bar",1).color==0 and part("Bar",2).color==5 and N.NightjarMixerLogo.visible and not N.NightjarMixerQuiet.visible and part("Bar",6).x==127)
+-- names that are too long for a line get two, at a space, or inside a long word but never inside a letter
+do local get=kick.getDisplayName; local function lines(n) kick.getDisplayName=function() return n end; tick(6); local a,t,u=part("Name",2),part("NameTop",2),part("NameBottom",2); assert(t.visible==u.visible and a.visible~=t.visible); return a.visible and a.text or t.text.."|"..u.text end
+for n,want in pairs{["Snare"]="Snare",[""]="",["Drums[98] ANT 1 Slice 1"]="Drums[98] ANT 1|Slice 1",["Guitar[71] Gm Resonate"]="Guitar[71] Gm|Resonate",["Drums[98] ANT 1 Slice 16"]="Drums[98] ANT 1|Slice 16"} do assert(lines(n)==want,lines(n)) end
+local a,c=lines(("\195\164"):rep(20)):match("^(.*)|(.*)$"); assert(#a%2==0 and a..c==("\195\164"):rep(20) and #a>16); assert(lines("Verylongnamewithoutspaces"):gsub("|","")=="Verylongnamewithoutspaces")
+kick.getDisplayName=get; tick(6); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00") end
 -- arrows run only while audio flows, meters follow the sound of each strip
 local function runs(k,i) local f={} for _=1,60 do p:onControllerTimer() f[part(k,i).frame]=true end local n=0 for _ in pairs(f) do n=n+1 end return n end
 assert(runs("Flow",1)==4 and runs("Flow",3)==1 and part("Flow",3).frame=="f0" and runs("Lamp",1)==1 and part("Lamp",1).frame=="f2")
