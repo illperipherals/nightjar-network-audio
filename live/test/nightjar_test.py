@@ -77,6 +77,8 @@ report = Path(here, nj.REPORT).read_text(encoding="utf-8")
 assert 'channel "Kick": 00E899' in report and 'track "Kick": input "Ext. In", channel "1/2"\n' in report, report
 for n in range(400):                                # a flood neither blocks nor fills the memory
     out.sendto(b"NIGHTJAR1 000000 n%d" % n, ("127.0.0.1", nj.PORT))
+    if n % 20 == 0:                                 # in portions: the system drops what doesn't fit in its buffer
+        live.update_display()
 for _ in range(20):
     live.update_display()
 assert len(live._colors) == nj.MOST_CHANNELS
