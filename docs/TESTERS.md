@@ -30,7 +30,7 @@ Thank you for trying Nightjar Send and Nightjar Receive. They carry audio betwee
 3. On the Maschine+, go to Settings > SYSTEM > ADVANCED > VST, switch it on and press RESCAN.
 4. LIST should now show both, from the vendor Nightjar Solutions.
 
-The front panels in the pictures are not part of the download. Without them you use the plug-ins' normal pages, and everything works the same. The [network mixer](USER-GUIDE.md#install-the-network-mixer) is a download of its own, and you can add it later.
+The front panels in the pictures are not part of the download. Without them you use the plug-ins' normal pages, and everything works the same. The [network mixer](USER-GUIDE.md#install-the-network-mixer) and the [colours in Live](USER-GUIDE.md#the-colours-of-your-sounds-in-live) are downloads of their own, and you can add them later.
 
 ## What to try
 

@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.6.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.7.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -10,6 +10,8 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 | **Nightjar Receive** | Instrument | Plays audio from the network in a Maschine sound |
 
 > **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
+
+**New in 0.7.0:** [the colours of your sounds in Live](#the-colours-of-your-sounds-in-live), and full names in the network mixer. For the colours, update Send and the mixer, and install the script for Live.
 
 **New in 0.6.0:** [the network mixer](#the-network-mixer), [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel), [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop). They have been tried only briefly on a Maschine+. In a project saved with an older version, remove the plug-in from the sound and add it again to see the new settings.
 
@@ -65,7 +67,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ![The network mixer on a Maschine+: eight strips for the Sends of one Group. Four are sending, with green lamps and lit arrows, one is waiting, and three are switched off and grey](images/mixer.png)
 
-*The network mixer on a Maschine+ with eight Sends. Version 0.6.0 cuts the middle out of a long name; later ones show it in two lines, as here.*
+*The network mixer on a Maschine+ with eight Sends. Version 0.6.0 cut the middle out of a long name; since 0.7.0 it has two lines, as here.*
 
 | On the page | What it does |
 |---|---|
@@ -364,10 +366,10 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 ### The colours of your sounds in Live
 
-*Not released yet. Tried on a Maschine+ with five tracks in Live on a Mac.* A track in Live takes the colour of the sound that it listens to. You need a later Send and network mixer than 0.6.0, and a script for Live.
+*New in 0.7.0. Tried on a Maschine+ with five tracks in Live on a Mac; Windows is untested.* A track in Live takes the colour of the sound that it listens to. You need Send and the [network mixer](#install-the-network-mixer) from 0.7.0 or later, and a script for Live.
 
 **Install the script**
-1. Copy the folder `live/Nightjar` from the source to `Remote Scripts` in Live's User Library. Make that folder if it isn't there.
+1. Download `nightjar-live-0.7.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases) and unzip it. Copy the folder `Nightjar` in it to `Remote Scripts` in Live's User Library, and keep its name. It is the same as `live/Nightjar` in the source. Make that folder if it isn't there.
    - Mac: `~/Music/Ableton/User Library/Remote Scripts`
    - Windows: `Documents\Ableton\User Library\Remote Scripts`
 2. Quit Live and open it again.
@@ -441,7 +443,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 
 ### Install the network mixer
 
-The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. You need `nightjar-mixer-0.6.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
+The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. You need `nightjar-mixer-0.7.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
 
 1. On the Maschine+, press EXPORT once in Settings > SYSTEM > ADVANCED > Custom Resources.
 2. Connect the card, and make a copy of `Native Instruments/Maschine Resources/Custom`.
@@ -452,7 +454,7 @@ The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-i
 
 5. Put the card back and press RELOAD in the same place in Settings.
 
-To remove it, run `python3 modtool.py remove "<card>/Native Instruments/Maschine Resources/Custom/3.7.3" nightjar-mixer` and press RELOAD. After a Maschine update, install it again once it supports the new version.
+To remove it, run `python3 modtool.py remove "<card>/Native Instruments/Maschine Resources/Custom/3.7.3" nightjar-mixer` and press RELOAD. To update it, do the steps above with the new download. After a Maschine update, install it again once it supports the new version.
 
 The plug-ins contain Ableton Link, so they are licensed under GPLv2 or later. They are not made or supported by Native Instruments or Ableton.
 

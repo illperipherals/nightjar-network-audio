@@ -1,7 +1,7 @@
 # Changelog
 
-## Not released yet
-- **Colours in Live:** a track in Live can take the colour of the Maschine+ sound that it listens to. It needs the new Send, the new network mixer and a small script for Live. Tried with five tracks on a Mac.
+## 0.7.0 (December 2026)
+- **Colours in Live:** a track in Live can take the colour of the Maschine+ sound that it listens to. It needs this Send, this network mixer and a small script for Live, which is a download of its own. Tried with five tracks on a Mac.
 - Network mixer: a long name has two lines. Before, its middle was cut out, so different sounds could look the same.
 - User guide: a screenshot of the mixer from a Maschine+ in place of the drawing.
 
