@@ -223,6 +223,7 @@ int main()
     auto rs = save(rx); CHECK(rx.component->setState(rs) == kResultOk); run(.5, nullptr); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
     CHECK(wrong == 0); printf("local sound: %ld of %ld blocks changed\n", wrong, 2 * k);
     tx.turn(Enable, 0); tx2.turn(Enable, 0); rx.turn(Enable, 0); run(1, nullptr); CHECK(tx.text(Status) == "Off" && rx.text(RStatus) == "Off" && rx.text(Suggested) == "--");
+    printf("switched off: Send %s, Receive %s, suggested %s\n", tx.text(Status).c_str(), rx.text(RStatus).c_str(), rx.text(Suggested).c_str());
     over = true; plain.join();
     printf("forbidden calls in process(): %d\n", guardCount()); guardPrint(); CHECK(guardCount() == 0);
     puts(bad ? "plug-in test FAILED" : "plug-in test passed"); return bad;
