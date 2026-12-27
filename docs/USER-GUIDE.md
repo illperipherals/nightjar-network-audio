@@ -114,7 +114,7 @@ To stop it halfway, press the button again. The Sends that are there already sta
 - The Send comes last on each sound, so the sound's own effects are in its channel. Effects on the Group, such as a bus compressor, are not.
 - You still hear the kit on the Maschine+. If Live plays the channels too, you hear it twice: turn one of them down.
 - To play the pads while Live is listening, see [Playing the pads through Live](#playing-the-pads-through-live).
-- Sixteen channels need about 25 Mbit/s when Live listens to all of them. Use a cable: [Ethernet or USB](USB.md). How much processor load 16 Sends take on the Maschine+ is not measured, so watch the CPU display.
+- Sixteen channels need about 25 Mbit/s when Live listens to all of them. Use a cable: [Ethernet or USB](USB.md). On the Maschine+'s CPU display, 37 Sends added only 1 to 2 points while Live listened to five of them. With more in use it may be more, so watch it.
 
 | The button says | Meaning | What to do |
 |---|---|---|
@@ -426,7 +426,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 ## Limits
 
 - On Wi-Fi, expect an occasional very short gap. In a 10-minute test there were 41, each faded so it doesn't click.
-- Each Send and Receive carries one stereo channel, 16-bit. Up to 16 Sends, for one drum kit, and two Receives have been tried at once. More use more CPU and Wi-Fi; how much CPU 16 Sends need is not measured.
+- Each Send and Receive carries one stereo channel, 16-bit. Up to 37 Sends, for three kits, and two Receives have been tried at once, with Live listening to five of the Sends. More use more CPU and Wi-Fi. The 37 Sends added 1 to 2 points on the CPU display.
 - The plug-ins follow the session's tempo and never set it. They don't send or follow Start and Stop.
 - Receive keeps one loop at a time, and forgets it when you turn Enable off or close the project.
 - With Maschine's Link also on, the Maschine+ shows up as more than one Link device. That is normal.
