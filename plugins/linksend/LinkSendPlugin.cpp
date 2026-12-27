@@ -170,6 +170,7 @@ public:
             ignoreUntil_.store(nanos() + kSettleNanos, std::memory_order_relaxed);
             stems_ = Stems::get();
             track_ = stems_->recorder.add(nameText(nameNow()));
+            sender_.setColors(stems_->colors);
         }
         hand_ = {};
         if (state)
@@ -300,13 +301,7 @@ private:
         default: return 0;
         }
     }
-    /// Beside the plug-in's own VST folder, where the script writes it
-    static std::string soundNameFile()
-    {
-        const std::string stems = Stems::folder();
-        const auto at = stems.rfind('/');
-        return at == std::string::npos ? std::string() : stems.substr(0, at) + "/Nightjar Sound Name.txt";
-    }
+    static std::string soundNameFile() { return Stems::beside("Nightjar Sound Name.txt"); }   // the script writes it
     static SoundName readName(IBStream *stream)
     {
         IBStreamer in(stream, kLittleEndian);

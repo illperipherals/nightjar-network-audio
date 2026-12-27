@@ -12,6 +12,7 @@ App={} NHLController={setEncoderMode=function()end} MaschineHelper={getModulated
 package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
 for _,m in ipairs{"Pages/PageMaschine","Components/ScreenMaschine","Helpers/MaschineHelper","Helpers/LedHelper"} do package.preload["Scripts/Shared/"..m]=function() return true end end
 package.preload["Scripts/Mods/nightjar-mixer/SendGroup"]=function() dofile((arg[1]:gsub("[^/]*$","SendGroup.lua"))) return true end
+package.preload["Scripts/Mods/nightjar-mixer/SoundColors"]=function() dofile((arg[1]:gsub("[^/]*$","SoundColors.lua"))) return true end
 PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler={} end,onShow=function()end}
 ScreenMaschine=function() local s={ScreenLeft={side=0},ScreenRight={side=1},ScreenButton={},addScreenButtonBar=function()end} for i=1,8 do s.ScreenButton[i]=w() end return s end
 local function vec(l) return {size=function() return #l end,at=function(_,i) return l[i+1] end} end

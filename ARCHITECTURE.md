@@ -49,7 +49,9 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 | `plugins/linksend/LinkSendPlugin.cpp` | VST3 shell of Send: parameters, state, pass-through, readouts |
 | `plugins/linksend/LinkSender.{h,cpp}` | Send's engine: shared peer, channel names, worker thread, real-time `process()` |
 | `plugins/linksend/StemRecorder.{h,cpp}` | Records all Sends to WAV files on the card. Knows nothing of Link or VST3 |
-| `plugins/linksend/Stems.h` | What the Sends share for that: the sample clock, the recorder, the folder |
+| `plugins/linksend/Stems.h` | What the Sends share: the sample clock, the recorder, the folder, the color teller |
+| `plugins/linksend/SoundColor.{h,cpp}` | Tells the network the colors of the sounds |
+| `live/Nightjar/` | Script for Live that gives those colors to the tracks |
 | `plugins/linkreceive/LinkReceivePlugin.cpp` | VST3 shell of Receive: parameters, state with the channel's name, level |
 | `plugins/linkreceive/LinkReceiver.{h,cpp}` | Receive's engine: discovery, choice of channel, subscription, recovery, status |
 | `plugins/linkreceive/Playout.h` | Jitter buffer, clock-drift correction, resampler, fades. Knows nothing of Link or beats |
@@ -102,6 +104,8 @@ Details:
 **Names.** Maschine never tells a plug-in the name of its sound or group **[measured]**, so there is a fixed list of 20 names. **Sound Name** has a second list (`kSoundNames`) and goes first unless it is Off. It is a parameter of its own because projects save normalized values: a longer first list would rename the channels of saved projects. Duplicates become "Drums 2", "Drums 3". When a project opens, Maschine starts new plug-ins before it ends the old ones, so a new Send may move up to a freed name for 5 seconds; after that its name is stable.
 
 **Many Sends.** Sixteen at once, all listened to by one peer, arrive whole on a Linux computer (`many_test.cpp`). On the Maschine+ no more than three have run.
+
+**Colors.** Link Audio carries no colors, so they go another way. The mixer page writes the channel and color of each Send that is on to `Native Instruments/Nightjar Colors.txt`, but only while it is open, because only then does a script walk through the whole project. Each Send's worker looks its own channel up every 2 seconds and broadcasts `NIGHTJAR1 RRGGBB name` on UDP port 47852 of each IPv4 network. The script in Live sets a track's color when the track starts to listen to a channel or the channel's color changes, and at no other time, so that a color picked by hand stays. It takes only well-formed messages, at most 256 channels, and can do nothing but color tracks: anyone on the network can send such a message.
 
 **Stems.** The first Send creates one recorder for the process and the last one ends it.
 - `process()` copies each block, with its position, to a lock-free queue of 10.9 s (allocated only while a take runs). One thread at normal priority writes all files, so a slow card never holds up audio. The slowest write on the Maschine+ took 507 ms **[measured]**.

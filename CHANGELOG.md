@@ -5,6 +5,7 @@
 - Both: two plug-ins on the Maschine+ can no longer be given the same network port. It was rare; one of them then found no channels or no listeners.
 - Receive: audio that it can't play no longer counts as good audio for a moment. Before, Status could show Receiving briefly and a fresh connection could come too early.
 - Tests: the recovery test now waits until its senders have found each other, and notes how late its own loop runs.
+- **Colours in Live:** a track in Live can take the colour of the Maschine+ sound that it listens to. It needs the new Send, the new network mixer and a small script for Live. Tried with five tracks on a Mac.
 - Network mixer: a long name has two lines. Before, its middle was cut out, so different sounds could look the same.
 - User guide: a screenshot of the mixer from a Maschine+ in place of the drawing.
 
