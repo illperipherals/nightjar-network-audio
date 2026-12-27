@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Stem recorder: files that line up to the sample, late tracks, gaps, clock resets, and errors.
-//   g++ -std=c++20 -pthread plugins/linksend/test/stem_test.cpp plugins/linksend/StemRecorder.cpp -o /tmp/stems && /tmp/stems
+//   g++ -std=c++20 -pthread plugins/linksend/test/stem_test.cpp plugins/linksend/{StemRecorder,SoundColor}.cpp -o /tmp/stems && /tmp/stems
 #include "../Stems.h"
 
 #include <array>

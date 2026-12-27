@@ -46,8 +46,15 @@ jobs:
       - name: Stem recorder
         if: ${{ !cancelled() }}
         run: |
-          g++ -std=c++20 -O1 -g -pthread plugins/linksend/test/stem_test.cpp plugins/linksend/StemRecorder.cpp -o "$RUNNER_TEMP/stems"
+          g++ -std=c++20 -O1 -g -pthread plugins/linksend/test/stem_test.cpp plugins/linksend/{StemRecorder,SoundColor}.cpp -o "$RUNNER_TEMP/stems"
           "$RUNNER_TEMP/stems"
+
+      - name: Sound colors
+        if: ${{ !cancelled() }}
+        run: |
+          g++ -std=c++20 -O1 -g -pthread plugins/linksend/test/color_test.cpp plugins/linksend/SoundColor.cpp -o "$RUNNER_TEMP/colors"
+          "$RUNNER_TEMP/colors"
+          python3 live/test/nightjar_test.py
 
       - name: Panel script
         if: ${{ !cancelled() }}
