@@ -62,3 +62,11 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q lua5.4
           scripts/test-panel.sh
+
+      # The web installer on made-up cards, next to the mod loader's own tool
+      - name: Web installer
+        if: ${{ !cancelled() }}
+        run: |
+          git clone -q https://github.com/illperipherals/maschine-mod-loader "$RUNNER_TEMP/loader"
+          git -C "$RUNNER_TEMP/loader" checkout -q "$(cat installer/loader-commit.txt)"
+          node installer/test/run.mjs "$RUNNER_TEMP/loader"

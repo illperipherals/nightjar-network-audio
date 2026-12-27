@@ -1,0 +1,57 @@
+# Builds the web installer (installer/) for a release and publishes it with GitHub Pages. Only runs when started by hand.
+name: Publish the installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release that the page installs, such as v0.7.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: installer
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ inputs.tag }}
+          path: work/source
+      - name: Build
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone -q https://github.com/illperipherals/maschine-mod-loader work/loader
+          git -C work/loader checkout -q "$(cat installer/loader-commit.txt)"
+          node installer/test/run.mjs work/loader
+          file="nightjar-send-receive-${TAG#v}.zip"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir work/release --pattern "$file" --pattern "$file.sha256"
+          (cd work/release && sha256sum --check "$file.sha256")
+          python3 installer/build.py "work/release/$file" work/source work/loader work/site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: work/site
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

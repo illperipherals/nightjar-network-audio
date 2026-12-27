@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Installs Nightjar Send, Nightjar Receive, their front panels and the network mixer on the SD card of a Maschine+.">
+<title>Nightjar installer</title>
+<link rel="icon" href="images/nightjar-logo.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <div>
+      <h1>Put Nightjar on your Maschine+</h1>
+      <p>Pick your SD card, choose the parts you want, and this page copies them over. Nothing on your card is uploaded.</p>
+      <p class="meta">Nightjar <span id="version"></span>, a prototype · Maschine+ system 2.4.0 · Maschine 3.7.3</p>
+    </div>
+    <img src="images/nightjar-logo.png" alt="Nightjar" width="1878" height="1053">
+  </div>
+</header>
+<main>
+  <noscript><p class="notice bad">This page needs JavaScript. You can also <a href="https://github.com/illperipherals/nightjar-network-audio/releases">download the files</a> and copy them yourself.</p></noscript>
+
+  <section>
+    <h2>Get the card ready</h2>
+    <ol>
+      <li>Your Maschine+ has to be unlocked for other people's plug-ins (Settings &gt; SYSTEM &gt; ADVANCED). Its unlock page warns that this may void the warranty.</li>
+      <li>For the front panels or the mixer, press <b>EXPORT</b> once in Settings &gt; SYSTEM &gt; ADVANCED &gt; Custom Resources.</li>
+      <li>Save your project and open a new, empty one. <strong>Never do the next step with a Nightjar plug-in loaded: Maschine can crash.</strong></li>
+      <li>Connect the Maschine+ to this computer by USB, then press SETTINGS, choose SYSTEM and press STORAGE. The card appears as a drive. Back it up.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Choose the card</h2>
+    <div id="direct">
+      <p>Pick the folder <b>Native Instruments</b> on the card. The browser then asks if this page may change it.</p>
+      <button id="pick" class="main">Choose the folder</button>
+    </div>
+    <div id="indirect" hidden>
+      <p>This browser can't write to the card. Open this page in <b>Chrome</b> or <b>Edge</b> on a computer for that. Or pick the folder <b>Native Instruments</b> on the card here, and get a ZIP file to copy over yourself. The browser may call this an upload, but the files stay on your computer.</p>
+      <button id="pickRead" class="main">Choose the folder for a ZIP</button>
+      <input id="files" type="file" webkitdirectory multiple hidden>
+    </div>
+    <p id="card" class="notice" role="status" hidden></p>
+  </section>
+
+  <section id="choose" hidden>
+    <h2>Choose the parts</h2>
+    <div id="parts"></div>
+    <div id="notes"></div>
+    <button id="go" class="main" disabled>Install</button>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <p id="result" class="notice" role="status" hidden></p>
+    <div id="after" hidden>
+      <h3>Then, on the Maschine+</h3>
+      <ol id="next"></ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Colors in Ableton Live <small>optional</small></h2>
+    <p>With a small script, tracks in Live take the colors of the sounds they listen to. It needs Nightjar Send and the mixer. It goes into Live's User Library on this computer, not onto the card.</p>
+    <div id="liveDirect">
+      <p>Pick Live's folder <b>User Library</b>. On a Mac it is in <code>Music/Ableton</code>, on Windows in <code>Documents\Ableton</code>.</p>
+      <button id="live">Choose the User Library</button>
+    </div>
+    <p id="liveIndirect" hidden>This needs Chrome or Edge. Or <a href="https://github.com/illperipherals/nightjar-network-audio/blob/main/docs/USER-GUIDE.md#the-colours-of-your-sounds-in-live">install it by hand</a>.</p>
+    <p id="liveResult" class="notice" role="status" hidden></p>
+  </section>
+
+  <section class="small">
+    <h2>What this page changes</h2>
+    <ul>
+      <li>The plug-ins go to <code>VST</code>. The panels and the mixer go to <code>Maschine Resources/Custom/3.7.3</code>, started by a <a href="https://github.com/illperipherals/maschine-mod-loader">shared mod loader</a>, so that other people's mods keep working.</li>
+      <li>Files that it replaces or removes are first saved as a ZIP file in <code>Native Instruments/Nightjar Backups</code>. If a step fails, everything goes back to how it was.</li>
+      <li>One small stylesheet of Maschine is changed on your card, from your own export. This page holds no files of Native Instruments.</li>
+    </ul>
+    <p id="legal"></p>
+    <p>Licences: <a href="licences/plug-ins-gpl-2.txt">plug-ins, GPL 2 or later</a> · <a href="licences/panels-mixer-loader-apache-2.txt">panels, mixer, loader and Live script, Apache 2.0</a> · <a href="licences/ableton-link.txt">Ableton Link</a> · <a href="licences/vst3-sdk.txt">VST3 SDK</a> · <a href="licences/ni-examples.txt">NI's examples</a> · <a href="licences/asio.txt">Asio</a>. The Nightjar logo: Nightjar Solutions, all rights reserved.</p>
+    <p>Ableton, Live and Link are trademarks of Ableton AG. Maschine is a trademark of inMusic NI GmbH. Nightjar is not made, supported or endorsed by either company.</p>
+  </section>
+</main>
+</body>
+</html>
