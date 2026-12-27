@@ -16,6 +16,15 @@ MOST_MESSAGES = 64          # in one go: others on the network must not be able 
 TICKS = 10                  # Live calls ten times a second; the tracks are looked at once in this many
 REPORT = "last-seen.txt"    # beside this file: what the script sees, for when it doesn't work
 
+# Maschine's 16 colors (panel/mixer/SoundColors.lua) and one of Live's for each. Left to itself Live takes the nearest,
+# and that is the same orange for two of them that are next to each other in a kit.
+IN_LIVE = {
+    0xFF2D29: 0xFF3636, 0xFF652E: 0xF66C03, 0xFC8D0D: 0xFFA529, 0xFFD900: 0xDBC300,
+    0xFFFF00: 0xFFF034, 0x99FF00: 0xBFFB00, 0x40FF40: 0x1AFF2F, 0x00E899: 0x25FFA8,
+    0x00E8E9: 0x19E9FF, 0x00C9FF: 0x10A4EE, 0x3A88FF: 0x5480E4, 0x7763FF: 0x886CE4,
+    0xAE5EFF: 0xB677C6, 0xDB4EFF: 0xD86CE4, 0xFF40EF: 0xFF39D4, 0xFF3372: 0xCC2E6E,
+}
+
 
 def parse(message):
     """(channel, 0xRRGGBB) from "NIGHTJAR1 RRGGBB name", or None for anything else."""
@@ -80,14 +89,13 @@ class Nightjar:
             kind = display_name(track.input_routing_type)
             channel = display_name(track.input_routing_channel)
             color = self._colors.get(channel)
-            lines.append('track "%s": input "%s", channel "%s"%s'
-                         % (track.name, kind, channel, "" if color is None else ", color %06X" % color))
-            if color is None:
-                continue
-            key = track._live_ptr
-            given[key] = (channel, color)
-            if self._given.get(key) != given[key]:
-                track.color = color     # Live takes the nearest one that it has
+            if color is not None:
+                key = track._live_ptr
+                given[key] = (channel, color)
+                if self._given.get(key) != given[key]:
+                    track.color = IN_LIVE.get(color, color)     # any other: Live takes the nearest one that it has
+            lines.append('track "%s": input "%s", channel "%s"%s' % (track.name, kind, channel,
+                         "" if color is None else ", color %06X, in Live %06X" % (color, track.color)))
         self._given = given
         self._write(["channel \"%s\": %06X" % item for item in sorted(self._colors.items())] + lines)
 

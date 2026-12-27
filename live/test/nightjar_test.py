@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The script for Live against a stand-in for Live: python3 live/test/nightjar_test.py"""
-import os, socket, sys, tempfile, time
+import os, re, socket, sys, tempfile, time
 from pathlib import Path
 from types import SimpleNamespace as Thing
 sys.dont_write_bytecode = True
@@ -9,6 +9,11 @@ import Nightjar as nj
 
 here = tempfile.mkdtemp()
 nj.__file__ = os.path.join(here, "__init__.py")
+
+# each of Maschine's colors has one of its own in Live, and the list is that of the mixer
+palette = Path(__file__).resolve().parents[2].joinpath("panel/mixer/SoundColors.lua").read_text(encoding="utf-8")
+palette = [int(c, 16) for c in re.findall(r'"([0-9A-F]{6})"', palette)]
+assert len(palette) == 16 and set(palette) == set(nj.IN_LIVE) and len(set(nj.IN_LIVE.values())) == 16
 
 # messages: only well-formed ones count
 assert nj.parse("NIGHTJAR1 FF2D29 Drums[98] ANT 1 Slice 1".encode()) == ("Drums[98] ANT 1 Slice 1", 0xFF2D29)
@@ -53,14 +58,16 @@ def tell(*messages):
 tell()
 assert not kick.sets
 tell("NIGHTJAR1 FF2D29 Kick", "rubbish")
-assert kick.sets == [0xFF2D29] and not other.sets and not bass.sets and not midi.sets
+assert kick.sets == [0xFF3636] and not other.sets and not bass.sets and not midi.sets
 tell("NIGHTJAR1 FF2D29 Kick")                       # the same again: a color picked by hand stays
 assert len(kick.sets) == 1
+tell("NIGHTJAR1 123456 Kick")                       # not one of Maschine's: as it is
+assert kick.sets.pop() == 0x123456
 tell("NIGHTJAR1 00E899 Kick", "NIGHTJAR1 FFFF00 Bass")
-assert kick.sets[-1] == 0x00E899 and bass.sets == [0xFFFF00]
+assert kick.sets[-1] == 0x25FFA8 and bass.sets == [0xFFF034]
 kick.input_routing_channel = Thing(display_name="Bass")     # it listens to another one
 tell()
-assert kick.sets[-1] == 0xFFFF00
+assert kick.sets[-1] == 0xFFF034
 kick.input_routing_channel = Thing(display_name="No Input")
 tell()
 kick.input_routing_channel = Thing(display_name="Bass")     # and back
