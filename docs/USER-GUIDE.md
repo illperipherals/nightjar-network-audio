@@ -63,9 +63,9 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 **SHIFT + MIXER** opens it, and closes it again.
 
-![The network mixer on a Maschine+: eight strips for the Sends of one Group. Three are sending, with green lamps and lit arrows, three are waiting, and two are switched off and grey](images/mixer.png)
+![The network mixer on a Maschine+: eight strips for the Sends of one Group. Four are sending, with green lamps and lit arrows, one is waiting, and three are switched off and grey](images/mixer.png)
 
-*The network mixer on a Maschine+ with eight Sends, version 0.6.0. Later versions show a long name in two lines instead of cutting its middle.*
+*The network mixer on a Maschine+ with eight Sends. Version 0.6.0 cuts the middle out of a long name; later ones show it in two lines, as here.*
 
 | On the page | What it does |
 |---|---|
