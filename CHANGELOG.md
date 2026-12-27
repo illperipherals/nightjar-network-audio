@@ -1,7 +1,7 @@
 # Changelog
 
 ## Not released yet
-- **Web installer** (`installer/`): a page that puts the plug-ins, the front panels and the network mixer on the SD card from Chrome or Edge, with a backup first, and the script for Live in the User Library. Not published yet, and not tried with a real card.
+- **Web installer** (`installer/`): a page that puts the plug-ins, the front panels and the network mixer on the SD card from Chrome or Edge, with a backup first, and the script for Live in the User Library. Not published yet. Tried once with a real card, in Chrome on a Mac: it updated the front panels, and every file arrived intact.
 
 ## 0.7.0 (December 2026)
 - **Colours in Live:** a track in Live can take the colour of the Maschine+ sound that it listens to. It needs this Send, this network mixer and a small script for Live, which is a download of its own. Tried with five tracks on a Mac.

@@ -133,7 +133,7 @@ async function look() {
     card = await inspect(tree, catalog, sha256);
     chosen.clear();
     const fresh = PARTS.every(({ id }) => stateOf(id).state === "new");
-    for (const { id } of PARTS) if (!blocked(id) && (fresh || ["older", "off"].includes(stateOf(id).state))) chosen.add(id);
+    for (const { id } of PARTS) if (!blocked(id) && (fresh || ["older", "other", "off"].includes(stateOf(id).state))) chosen.add(id);
     draw();
     $("choose").hidden = false;
 }
@@ -196,12 +196,13 @@ $("go").addEventListener("click", () => working("result", async () => {
     say("result", "Working. Keep the card connected.");
     $("after").hidden = true;
     const want = { plugins: chosen.has("plugins"), mods: MOD_IDS.filter((id) => chosen.has(id)) };
+    const names = PARTS.filter(({ id }) => chosen.has(id)).map(({ name }) => name).join(", ");
     const steps = await planInstall(tree, catalog, load, want);
     if (!steps.length) { finish("Everything was already there. Nothing was changed.", null, want); return; }
     if (writable) {
         const backup = await run(steps);
         await look();
-        finish(`Installed Nightjar ${catalog.version}, and checked every file.`, backup, want);
+        finish(`Installed ${names} (${catalog.version}), and checked every file.`, backup, want);
     } else {
         // A file can come twice; the last one counts. A ZIP can't delete old files, and nothing uses those.
         const last = new Map(steps.map(({ path, data }) => [`${TOP}/${path}`, data]));
