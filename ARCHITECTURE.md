@@ -59,7 +59,7 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 | `plugins/linkreceive/Sinc.h` | The resampling filter that `Playout` and `Catch` share |
 | `plugins/linkshared/Watch.h` | Pure logic: `SignalWatch`, `TempoWatch`, `DelayAdvisor`, `MinuteCount` |
 | `plugins/linkshared/Readouts.h` | `Readout`: display-only values shown through ordinary VST3 parameters |
-| `patches/link-5.0b4.patch` | Five local fixes to Ableton Link; unit tests for four, a stress test for the other |
+| `patches/link-5.0b4.patch` | Seven local fixes to Ableton Link; unit tests for six, a stress test for the other |
 | `patches/ni-examples.patch` | Adds both plug-ins to NI's example build, and `setNormalized()` |
 | `panel/` | Front panels for the displays: Lua page, pictures, overlay generator |
 | `probe/main.cpp` | Command-line Link Audio peer: list, send, record with timing statistics |
@@ -188,8 +188,10 @@ The network mixer in `panel/mixer/` is separate: a mod for the shared mod loader
 3. **`SourceProcessor`**: requests are repeated every 2 s instead of 5 s. With fix 2, one lost request no longer silences a stream for seconds.
 4. **`UdpMessenger`**: a peer that resets its ID but keeps its address is accepted at once.
 5. **`MainProcessor`**: a peer without a sink, which is every Receive, runs Link's process timer every 20 ms instead of every 1 ms. The timer only sends audio and removes dropped sources. A peer with a sink, which is Send, keeps 1 ms.
+6. **`Receivers`** again: when any channel leaves, Link drops its way of reaching every peer that has no channels of its own, which is every Receive, until that peer's next announcement. A request in between silenced the stream until the next request, 2 s later. The sender now keeps the way it had, and looks again when it has none.
+7. **`Context`** (asio): Link opened its sockets with `reuse_address`. With it, Linux can give a new socket a port that another such socket on the same computer already has. One of the two then hears nothing for as long as both are open. It is now set only for a port that was asked for.
 
-Known and not fixed: joining sometimes takes about 5 seconds.
+Known and not fixed: joining sometimes takes about 5 seconds. Three or more peers that start at the same moment, with no older one around, can stay in separate sessions (`docs/DESIGN.md`).
 
 ## 10. Build and test
 
@@ -219,7 +221,7 @@ Tested with one Maschine+ and Live 12 Lite 12.4.17 on one Mac, almost always ove
 3. Don't set the session's tempo or transport.
 4. Keep Link's symbols hidden, and keep `Playout` before `link` in `Engine`: its callback must not outlive it.
 5. Keep `Playout` and `Watch.h` free of Link and VST3, so they can be tested alone. Add a failing test before a fix.
-6. A new Link version means checking all five patches again.
+6. A new Link version means checking all seven patches again.
 7. Keep display texts short; Maschine squeezes wide ones ("120.0 BPM" became "1200BPM").
 8. Maschine keeps the knob layout a project was saved with. New parameters appear only after the plug-in is removed and added again.
 9. Don't use "Link" or other Ableton marks in product names. "For use with Ableton Link" is allowed.

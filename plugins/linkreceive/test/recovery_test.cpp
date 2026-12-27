@@ -2,6 +2,7 @@
 // When Receive connects afresh, over the network code. The waits of 12 and 60 s are shortened to 3 and 8.
 #include "../LinkReceiver.h"
 #include <ableton/LinkAudio.hpp>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -34,8 +35,14 @@ int main()
     constexpr int N = 7;
     const char *names[] = {"Mute", "Broken", "Stops", "Leaves", "Silent", "Late", "Flaps"};
     std::unique_ptr<Sender> tx[N]; linkreceive::LinkReceiver rx[N];
-    std::vector<double> resets[N]; float peak[N]{}; int dips = 0; double dipsFrom = 1e9;
-    for (int i = 0; i < N; ++i) tx[i] = std::make_unique<Sender>(names[i]);
+    std::vector<double> resets[N]; float peak[N]{}; int dips = 0; double dipsFrom = 1e9, firstDip = 0;
+    double latest = 0, latestAt = 0;   // how far this loop fell behind: a busy computer, not the network
+    // One after the other, and until they have found each other: of peers that start at the same moment Link can leave
+    // some alone, see docs/TESTING.md. The receivers then join a session that is older than they are
+    for (int i = 0; i < N; ++i) { tx[i] = std::make_unique<Sender>(names[i]); std::this_thread::sleep_for(60ms); }
+    const auto together = [&] { return std::all_of(std::begin(tx), std::end(tx), [&](auto &t) { return t->link.numPeers() == size_t(N - 1); }); };
+    for (int i = 0; i < 200 && !together(); ++i) std::this_thread::sleep_for(50ms);
+    CHECK(together());
     tx[1]->kind = Sender::Unusable; tx[2]->kind = tx[3]->kind = tx[5]->kind = tx[6]->kind = Sender::Tone; tx[4]->kind = Sender::Silence;
     for (int i = 0; i < N; ++i) { auto &r = rx[i]; r.setFormat(48000); r.setHostTempo(120); r.start(); r.setSlot(1); r.pin(1, {names[i], "Out"}); r.setEnabled(true); }
     const auto t0 = steady_clock::now(); long k = 0; float l[128], q[128];
@@ -55,7 +62,10 @@ int main()
     const auto idOf = [&](const char *peer) { for (auto &c : tx[4]->link.channels()) if (c.peerName == peer) return std::optional(c.id); return std::optional<ableton::ChannelId>(); };
     const auto run = [&](double until) {
         for (; now() < until; ++k) {
-            std::this_thread::sleep_until(t0 + nanoseconds(k * 2666667L));
+            const auto due = t0 + nanoseconds(k * 2666667L);
+            std::this_thread::sleep_until(due);
+            const double late = duration<double, std::milli>(steady_clock::now() - due).count();
+            if (late > latest) { latest = late; latestAt = now(); }
             script();
             for (auto &t : tx) if (t) t->feed();
             for (int i = 0; i < N; ++i) {
@@ -63,7 +73,7 @@ int main()
                 peak[i] *= 0.99f; for (float v : l) peak[i] = std::max(peak[i], std::fabs(v));
                 while (resets[i].size() < size_t(rx[i].peerResets())) resets[i].push_back(now());
             }
-            if (now() > dipsFrom) dips += rx[3].status() != Status::Receiving && rx[3].status() != Status::Gaps;
+            if (now() > dipsFrom && rx[3].status() != Status::Receiving && rx[3].status() != Status::Gaps && !dips++) firstDip = now();
         }
     };
     const auto shown = [&](int i) { std::string s; for (double t : resets[i]) s += " " + std::to_string(t).substr(0, 4); return s.empty() ? std::string(" none") : s; };
@@ -96,6 +106,7 @@ int main()
     CHECK(lateFound > 0 && playing(5) && resets[5].empty());
     run(45); CHECK(flaps == 3 && playing(6) && resets[6].empty());
     for (int i = 0; i < N; ++i) printf("  %-7s fresh connections at%s s\n", names[i], shown(i).c_str());
+    printf("  %d dips of Leaves, the first at %.2f s. This loop was at most %.0f ms late, at %.2f s\n", dips, firstDip, latest, latestAt);
     printf("  Late was found at %.1f s and sent 2 s later\n", lateFound);
     for (auto &r : rx) r.stop();
     puts(bad ? "recovery test FAILED" : "recovery test passed"); return bad;
