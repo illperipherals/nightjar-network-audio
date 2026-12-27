@@ -71,3 +71,22 @@ The panel is a Custom Resources overlay for **one** version of Maschine.
 6. **Save your project**, then press RELOAD. A script error during loading can crash Maschine.
 
 Other panels in the same Custom folder keep working. If an installer for other instruments runs later and the PANEL button of Nightjar is gone, copy the Custom folder from the card, run `make_overlay.py` on it again, and copy it back.
+
+## The web installer
+
+`installer/` is a page that puts the plug-ins, the front panels and the network mixer on the SD card from Chrome or Edge, and the script for Live in the User Library. Other browsers get a ZIP to copy over. Here the panels run as a mod of the [mod loader](https://github.com/illperipherals/maschine-mod-loader), so they change none of the three files above. An older panel made with `make_overlay.py` is taken out first.
+
+It is built for one release, from the released plug-ins and a checkout of the same tag:
+
+```bash
+git worktree add ../nightjar-0.7.0 v0.7.0
+git clone https://github.com/illperipherals/maschine-mod-loader ../maschine-mod-loader
+git -C ../maschine-mod-loader checkout "$(cat installer/loader-commit.txt)"
+python3 installer/build.py nightjar-send-receive-0.7.0.zip ../nightjar-0.7.0 ../maschine-mod-loader site
+```
+
+**Try it on your computer:** `python3 -m http.server --directory site 8000`, then open `http://localhost:8000` in Chrome.
+
+**Test it:** `node installer/test/run.mjs ../maschine-mod-loader` compares what it writes with the loader's `modtool.py`, on made-up cards. `node installer/test/browser.cjs site` runs the page in Chromium and needs Playwright.
+
+**Publish it:** in the repository's settings, under Pages, choose GitHub Actions as the source once. Then run the workflow "Publish the installer" with the tag of a release. Nothing is published without that. For a later version of the loader, change `installer/loader-commit.txt`.
