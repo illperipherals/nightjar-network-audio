@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: Apache-2.0
+------------------------------------------------------------------------------------------------------------------------
+-- Hands the colours of the sounds to the Sends, which tell them to a script in Live (plugins/linksend/SoundColor.h).
+-- A plug-in doesn't know the sound it is on, so they go through a file with a line "RRGGBB channel" for each Send.
+-- Only the mixer page finds the Sends, so the file is as new as the last look at the mixer.
+------------------------------------------------------------------------------------------------------------------------
+
+NightjarSoundColors = {}
+
+NightjarSoundColors.trace = function() end      -- the loader's log, set by mod.lua
+
+local FILE = "/run/media/mmcblk0p1/Native Instruments/Nightjar Colors.txt"
+
+-- The 16 colours of Maschine's palette for sounds and groups, as the page's bars show them. 0 is white, for no colour
+local PALETTE = {
+    "FF2D29", "FF652E", "FC8D0D", "FFD900", "FFFF00", "99FF00", "40FF40", "00E899", "00E8E9", "00C9FF", "3A88FF", "7763FF",
+    "AE5EFF", "DB4EFF", "FF40EF", "FF3372",
+}
+
+-- Takes a list of {channel, colour index} and writes it, when it is the same twice in a row and not what the file has
+function NightjarSoundColors.update(Channels)
+
+    local Lines = {}
+    for _, Channel in ipairs(Channels) do
+        local Name, Color = string.gsub(Channel[1], "%c", " "), PALETTE[Channel[2]]
+        if Name ~= "" and Color then
+            Lines[#Lines + 1] = Color.." "..Name.."\n"
+        end
+    end
+    table.sort(Lines)
+    local Text = table.concat(Lines).."end\n"
+    local Same = Text == NightjarSoundColors.Seen
+    NightjarSoundColors.Seen = Text
+    if not Same or Text == NightjarSoundColors.Written then
+        return
+    end
+    NightjarSoundColors.Written = Text      -- also when it fails: once is enough for the log
+    local Ok, Error = pcall(function()
+        local File = assert(io.open(FILE, "w"))
+        File:write(Text)
+        File:close()
+    end)
+    NightjarSoundColors.trace(Ok and "mixer wrote the colors of "..#Lines.." channels" or "color file: "..tostring(Error))
+
+end

@@ -17,6 +17,7 @@ require "Scripts/Shared/Components/ScreenMaschine"
 require "Scripts/Shared/Helpers/LedHelper"
 require "Scripts/Shared/Helpers/MaschineHelper"
 require "Scripts/Mods/nightjar-mixer/SendGroup"
+require "Scripts/Mods/nightjar-mixer/SoundColors"
 
 local class = require 'Scripts/Shared/Helpers/classy'
 NightjarMixerPage = class( 'NightjarMixerPage', PageMaschine )
@@ -28,6 +29,7 @@ local COLUMNS = 8
 local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
 local METER_TICKS = 3
 local FLOW_TICKS = 6
+local COLOR_TICKS = 50
 local PULSE_TICKS = 50          -- a lamp that waits is lit for half of this
 
 local ATTR_LOOK = NI.UTILS.Symbol("look")
@@ -59,7 +61,8 @@ local FLOWS = { Sending = true, Receiving = true, Gaps = true }
 
 -- By the plug-in's name without anything but letters: its label, and where its parameters are, {page, index} from 0
 local KINDS = {
-    nightjarsend = { Label = "SEND", Look = "send", Enable = {0, 0}, Level = {0, 1}, Status = {0, 2} },
+    nightjarsend = { Label = "SEND", Look = "send", Enable = {0, 0}, Level = {0, 1}, Status = {0, 2},
+                     Name = {0, 4}, Sound = {1, 3} },
     nightjarreceive = { Label = "RECEIVE", Look = "receive", Enable = {0, 0}, Level = {0, 1}, Status = {0, 5} },
 }
 
@@ -264,6 +267,25 @@ function NightjarMixerPage:setupScreen()
         end
         self.Strips[Column] = Strip
     end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The channel and the colour of each Send that is on. The master has no colour
+function NightjarMixerPage:getColors()
+
+    local Channels = {}
+    for _, Place in ipairs(self.Places) do
+        local Kind, Module, Object = lookUp(Place)
+        if Kind and Kind.Name and Place.Group and isOn(getParam(Kind, Module, "Enable")) then
+            local Sound = getText(getParam(Kind, Module, "Sound"))      -- a Send before 0.6.0 has none
+            local Channel = Sound ~= "" and Sound ~= "Off" and Sound or getText(getParam(Kind, Module, "Name"))
+            local _, _, Color = getWhere(Place, Object)
+            Channels[#Channels + 1] = { Channel, Color }
+        end
+    end
+    return Channels
 
 end
 
@@ -578,6 +600,9 @@ function NightjarMixerPage:onControllerTimer()
                 if not NightjarSendGroup.Run then       -- it adds one after the other, and the log takes only 200 lines
                     self:logPlaces()
                 end
+            end
+            if self.Searched and self.Ticks % COLOR_TICKS == 0 and not NightjarSendGroup.Run then
+                NightjarSoundColors.update(self:getColors())
             end
             self:refresh()
         else

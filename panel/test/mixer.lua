@@ -34,6 +34,7 @@ local leds; LEDHelper={updateLeftRightLEDsWithParameters=function(_,n,i) leds=n.
 package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
 for _,m in ipairs{"Pages/PageMaschine","Components/ScreenMaschine","Helpers/MaschineHelper","Helpers/LedHelper"} do package.preload["Scripts/Shared/"..m]=function() return true end end
 package.preload["Scripts/Mods/nightjar-mixer/SendGroup"]=function() dofile((arg[1]:gsub("[^/]*$","SendGroup.lua"))) return true end   -- sendgroup.lua tests what it does
+package.preload["Scripts/Mods/nightjar-mixer/SoundColors"]=function() dofile((arg[1]:gsub("[^/]*$","SoundColors.lua"))) return true end
 local H={}; H.__index=H; function H:update() end
 PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler=setmetatable({Parameters={}},H) end,onShow=function()end,updateParameters=function(s) s.ParameterHandler:update() end}
 ScreenMaschine=function() local s={ScreenLeft=w(),ScreenRight=w(),ScreenButton={},addParameterBar=function()end,addScreenButtonBar=function()end} for i=1,8 do s.ScreenButton[i]=w() end return s end
@@ -55,6 +56,11 @@ do local get=kick.getDisplayName; local function lines(n) kick.getDisplayName=fu
 for n,want in pairs{["Snare"]="Snare",[""]="",["Drums[98] ANT 1 Slice 1"]="Drums[98] ANT 1|Slice 1",["Guitar[71] Gm Resonate"]="Guitar[71] Gm|Resonate",["Drums[98] ANT 1 Slice 16"]="Drums[98] ANT 1|Slice 16"} do assert(lines(n)==want,lines(n)) end
 local a,c=lines(("\195\164"):rep(20)):match("^(.*)|(.*)$"); assert(#a%2==0 and a..c==("\195\164"):rep(20) and #a>16); assert(lines("Verylongnamewithoutspaces"):gsub("|","")=="Verylongnamewithoutspaces")
 kick.getDisplayName=get; tick(6); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00") end
+-- the colours of the Sends that are on go into a file, once they hold still, and only when they change
+do local files,open={},io.open; io.open=function(path,mode) assert(path=="/run/media/mmcblk0p1/Native Instruments/Nightjar Colors.txt" and mode=="w"); return {write=function(_,t) files[#files+1]=t end,close=function() end} end
+local ps=kick.slots[2].params; for i=4,12 do ps[i]=param("p"..i,0,function() return ({[5]="Drums",[12]="Drums[98] ANT 1\nSlice 1"})[i] or "" end) end
+NightjarSoundColors.Written=nil; tick(200); assert(#files==1 and files[1]=="FFFF00 Drums[98] ANT 1 Slice 1\nend\n" or error(files[1])); ps[12].text=function() return "Off" end; tick(200); assert(#files==2 and files[2]=="FFFF00 Drums\nend\n" or error(files[2]))
+ps[1].value=0; tick(200); assert(#files==3 and files[3]=="end\n"); io.open=function() return nil,"no card" end; ps[1].value=1; tick(200); assert(not p.Failed); io.open=open; for i=12,4,-1 do ps[i]=nil end; tick(6) end
 -- arrows run only while audio flows, meters follow the sound of each strip
 local function runs(k,i) local f={} for _=1,60 do p:onControllerTimer() f[part(k,i).frame]=true end local n=0 for _ in pairs(f) do n=n+1 end return n end
 assert(runs("Flow",1)==4 and runs("Flow",3)==1 and part("Flow",3).frame=="f0" and runs("Lamp",1)==1 and part("Lamp",1).frame=="f2")

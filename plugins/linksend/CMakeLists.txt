@@ -9,6 +9,7 @@ ConfigureAbletonLink(${LINK_DIR})
 
 lab_add_plugin(NightjarSend VERSION 0.6.0
     LinkSender.cpp
+    SoundColor.cpp
     StemRecorder.cpp
     LinkSendPlugin.cpp)
 target_link_libraries(NightjarSend PRIVATE Ableton::Link ${CMAKE_DL_LIBS})

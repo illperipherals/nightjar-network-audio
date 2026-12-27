@@ -335,7 +335,7 @@ void LinkSender::run()
     normalPriority();
     pthread_setname_np(pthread_self(), "nightjar-send");
     int tempoWait = 0;
-    auto nextReport = std::chrono::steady_clock::now();
+    auto nextReport = std::chrono::steady_clock::now(), nextColor = nextReport;
 
     std::unique_lock<std::mutex> lock(mutex_);
     while (!quit_) {
@@ -360,6 +360,10 @@ void LinkSender::run()
                 if (std::chrono::steady_clock::now() >= nextReport) {
                     report();
                     nextReport += 1s;
+                }
+                if (colors_ && std::chrono::steady_clock::now() >= nextColor) {
+                    colors_->tell(owned_->name);
+                    nextColor = std::chrono::steady_clock::now() + ColorTeller::kEvery;
                 }
             }
         } catch (const std::exception &error) {

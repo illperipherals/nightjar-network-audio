@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What all Sends of the process share to record their stems together.
+// What all Sends of the process share: the recorder of their stems, and the colors of their sounds.
 #pragma once
 
+#include "SoundColor.h"
 #include "StemRecorder.h"
 
 #include <atomic>
@@ -74,6 +75,7 @@ struct Stems
 {
     StemClock clock;
     StemRecorder recorder{options()};
+    std::shared_ptr<ColorTeller> colors = std::make_shared<ColorTeller>(beside("Nightjar Colors.txt"));
 
     /// Not real-time. The first Send creates it, and the last one to let go ends it.
     static std::shared_ptr<Stems> get()
@@ -90,15 +92,17 @@ struct Stems
         stems.reset();
     }
 
-    /// The plug-in runs from <card>/Native Instruments/VST: the takes go beside that folder.
-    static std::string folder()
+    /// The plug-in runs from <card>/Native Instruments/VST: the takes and the files of the scripts are
+    /// beside that folder.
+    static std::string folder() { return beside("Nightjar Stems"); }
+    static std::string beside(const char *name)
     {
         Dl_info info{};
-        if (!dladdr(reinterpret_cast<void *>(&Stems::folder), &info) || !info.dli_fname)
+        if (!dladdr(reinterpret_cast<void *>(&Stems::beside), &info) || !info.dli_fname)
             return {};
         const std::string path = info.dli_fname;
         const auto at = path.rfind("/VST/");
-        return at == std::string::npos ? std::string() : path.substr(0, at) + "/Nightjar Stems";
+        return at == std::string::npos ? std::string() : path.substr(0, at) + "/" + name;
     }
 
 private:

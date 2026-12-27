@@ -19,30 +19,30 @@ catching() { "${CXX[@]}" -std=c++20 linkreceive/test/catch_test.cpp -o "$OUT/cat
 counts() { "${CXX[@]}" -std=c++20 linkreceive/test/count_test.cpp -o "$OUT/counts"; "$OUT/counts"; }
 watch() { "${CXX[@]}" -std=c++20 linkshared/test/watch_test.cpp -o "$OUT/watch"; "$OUT/watch"; }
 feature() {
-    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/feature_test.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp -o "$OUT/feature"
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/feature_test.cpp linksend/{LinkSender,SoundColor}.cpp linkreceive/LinkReceiver.cpp -o "$OUT/feature"
     "$OUT/feature" 2> "$OUT/feature.log"
 }
 guard() { "${CXX[@]}" -std=c++20 -dynamiclib "$REPO/tests/mac/realtime_guard.cpp" -install_name "$OUT/guard.dylib" -o "$OUT/guard.dylib"; }
 # SANITIZE=thread or address: with that checker instead of the guard
 safety() {
     if [ -n "${SANITIZE:-}" ]; then
-        "${CXX[@]}" -std=c++20 "${NET[@]}" -fsanitize="$SANITIZE" -DWITHOUT_GUARD linkreceive/test/safety_test.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp -o "$OUT/safety_$SANITIZE"
+        "${CXX[@]}" -std=c++20 "${NET[@]}" -fsanitize="$SANITIZE" -DWITHOUT_GUARD linkreceive/test/safety_test.cpp linksend/{LinkSender,SoundColor}.cpp linkreceive/LinkReceiver.cpp -o "$OUT/safety_$SANITIZE"
         "$OUT/safety_$SANITIZE" 2> "$OUT/safety_$SANITIZE.log"; return
     fi
     guard
-    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/safety_test.cpp linksend/LinkSender.cpp linkreceive/LinkReceiver.cpp "$OUT/guard.dylib" -o "$OUT/safety"
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/safety_test.cpp linksend/{LinkSender,SoundColor}.cpp linkreceive/LinkReceiver.cpp "$OUT/guard.dylib" -o "$OUT/safety"
     "$OUT/safety" 2> "$OUT/safety.log"
 }
 recovery() {
     "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/recovery_test.cpp linkreceive/LinkReceiver.cpp -o "$OUT/recovery"
     "$OUT/recovery" 2> "$OUT/recovery.log"
 }
-stems() { "${CXX[@]}" -std=c++20 linksend/test/stem_test.cpp linksend/StemRecorder.cpp -o "$OUT/stems"; "$OUT/stems"; }
+stems() { "${CXX[@]}" -std=c++20 linksend/test/stem_test.cpp linksend/{StemRecorder,SoundColor}.cpp -o "$OUT/stems"; "$OUT/stems"; }
 names() {
-    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/name_test.cpp linksend/LinkSender.cpp -o "$OUT/names"; "$OUT/names" 2> "$OUT/names.log"
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/name_test.cpp linksend/{LinkSender,SoundColor}.cpp -o "$OUT/names"; "$OUT/names" 2> "$OUT/names.log"
 }
 many() {
-    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/many_test.cpp linksend/LinkSender.cpp -o "$OUT/many"; "$OUT/many" 2> "$OUT/many.log"
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/many_test.cpp linksend/{LinkSender,SoundColor}.cpp -o "$OUT/many"; "$OUT/many" 2> "$OUT/many.log"
 }
 plugin() {
     local V=$WORK/vst3sdk N=$WORK/ni/common
@@ -59,7 +59,7 @@ plugin() {
         public.sdk/source/vst/hosting/{eventlist,hostclasses,parameterchanges,pluginterfacesupport}.cpp public.sdk/source/vst/utility/stringconvert.cpp) |
         xargs -P 4 -n 1 bash -c 'o=$OUT/vst/$(basename "$1" .cpp).o; [ -f "$o" ] || xcrun clang++ -isysroot "$SDK" -std=c++20 -O1 -DRELEASE=1 -w -I"$V" -c "$V/$1" -o "$o"' _
     "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.6.0"' -framework CoreFoundation \
-        linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linksend/StemRecorder.cpp linkreceive/LinkReceiver.cpp \
+        linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linksend/{StemRecorder,SoundColor}.cpp linkreceive/LinkReceiver.cpp \
         "$N"/vst/{ParamEffect,ParamTable,State}.cpp "$OUT"/vst/*.o "$OUT/guard.dylib" -o "$OUT/plugin"
     mkdir -p "$OUT/names-from/VST"; cp "$OUT/plugin" "$OUT/names-from/VST/"   # the Send looks for a sound's name beside a folder VST
     "$OUT/names-from/VST/plugin" 2> "$OUT/plugin.log"

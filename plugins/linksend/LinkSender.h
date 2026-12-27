@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include "SoundColor.h"
+
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -77,6 +79,8 @@ public:
     LinkSender(const LinkSender &) = delete;
     LinkSender &operator=(const LinkSender &) = delete;
 
+    /// Not real-time, and before start(). Without one, no colors are told.
+    void setColors(std::shared_ptr<ColorTeller> colors) { colors_ = std::move(colors); }
     void start();   // not real-time. Starts the worker once; later calls do nothing
     void stop();    // not real-time. Ends the stream and joins the worker
 
@@ -103,6 +107,7 @@ private:
     void rename();
     void updateStatus();
 
+    std::shared_ptr<ColorTeller> colors_;
     std::thread worker_;
     std::mutex mutex_;
     std::condition_variable wake_;
