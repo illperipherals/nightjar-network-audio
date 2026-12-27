@@ -343,7 +343,7 @@ The bar on the right, **SOUND OUTPUT**, **GROUP OUTPUT** or **MASTER OUTPUT**, s
 
 The **Stems** lamp on Send's second page is white for Ready, red for Recording, yellow for Saving and green for Saved. Orange means that it can't record: No card, Can't write or Card full.
 
-The panel, thumbnail and name are a separate add-on for **Custom Resources** on Maschine 3.7.3. [Building](BUILDING.md) says how to make it. The plug-ins work without it. After a Maschine update, the add-on has to be made again for the new version.
+The panel, thumbnail and name are a separate add-on for **Custom Resources** on Maschine 3.7.3. The [web installer](https://illperipherals.github.io/nightjar-network-audio/) puts it on your card. [Building](BUILDING.md) says how to make it yourself. The plug-ins work without it. After a Maschine update, the add-on has to be made again for the new version.
 
 ## Use with Ableton Live
 
@@ -368,7 +368,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 *New in 0.7.0. Tried on a Maschine+ with five tracks in Live on a Mac; Windows is untested.* A track in Live takes the colour of the sound that it listens to. You need Send and the [network mixer](#install-the-network-mixer) from 0.7.0 or later, and a script for Live.
 
-**Install the script**
+**Install the script** with the [web installer](https://illperipherals.github.io/nightjar-network-audio/) (then go on with step 2), or by hand:
 1. Download `nightjar-live-0.7.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases) and unzip it. Copy the folder `Nightjar` in it to `Remote Scripts` in Live's User Library, and keep its name. It is the same as `live/Nightjar` in the source. Make that folder if it isn't there.
    - Mac: `~/Music/Ableton/User Library/Remote Scripts`
    - Windows: `Documents\Ableton\User Library\Remote Scripts`
@@ -435,6 +435,8 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 
 **Unlock first.** Plug-ins from others need an unlocked Maschine+ (Settings > SYSTEM > ADVANCED). Its unlock page warns that changes to the system are not supported and may void the warranty.
 
+**The easy way:** open the [web installer](https://illperipherals.github.io/nightjar-network-audio/) in Chrome or Edge on a computer. It puts the plug-ins, the front panels and the network mixer on the SD card, updates and removes them, and backs up what it replaces. It also installs the [script for Live](#the-colours-of-your-sounds-in-live). Nothing on your card is uploaded. It has been tried on one card, from a Mac; Windows is untested. The rest of this section is for doing it by hand.
+
 **Install:** copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card. [For testers](TESTERS.md#open-the-sd-card-on-your-computer) says how to open the card on a computer. Then go to Settings > SYSTEM > ADVANCED > VST and press RESCAN.
 
 **Update:** open a project that doesn't use the plug-ins, replace the files, then press RESCAN.
@@ -443,7 +445,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 
 ### Install the network mixer
 
-The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. You need `nightjar-mixer-0.7.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
+The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. The [web installer](https://illperipherals.github.io/nightjar-network-audio/) does all of this for you. By hand, you need `nightjar-mixer-0.7.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
 
 1. On the Maschine+, press EXPORT once in Settings > SYSTEM > ADVANCED > Custom Resources.
 2. Connect the card, and make a copy of `Native Instruments/Maschine Resources/Custom`.

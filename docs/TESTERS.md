@@ -25,12 +25,14 @@ Thank you for trying Nightjar Send and Nightjar Receive. They carry audio betwee
 
 ## Install
 
+**The easy way:** open the [web installer](https://illperipherals.github.io/nightjar-network-audio/) in Chrome or Edge and follow it. It has been tried on one card, from a Mac, so tell us how it goes, above all on Windows. By hand:
+
 1. Download `nightjar-send-receive-` with the version number, a `.zip` file, from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases) and unzip it.
 2. [Open the SD card](#open-the-sd-card-on-your-computer), and copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST`. If there is no `VST` folder, create it. Then eject the card and press DISCONNECT.
 3. On the Maschine+, go to Settings > SYSTEM > ADVANCED > VST, switch it on and press RESCAN.
 4. LIST should now show both, from the vendor Nightjar Solutions.
 
-The front panels in the pictures are not part of the download. Without them you use the plug-ins' normal pages, and everything works the same. The [network mixer](USER-GUIDE.md#install-the-network-mixer) and the [colours in Live](USER-GUIDE.md#the-colours-of-your-sounds-in-live) are downloads of their own, and you can add them later.
+The front panels in the pictures are not part of the download; the web installer has them. Without them you use the plug-ins' normal pages, and everything works the same. The [network mixer](USER-GUIDE.md#install-the-network-mixer) and the [colours in Live](USER-GUIDE.md#the-colours-of-your-sounds-in-live) are downloads of their own, and you can add them later.
 
 ## What to try
 
