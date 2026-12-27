@@ -87,13 +87,13 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ### More buttons with SHIFT
 
-*Not released yet, and not tried on a Maschine+.* Hold **SHIFT** in the mixer, and the first five buttons above the screen do this:
+*Not released yet. Tried briefly on a Maschine+.* Hold **SHIFT** in the mixer, and the first five buttons above the screen do this:
 
 | Button | What it does |
 |---|---|
 | SEND A1 | Puts a Send on every sound of the Group: see [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel) |
 | ALL OFF, ALL ON | Switches every Send in the project off or on, also the ones on other pages. ALL ON also switches on those that were off before |
-| REC STEMS | Starts to [record stems](#record-stems-to-the-sd-card) with all Sends. While it records, the button shows the time and stops it |
+| REC STEMS | Starts to [record stems](#record-stems-to-the-sd-card) with all Sends, at once and also when nothing plays: then it records silence. While it records, the button shows the time and stops it |
 | TRACKS A1 | Makes a track in Live for each Send of the Group: see [Tracks in Live with one button](#tracks-in-live-with-one-button) |
 | LINK | Switches Maschine's own Link on and off, the same switch as in its settings. Lit is on. Set the tempo first, because Link can change it for everyone |
 
