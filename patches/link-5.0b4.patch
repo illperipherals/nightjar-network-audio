@@ -56,25 +56,52 @@ index dd8e591..df45029 100644
            [this](const auto e)
            {
 diff --git a/include/ableton/link_audio/Receivers.hpp b/include/ableton/link_audio/Receivers.hpp
-index e879069..d5d60e2 100644
+index e879069..33f93fd 100644
 --- a/include/ableton/link_audio/Receivers.hpp
 +++ b/include/ableton/link_audio/Receivers.hpp
-@@ -91,10 +91,13 @@ private:
+@@ -85,16 +85,27 @@ private:
+         std::find_if(mReceivers.begin(),
+                      mReceivers.end(),
+                      [&](auto& r) { return r.request.peerId == request.peerId; });
++      // Local fix: a peer that only listens has no channels, and its send handler is dropped
++      // when a channel of any peer leaves, until its next announcement. A request in between
++      // silenced its stream until the request after that. Keep the handler it had.
++      auto sendHandler = mGetSender->forPeer(request.peerId);
+       if (it != mReceivers.end())
+       {
++        if (!sendHandler)
++        {
++          sendHandler = it->sendHandler;
++        }
+         mReceivers.erase(it);
        }
  
        const auto now = mPruneTimer.now();
 -      const auto clampedTtl = (std::min)(ttl, v1::kMaxTtl);
+-      auto receiver = Receiver{mGetSender->forPeer(request.peerId),
 +      // Local fix: peers ask again only when their ttl (5 s) is over, so one lost request
 +      // silenced the stream for seconds. Keep every receiver for the longest ttl. One that
 +      // leaves says so with a stop request.
 +      static_cast<void>(ttl);
-       auto receiver = Receiver{mGetSender->forPeer(request.peerId),
++      auto receiver = Receiver{std::move(sendHandler),
                                 request,
 -                               now + std::chrono::seconds(clampedTtl)};
 +                               now + std::chrono::seconds(v1::kMaxTtl)};
  
        mReceivers.insert(upper_bound(mReceivers.begin(),
                                      mReceivers.end(),
+@@ -154,6 +165,11 @@ private:
+     {
+       for (auto& receiver : mReceivers)
+       {
++        // Local fix: the first request can come before the peer is known
++        if (!receiver.sendHandler)
++        {
++          receiver.sendHandler = mGetSender->forPeer(receiver.request.peerId);
++        }
+         if (auto& sendHandler = receiver.sendHandler)
+         {
+           (*sendHandler)(pData, numBytes);
 diff --git a/include/ableton/link_audio/SourceProcessor.hpp b/include/ableton/link_audio/SourceProcessor.hpp
 index cee242b..3a206fb 100644
 --- a/include/ableton/link_audio/SourceProcessor.hpp
@@ -117,11 +144,40 @@ index 5073a7f..c0671d0 100644
      }
      else
      {
+diff --git a/include/ableton/platforms/asio/Context.hpp b/include/ableton/platforms/asio/Context.hpp
+index ba20f4d..b1b5ed7 100644
+--- a/include/ableton/platforms/asio/Context.hpp
++++ b/include/ableton/platforms/asio/Context.hpp
+@@ -137,7 +137,14 @@ public:
+                                : Socket<BufferSize>{*mpService, ::asio::ip::udp::v6()};
+     socket.mpImpl->mSocket.set_option(
+       ::asio::ip::multicast::enable_loopback(addr.is_loopback()));
+-    socket.mpImpl->mSocket.set_option(::asio::ip::udp::socket::reuse_address(true));
++    // Local fix: with this option Linux can choose a port that another such socket on this
++    // computer has already. Only one of the two then gets the messages. It is of use only
++    // for a port that was asked for.
++    if (port != 0)
++    {
++      socket.mpImpl->mSocket.set_option(
++        ::asio::ip::udp::socket::reuse_address(true));
++    }
+     if (addr.is_v4())
+     {
+       socket.mpImpl->mSocket.set_option(
 diff --git a/src/ableton/link_audio/tst_MainProcessor.cpp b/src/ableton/link_audio/tst_MainProcessor.cpp
-index 8e360f6..9cdfb9f 100644
+index 8e360f6..573829e 100644
 --- a/src/ableton/link_audio/tst_MainProcessor.cpp
 +++ b/src/ableton/link_audio/tst_MainProcessor.cpp
-@@ -131,6 +131,24 @@ TEST_CASE("MainProcessor")
+@@ -54,6 +54,8 @@ TEST_CASE("MainProcessor")
+       return SendHandler{[this](const uint8_t*, size_t) { ++numSends; }};
+     }
+ 
++    std::optional<SendHandler> forPeer(const Id& id) { return forChannel(id); }
++
+     size_t numSends = 0;
+   };
+ 
+@@ -131,6 +133,24 @@ TEST_CASE("MainProcessor")
      CHECK(channelsChanged.numCalls >= 1);
    }
  
@@ -146,7 +202,7 @@ index 8e360f6..9cdfb9f 100644
    SECTION("Source removed when API releases shared_ptr")
    {
      size_t numCallbacks = 0;
-@@ -165,7 +183,7 @@ TEST_CASE("MainProcessor")
+@@ -165,7 +185,7 @@ TEST_CASE("MainProcessor")
  
      // Release the shared_ptr to the source that would be held by the API
      pSource.reset();
@@ -156,10 +212,10 @@ index 8e360f6..9cdfb9f 100644
      processor.receiveAudioBuffer(payloadBegin, endIt);
  
 diff --git a/src/ableton/link_audio/tst_Receivers.cpp b/src/ableton/link_audio/tst_Receivers.cpp
-index cd6f820..77ddb1c 100644
+index cd6f820..51e0e70 100644
 --- a/src/ableton/link_audio/tst_Receivers.cpp
 +++ b/src/ableton/link_audio/tst_Receivers.cpp
-@@ -110,6 +110,16 @@ TEST_CASE("Receivers")
+@@ -110,6 +110,40 @@ TEST_CASE("Receivers")
      }
    }
  
@@ -171,6 +227,30 @@ index cd6f820..77ddb1c 100644
 +    CHECK(!receivers.empty());
 +    io.advanceTime(std::chrono::seconds(3));
 +    CHECK(receivers.empty());
++  }
++
++  SECTION("RequestWithoutHandlerKeepsTheOneBefore")
++  {
++    getSender.mSendHandlers[id1] = SendHandler{id};
++    receivers.receiveChannelRequest(ChannelRequest{id1, id}, 10);
++    getSender.mSendHandlers.clear(); // a channel of another peer left
++    receivers.receiveChannelRequest(ChannelRequest{id1, id}, 10);
++    numSendCalls = 0;
++    receivers(nullptr, 0);
++    CHECK(1 == numSendCalls);
++    numSendCalls = 0;
++  }
++
++  SECTION("RequestBeforeThePeerIsKnown")
++  {
++    numSendCalls = 0;
++    receivers.receiveChannelRequest(ChannelRequest{id1, id}, 10);
++    receivers(nullptr, 0);
++    CHECK(0 == numSendCalls);
++    getSender.mSendHandlers[id1] = SendHandler{id};
++    receivers(nullptr, 0);
++    CHECK(1 == numSendCalls);
++    numSendCalls = 0;
 +  }
 +
    SECTION("TtlIsClamped")
@@ -227,3 +307,44 @@ index c2451b4..0f38750 100644
    SECTION("SawLinkAudioEndpointRemovesReceiver")
    {
      messenger.sawLinkAudioEndpoint(peerId, peerEndpoint);
+diff --git a/src/ableton/platforms/asio/tst_Socket.cpp b/src/ableton/platforms/asio/tst_Socket.cpp
+index 74fb1a0..607a07f 100644
+--- a/src/ableton/platforms/asio/tst_Socket.cpp
++++ b/src/ableton/platforms/asio/tst_Socket.cpp
+@@ -17,10 +17,12 @@
+  *  please contact <link-devs@ableton.com>.
+  */
+ 
++#include <ableton/platforms/Config.hpp>
+ #include <ableton/platforms/asio/Socket.hpp>
+ #include <ableton/test/CatchWrapper.hpp>
+ #include <array>
+ #include <chrono>
++#include <set>
+ #include <vector>
+ 
+ namespace ableton
+@@ -111,6 +113,23 @@ TEST_CASE("Socket")
+   }
+ }
+ 
++TEST_CASE("UnicastSocketsHavePortsOfTheirOwn")
++{
++  link::platform::IoContext io;
++  for (int round = 0; round < 40; ++round)
++  {
++    std::vector<TestSocket> sockets;
++    std::set<uint16_t> ports;
++    for (int i = 0; i < 100; ++i)
++    {
++      sockets.push_back(io.openUnicastSocket<kMaxPacketSize>(
++        discovery::IpAddress{::asio::ip::address_v4::loopback()}));
++      ports.insert(sockets.back().endpoint().port());
++    }
++    REQUIRE(sockets.size() == ports.size());
++  }
++}
++
+ } // namespace asio
+ } // namespace platforms
+ } // namespace ableton
