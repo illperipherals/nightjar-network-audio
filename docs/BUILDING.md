@@ -89,4 +89,4 @@ python3 installer/build.py nightjar-send-receive-0.7.0.zip ../nightjar-0.7.0 ../
 
 **Test it:** `node installer/test/run.mjs ../maschine-mod-loader` compares what it writes with the loader's `modtool.py`, on made-up cards. `node installer/test/browser.cjs site` runs the page in Chromium and needs Playwright.
 
-**Publish it:** in the repository's settings, under Pages, choose GitHub Actions as the source once. Then run the workflow "Publish the installer" with the tag of a release. Nothing is published without that. For a later version of the loader, change `installer/loader-commit.txt`.
+**Publish it:** after each release, run the workflow "Publish the installer" with its tag. Until then the page goes on installing the release before it. Nothing is published without that. (In a fork, first choose GitHub Actions as the source under Settings > Pages.) For a later version of the loader, change `installer/loader-commit.txt`.
