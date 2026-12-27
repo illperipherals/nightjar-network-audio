@@ -6,7 +6,7 @@
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
 NET=(-DLINK_PLATFORM_MACOSX=1 -Wno-multichar -isystem "$REPO/tests/mac/local-only" -isystem "$LINK/include" -isystem "$LINK/modules/asio-standalone/asio/include")
-CXX=(xcrun clang++ -isysroot "$SDK" -O1 -g)
+CXX=(xcrun clang++ -isysroot "$SDK" -O1 -g -Dfdatasync=fsync)   # a Mac has no fdatasync
 # Two differences between macOS and Linux: the thread name call, and priority 0, which is normal on Linux and the
 # lowest on a Mac. "Test Send" keeps the tests apart from a real Send.
 cd "$OUT/src"
@@ -58,7 +58,7 @@ plugin() {
         public.sdk/source/vst/{vstinitiids,vstbus,vstparameters,vstcomponent,vstcomponentbase,vstaudioeffect,vstsinglecomponenteffect}.cpp \
         public.sdk/source/vst/hosting/{eventlist,hostclasses,parameterchanges,pluginterfacesupport}.cpp public.sdk/source/vst/utility/stringconvert.cpp) |
         xargs -P 4 -n 1 bash -c 'o=$OUT/vst/$(basename "$1" .cpp).o; [ -f "$o" ] || xcrun clang++ -isysroot "$SDK" -std=c++20 -O1 -DRELEASE=1 -w -I"$V" -c "$V/$1" -o "$o"' _
-    "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.5.6"' -framework CoreFoundation \
+    "${CXX[@]}" -std=c++20 -w "${NET[@]}" -DRELEASE=1 -I"$V" -I"$N" -DLAB_PLUGIN_VERSION='"0.6.0"' -framework CoreFoundation \
         linkreceive/test/plugin_test{,_send,_receive}.cpp linksend/LinkSender.cpp linksend/StemRecorder.cpp linkreceive/LinkReceiver.cpp \
         "$N"/vst/{ParamEffect,ParamTable,State}.cpp "$OUT"/vst/*.o "$OUT/guard.dylib" -o "$OUT/plugin"
     mkdir -p "$OUT/names-from/VST"; cp "$OUT/plugin" "$OUT/names-from/VST/"   # the Send looks for a sound's name beside a folder VST

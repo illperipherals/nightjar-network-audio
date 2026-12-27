@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.5.6, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.6.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -11,7 +11,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 > **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
 
-**Newer than 0.5.6:** [the network mixer](#the-network-mixer), [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel), [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop), with their settings and panel pages, are not in the 0.5.6 download. They are planned for the next version. Everything else here applies to 0.5.6 too.
+**New in 0.6.0:** [the network mixer](#the-network-mixer), [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel), [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop). They have been tried only briefly on a Maschine+. In a project saved with an older version, remove the plug-in from the sound and add it again to see the new settings.
 
 **In this guide:** [Send a sound](#send-a-sound) · [Network mixer](#the-network-mixer) · [Send a Group](#send-a-whole-group-each-drum-on-its-own-channel) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
 
@@ -59,7 +59,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ## The network mixer
 
-*New, after 0.5.6. Tried on a Maschine+ with up to 16 Sends in one Group.* One page with every Nightjar Send and Receive in your project: on the master, on groups and on sounds. It is an add-on of its own: see [Install the network mixer](#install-the-network-mixer).
+*New in 0.6.0. Tried on a Maschine+ with up to 16 Sends in one Group.* One page with every Nightjar Send and Receive in your project: on the master, on groups and on sounds. It is an add-on of its own: see [Install the network mixer](#install-the-network-mixer).
 
 **SHIFT + MIXER** opens it, and closes it again.
 
@@ -85,7 +85,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ## Send a whole Group, each drum on its own channel
 
-*New, after 0.5.6. Tried on a Maschine+ with one kit of 16 sounds.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. For the names it needs a Send newer than 0.5.6.
+*New in 0.6.0. Tried on a Maschine+ with one kit of 16 sounds.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. For the names it needs Send 0.6.0 or later.
 
 ![Drawing of the network mixer while SHIFT is held: the first button says SEND A1, and the others are empty](images/mixer-send-group.png)
 
@@ -126,7 +126,7 @@ To stop it halfway, press the button again. The Sends that are there already sta
 
 ## Record stems to the SD card
 
-*New, after 0.5.6.* Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
+*New in 0.6.0.* Every Nightjar Send in the project can record to the SD card at the same time, each to a file of its own. It needs no computer or network, and it works with Enable off.
 
 1. Add a Send to each sound or group you want as a stem, and choose its **Channel Name**: the file is named after it.
 2. On Send's second page (the arrow buttons turn the pages, also on the front panel), turn **Record Stems** on, on any of the Sends. It starts all of them.
@@ -230,7 +230,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 ## Catch and chop
 
-*New, after 0.5.6, and tried only briefly on a Maschine+.* Receive remembers the last 21 seconds it played. **Catch** makes a loop of the last bars at once, in time, so you can keep something good after you heard it. **Chop** means playing slices of that loop from the pads. For example: Live plays a drum break, you catch one bar of it, and play its hits in a new order.
+*New in 0.6.0, and tried only briefly on a Maschine+.* Receive remembers the last 21 seconds it played. **Catch** makes a loop of the last bars at once, in time, so you can keep something good after you heard it. **Chop** means playing slices of that loop from the pads. For example: Live plays a drum break, you catch one bar of it, and play its hits in a new order.
 
 1. Turn on Maschine's Link, and let Receive play until **Loop** says Ready.
 2. On Receive's third page, choose a **Length**.
@@ -313,14 +313,14 @@ Next to the title, the panel shows the group or sound that the plug-in is on, in
 
 *Its second page: nothing lost in the last minute. Over Wi-Fi, Lost and Gaps often go up for a while.*
 
-The photos are older than the pages for stems and Catch. The next version adds **Memory** to Receive's second page, and these pages:
+The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Memory** to Receive's second page, and these pages:
 
 | Panel | Pages, with the arrow buttons |
 |---|---|
 | Send | 1: sending. 2: [stems to the SD card](#record-stems-to-the-sd-card) |
 | Receive | 1: receiving. 2: details. 3: [Catch](#catch-and-chop) |
 
-![Drawing of the second page of Send's front panel: Record Stems On, a red lamp for Stems Recording, Length 2:35](images/send-panel-stems.png)
+![Drawing of the second page of Send's front panel: Record Stems On, a red lamp for Stems Recording, Length 2:35, Sound Name Kick](images/send-panel-stems.png)
 
 *Send's stems page while it records (a drawing, not a photo).*
 
@@ -404,7 +404,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 ## Limits
 
 - On Wi-Fi, expect an occasional very short gap. In a 10-minute test there were 41, each faded so it doesn't click.
-- Each Send and Receive carries one stereo channel, 16-bit. Two of each have been tried at once; more use more CPU and Wi-Fi.
+- Each Send and Receive carries one stereo channel, 16-bit. Up to 16 Sends, for one drum kit, and two Receives have been tried at once. More use more CPU and Wi-Fi; how much CPU 16 Sends need is not measured.
 - The plug-ins follow the session's tempo and never set it. They don't send or follow Start and Stop.
 - Receive keeps one loop at a time, and forgets it when you turn Enable off or close the project.
 - With Maschine's Link also on, the Maschine+ shows up as more than one Link device. That is normal.
@@ -421,11 +421,11 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 
 ### Install the network mixer
 
-The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. You need the files of this project, the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
+The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. You need `nightjar-mixer-0.6.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
 
 1. On the Maschine+, press EXPORT once in Settings > SYSTEM > ADVANCED > Custom Resources.
 2. Connect the card, and make a copy of `Native Instruments/Maschine Resources/Custom`.
-3. Copy the folder `panel/mixer` of this project and name the copy `nightjar-mixer`. The tool needs that name.
+3. Unzip the download. It holds a folder `nightjar-mixer`. Keep that name, the tool needs it. It is the same as `panel/mixer` in the source.
 4. In the mod loader's folder, run this with the paths on your computer:
 
        python3 modtool.py install "<card>/Native Instruments/Maschine Resources/Custom/3.7.3" "<path to>/nightjar-mixer"

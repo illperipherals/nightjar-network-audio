@@ -175,8 +175,9 @@ int main()
     run(1, nullptr); rx.turn(Suggested, rx.value[Suggested]); run(.1, nullptr); CHECK(rx.value[Delay] == before);
     printf("this computer ran up to %.0f ms late, a thread of normal priority up to %.0f ms\n", worst, held.load()); printf("suggested %s, delay %s, devices %s, tempo %s, lost %s, gaps %s, reserve %s, rate %s\n", rx.text(Suggested).c_str(), rx.text(Delay).c_str(), rx.text(RDevices).c_str(), rx.text(RTempo).c_str(), rx.text(Lost).c_str(), rx.text(Gaps).c_str(), rx.text(Reserve).c_str(), rx.text(Rate).c_str());
     CHECK(rx.text(RTempo) == "120.0" && rx.text(Rate) == "48k" && rx.text(RDevices) != "0" && rx.text(Reserve) != "--" && rx.text(LeftOut).ends_with(" ms"));
-    const std::string advised = rx.text(Suggested); rx.turn(Suggested, rx.value[Suggested] + .02); rx.block();
-    CHECK(rx.text(Suggested) == advised); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
+    // the readout springs back to the suggestion. That can change by itself at any time, so compare with the one after the turn
+    const double turned = rx.value[Suggested] + .02; rx.turn(Suggested, turned); rx.block(); const std::string advised = rx.text(Suggested);
+    CHECK(std::fabs(rx.value[Suggested] - turned) > 1e-6); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
     {   // Delay's knob goes on from the suggestion, all the way down
         auto edits = [&] { return std::count(rx.knobs.edited.begin(), rx.knobs.edited.end(), ParamID(Delay)); };
         const double taken = rx.value[Delay]; CHECK(edits() == 1 && rx.knobs.edited.size() == 1 && rx.knobs.open == 0); CHECK(std::fabs(rx.knobs.at[Delay] - taken) < 1e-9);
