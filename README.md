@@ -15,6 +15,7 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 
 ## Start here
 
+- [Web installer](https://illperipherals.github.io/nightjar-network-audio/): puts everything on the SD card from Chrome or Edge
 - [User guide](docs/USER-GUIDE.md): install, use, troubleshooting
 - [Over one USB cable](docs/USB.md): a standalone Maschine+ into Live without Wi-Fi
 - [For testers](docs/TESTERS.md): what to know first, what to try, how to report
