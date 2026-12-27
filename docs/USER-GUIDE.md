@@ -413,6 +413,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 4. The tracks come one after the other at the end of the Set, in the order of the sounds.
 
 - A Send that a track listens to already gets no second one, so you can press the button again after you add sounds.
+- The new tracks are armed, so Live's record button records the whole kit. Your other tracks stay as they are.
 - The new tracks have Monitor on **In**, so you hear the kit from Live and from the Maschine+. Turn one of them down.
 - To take a track away again, delete it or use Undo in Live.
 - Live Lite allows only 8 tracks, and those of a template count too. The script stops when Live makes no more.

@@ -168,6 +168,8 @@ class Nightjar:
             if source:
                 track.input_routing_channel = source
                 track.current_monitoring_state = MONITOR_IN
+                if track.can_be_armed:
+                    track.arm = True        # ready to record; the tracks that were there stay as they are
                 self._new, self._wait = None, 0
                 self._wanted.pop(channel, None)
                 self._note = "made a track for \"%s\"" % channel

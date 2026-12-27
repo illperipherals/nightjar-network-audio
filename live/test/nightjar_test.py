@@ -95,7 +95,7 @@ assert not any(nj.parse_wish(c) for c in nj.IN_LIVE)
 
 class New(Track):
     """A track as Live makes it: it hears the input on the Mac, and offers a type's channels only once it has the type."""
-    is_foldable = False
+    is_foldable, can_be_armed, arm = False, True, False
 
     def __init__(self, ptr, types=("Ext. In", "Maschine+"), channels=("Hat", "Kick", "Snare")):
         super().__init__(ptr, "%d-Audio" % ptr, "Ext. In", "1/2")
@@ -145,7 +145,7 @@ mine = New(1); mine.name, mine.input_routing_type, mine.input_routing_channel = 
 song = Song(mine, midi)
 script = wish(song, "010300 Hat", "010101 Kick", "010202 Snare")
 assert heard(song) == [("Mine", "Snare"), ("Kick", "Kick"), ("Hat", "Hat")], heard(song)
-assert all(t.current_monitoring_state == 0 for t in song.tracks[2:]) and song.tracks[2].sets == [0xE2675A] and song.made == 2
+assert all(t.current_monitoring_state == 0 and t.arm for t in song.tracks[2:]) and not mine.arm and song.tracks[2].sets == [0xE2675A] and song.made == 2
 del song.tracks[2]                                  # a track that you delete stays away while the wish is repeated
 out.sendto(b"NIGHTJAR1 010101 Kick", ("127.0.0.1", nj.PORT)); time.sleep(.05)
 for _ in range(100): script.update_display()
