@@ -5,6 +5,8 @@
 - Both: two plug-ins on the Maschine+ can no longer be given the same network port. It was rare; one of them then found no channels or no listeners.
 - Receive: audio that it can't play no longer counts as good audio for a moment. Before, Status could show Receiving briefly and a fresh connection could come too early.
 - Tests: the recovery test now waits until its senders have found each other, and notes how late its own loop runs.
+- Network mixer: a long name has two lines. Before, its middle was cut out, so different sounds could look the same.
+- User guide: a screenshot of the mixer from a Maschine+ in place of the drawing.
 
 ## 0.6.0 (December 2026)
 - Receive: **Catch and chop.** Receive remembers the last 21 seconds. Catch loops the last 1, 2, 4 or 8 bars at once, on the bar, and goes on if the network fails. With Pads on Slices, 16 pads play slices of it. On a new third page, with **Memory** on the second. Tried briefly on a Maschine+. In a project saved with an older version the page appears after removing and adding the plug-in. Each Receive uses 8.4 MB more memory once it is on.

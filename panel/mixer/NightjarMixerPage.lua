@@ -38,10 +38,19 @@ local HEAD_HEIGHT = 35          -- Maschine's row of buttons
 local COLUMN_WIDTH = 120
 -- The parts of a strip in drawing order: style, and position from the top left of the column
 local PARTS = {
-    { "Plate", 3, 4 }, { "Name", 7, 8 }, { "Where", 10, 30 }, { "Flow", 67, 30 }, { "Fader", 11, 50 },
-    { "MeterLeft", 64, 50, "Meter" }, { "MeterRight", 86, 50, "Meter" }, { "Lamp", 8, 175 }, { "Status", 32, 175 },
+    { "Plate", 3, 4 }, { "Bar", 7, 6 }, { "Name", 9, 6 }, { "NameTop", 9, 6, "NameLine" },
+    { "NameBottom", 9, 20, "NameLine" }, { "Where", 10, 35 }, { "Flow", 67, 35 }, { "Fader", 11, 54 },
+    { "MeterLeft", 64, 54, "Meter" }, { "MeterRight", 86, 54, "Meter" }, { "Lamp", 8, 177 }, { "Status", 32, 177 },
     { "Value", 10, 202 },
 }
+local NAME_PARTS = { "Name", "NameTop", "NameBottom" }      -- a name has one line, or a top and a bottom one
+
+-- How wide a name's letters are, in hundredths of the font's size, and how many fit in a line. A script can't measure
+-- text, so these are the widths of a similar font, and the limits are set by a screenshot of the device.
+local WIDTHS = { [" "] = 28, ["."] = 28, [","] = 28, [":"] = 28, ["'"] = 19, ["-"] = 33, ["_"] = 56, ["("] = 33, [")"] = 33,
+                 ["["] = 28, ["]"] = 28, ["/"] = 28, f = 28, i = 22, j = 22, l = 22, r = 33, t = 28, m = 83, w = 72,
+                 I = 28, J = 50, M = 83, W = 94 }
+local ONE_LINE, HALF_LINE = 730, 790        -- at the sizes that design.py gives Name and NameLine
 
 -- Status to the lamp's frame: 1 waits and pulses, 2 is good, 3 a warning, 4 gaps, 5 a fault. Others are off.
 local LAMPS = { Waiting = 1, Searching = 1, Connecting = 1, Sending = 2, Receiving = 2, ["Tempo differs"] = 3,
@@ -145,6 +154,40 @@ local function getWhere(Place, Object)
 
 end
 
+local function getWidth(Text)
+
+    local Width = 0
+    for Letter in string.gmatch(Text, "[%z\1-\127\194-\244][\128-\191]*") do     -- UTF-8
+        Width = Width + (WIDTHS[Letter] or string.find(Letter, "^%u") and 70 or 56)
+    end
+    return Width
+
+end
+
+-- A name in two lines when it is too long for one: "Drums[98] ANT 1 Slice 1" is "Drums[98] ANT 1" and "Slice 1".
+-- It breaks at the last space that fits, or inside a word that is too long. Maschine cuts what still doesn't fit.
+local function splitName(Name)
+
+    if getWidth(Name) <= ONE_LINE then
+        return Name
+    end
+    local Space, Letter = nil, 1
+    for Position in string.gmatch(Name, "()[%z\1-\127\194-\244]") do
+        if Position > 1 and getWidth(string.sub(Name, 1, Position - 1)) > HALF_LINE then
+            break
+        end
+        Letter = Position
+        if Position > 1 and string.sub(Name, Position, Position) == " " then
+            Space = Position
+        end
+    end
+    if Space then
+        return string.sub(Name, 1, Space - 1), string.sub(Name, Space + 1)
+    end
+    return string.sub(Name, 1, Letter - 1), string.sub(Name, Letter)
+
+end
+
 -- The meter's frame for one channel of a sound, a group or the song
 local function getMeterFrame(Object, Channel)
 
@@ -216,7 +259,9 @@ function NightjarMixerPage:setupScreen()
             Strip[Part[1]] = Label
             self.Fixed[#self.Fixed + 1] = { Label, (Column - 1) % 4 * COLUMN_WIDTH + Part[2], Part[3] }
         end
-        NI.GUI.enableCropModeForLabel(Strip.Name)
+        for _, Part in ipairs(NAME_PARTS) do
+            NI.GUI.enableCropModeForLabel(Strip[Part])
+        end
         self.Strips[Column] = Strip
     end
 
@@ -364,10 +409,22 @@ function NightjarMixerPage:refresh()
         local Kind, Module, Object = lookUp(Place)
         local On = Kind and isOn(getParam(Kind, Module, "Enable")) or false
         for _, Part in ipairs(PARTS) do
-            show(Strip, Part[1], "Visible", Kind ~= nil)
+            if not string.find(Part[1], "^Name") then
+                show(Strip, Part[1], "Visible", Kind ~= nil)
+            end
         end
+        local Where, Name, Color, Rest
         if Kind then
-            local Where, Name, Color = getWhere(Place, Object)
+            Where, Name, Color = getWhere(Place, Object)
+            if Name ~= Strip.FullName then
+                Strip.FullName, Strip.Lines = Name, { splitName(Name) }
+            end
+            Name, Rest = Strip.Lines[1], Strip.Lines[2]
+        end
+        show(Strip, "Name", "Visible", Kind ~= nil and not Rest)
+        show(Strip, "NameTop", "Visible", Rest ~= nil)
+        show(Strip, "NameBottom", "Visible", Rest ~= nil)
+        if Kind then
             local Level, Status = getParam(Kind, Module, "Level"), getText(getParam(Kind, Module, "Status"))
             local Look = On and Kind.Look or "off"
             Strip.State, Strip.Flowing = Status, On and FLOWS[Status] or false
@@ -376,8 +433,9 @@ function NightjarMixerPage:refresh()
             for _, Part in ipairs({ "Fader", "MeterLeft", "MeterRight", "Value" }) do
                 show(Strip, Part, "Look", Look)
             end
-            show(Strip, "Name", "Text", Name)
-            show(Strip, "Name", "Color", Color)
+            show(Strip, Rest and "NameTop" or "Name", "Text", Name)
+            show(Strip, "NameBottom", "Text", Rest or "")
+            show(Strip, "Bar", "Color", Color)
             show(Strip, "Where", "Text", Where)
             show(Strip, "Status", "Text", Status)
             show(Strip, "Value", "Text", getText(Level))

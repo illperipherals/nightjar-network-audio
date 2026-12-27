@@ -21,9 +21,9 @@ local function plug(recv,on,level,status) local p={{"Enable","",on and 1 or 0},{
 NI.DATA.ModuleInfo={ID_PLUGINHOST=1} NI.DATA.SlotAlgorithms={getDisplayName=function(s) return s.name end}
 local function obj(name,color,l,r,slots,sounds) return {getChain=function() return {getSlots=function() return vec(slots) end} end,getDisplayName=function() return name end,getColorParameter=function() return {getValue=function() return color end} end,
   getLevel=function(_,c) local d=c==0 and l or r return d and 10^(d/20) or 0 end,getSounds=function() return vec(sounds or {}) end} end
-local S={ full={obj("Adder Kit",2,-9,-12,{plug(false,true,"0.0 dB","Sending")},{obj("Kick",0,-3,-3,{plug(false,true,"-3.9 dB","Sending")}),obj("Snare",3,nil,nil,{}),obj("Hats",5,-19,-24,{plug(false,false,"-12.0 dB","Off")})}),
+local S={ full={obj("Adder Kit",2,-9,-12,{plug(false,true,"0.0 dB","Sending")},{obj("Drums[98] ANT 1 Slice 1",0,-3,-3,{plug(false,true,"-3.9 dB","Sending")}),obj("Snare",3,nil,nil,{}),obj("Hats",5,-19,-24,{plug(false,false,"-12.0 dB","Off")})}),
    obj("Night Pads",11,-60,nil,{},{obj("From Live",9,-8,-6,{plug(true,true,"-6.0 dB","Receiving")}),obj("Guitar Rig",7,-14,-16,{plug(true,true,"0.0 dB","Tempo differs")}),obj("Voice",14,nil,nil,{plug(true,true,"-3.9 dB","Searching")}),obj("Bass Move",12,-1,-0.5,{plug(true,true,"-1.5 dB","Gaps")})})} }
-S.few={obj("Adder Kit",2,-9,-12,{plug(false,true,"0.0 dB","Sending")},{obj("Kick",0,-3,-3,{plug(false,true,"-3.9 dB","Sending")})}),obj("Night Pads",11,nil,nil,{},{obj("From Live",9,-8,-6,{plug(true,true,"-6.0 dB","Receiving")})})}
+S.few={obj("Adder Kit",2,-9,-12,{plug(false,true,"0.0 dB","Sending")},{obj("Drums[98] ANT 1 Slice 1",0,-3,-3,{plug(false,true,"-3.9 dB","Sending")})}),obj("Night Pads",11,nil,nil,{},{obj("From Live",9,-8,-6,{plug(true,true,"-6.0 dB","Receiving")})})}
 S.none={}
 local song=obj("Song",0,-2,-4,arg[3]=="full" and {plug(false,true,"0.0 dB","Sending")} or {}) song.getGroups=function() return vec(S[arg[3]]) end
 NI.DATA.StateHelper={getFocusSong=function() return song end}
