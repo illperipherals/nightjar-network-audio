@@ -320,7 +320,7 @@ The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Me
 | Send | 1: sending. 2: [stems to the SD card](#record-stems-to-the-sd-card) |
 | Receive | 1: receiving. 2: details. 3: [Catch](#catch-and-chop) |
 
-![Drawing of the second page of Send's front panel: Record Stems On, a red lamp for Stems Recording, Length 2:35](images/send-panel-stems.png)
+![Drawing of the second page of Send's front panel: Record Stems On, a red lamp for Stems Recording, Length 2:35, Sound Name Kick](images/send-panel-stems.png)
 
 *Send's stems page while it records (a drawing, not a photo).*
 
