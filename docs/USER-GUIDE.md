@@ -85,6 +85,20 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 - Switching a Send off stops it on the network. The sound goes on playing on the Maschine+.
 - With no Send or Receive in the project, the page says "All quiet out there".
 
+### More buttons with SHIFT
+
+*Not released yet. Tried briefly on a Maschine+.* Hold **SHIFT** in the mixer, and the first five buttons above the screen do this:
+
+| Button | What it does |
+|---|---|
+| SEND A1 | Puts a Send on every sound of the Group: see [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel) |
+| ALL OFF, ALL ON | Switches every Send in the project off or on, also the ones on other pages. ALL ON also switches on those that were off before |
+| REC STEMS | Starts to [record stems](#record-stems-to-the-sd-card) with all Sends, at once and also when nothing plays: then it records silence. While it records, the button shows the time and stops it |
+| TRACKS A1 | Makes a track in Live for each Send of the Group: see [Tracks in Live with one button](#tracks-in-live-with-one-button) |
+| LINK | Switches Maschine's own Link on and off, the same switch as in its settings. Lit is on. Set the tempo first, because Link can change it for everyone |
+
+A button is empty when there is nothing for it to do.
+
 ## Send a whole Group, each drum on its own channel
 
 *New in 0.6.0. Tried on a Maschine+ with one kit of 16 sounds.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. For the names it needs Send 0.6.0 or later.
@@ -326,6 +340,11 @@ The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Me
 
 *Send's stems page while it records (a drawing, not a photo).*
 
+**Two buttons for Receive** (not released yet, tried briefly on a Maschine+), above the right screen on every page of its panel:
+
+- **USE 70 ms** sets Delay to the Suggested Delay, whatever that is now. It is there once Receive has a suggestion.
+- **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays.
+
 **The colours:** brass is what you can change, and the network. Cream is a reading, and the sound on the Maschine+. The small drawing at the top shows where the sound goes.
 
 The bar on the right, **SOUND OUTPUT**, **GROUP OUTPUT** or **MASTER OUTPUT**, shows the output level of the sound, group or master the plug-in is on. It is not the level on the network; that is Signal.
@@ -353,7 +372,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 **Maschine+ to Live**
 1. Turn on Enable in Nightjar Send.
-2. On an audio track in Live, set the input to **Link Audio**, then choose **Maschine+** and the name of the Send.
+2. On an audio track in Live (or let [one button](#tracks-in-live-with-one-button) make the tracks), set the input to **Link Audio**, then choose **Maschine+** and the name of the Send.
 3. Set the track's Monitor to **In**, or arm the track.
 
 **Live to Maschine+**
@@ -383,6 +402,22 @@ You need Live 12.4 or later. Live 12 Lite works.
 - A colour that you pick in Live stays, until the track gets another input or the colour of the sound changes. After you open Live again, the tracks take the colours of their sounds again.
 - The colours travel over the local network on UDP port 47852. If they don't arrive, a firewall on the computer may block it. The audio doesn't need this port.
 - The script writes what it sees to `last-seen.txt` in its own folder.
+
+### Tracks in Live with one button
+
+*Not released yet. Tried on a Maschine+ with Live 12 Lite on a Mac, up to seven tracks.* The network mixer can ask Live for an audio track for each Send of a Group, with its input, name and colour set. You need the script for Live from [the section above](#the-colours-of-your-sounds-in-live), and Send 0.7.0 or later.
+
+1. In Live, open your Set. **Link Audio** must be on under Settings > Link. Link itself comes on with the button, and Live's tempo may change to that of the session.
+2. On the Maschine+, select the Group and open the mixer. Its Sends must be on.
+3. Hold **SHIFT** and press **TRACKS A1**. Stay in the mixer while the button counts down from 20.
+4. The tracks come one after the other at the end of the Set, in the order of the sounds.
+
+- A Send that a track listens to already gets no second one, so you can press the button again after you add sounds.
+- The new tracks are armed, so Live's record button records the whole kit. Your other tracks stay as they are.
+- The new tracks have Monitor on **In**, so you hear the kit from Live and from the Maschine+. Turn one of them down.
+- To take a track away again, delete it or use Undo in Live.
+- Live Lite allows only 8 tracks, and those of a template count too. The script stops when Live makes no more.
+- If no tracks come, `last-seen.txt` in the script's folder says why in its line "tracks".
 
 ### Playing the pads through Live
 

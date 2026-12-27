@@ -7,12 +7,25 @@ package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,ba
 for _,m in ipairs{"Pages/PageMaschine","Components/ScreenMaschine","Helpers/MaschineHelper","Helpers/LedHelper"} do package.preload["Scripts/Shared/"..m]=function() return true end end
 PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler=setmetatable({Parameters={}},{__index={setParameters=function(s,p) s.Parameters=p end}}) end,onShow=function()end,updateParameters=function()end,onScreenButton=function()end,onLeftRightButton=function(s,right,pressed) local h=s.ParameterHandler if pressed and ((h.PageIndex>1 and not right) or (h.PageIndex<h.NumPages and right)) then h.PrevNextPageFunc(right and 1 or -1) end s:updateParameters() end}
 local leds; LEDHelper={updateLeftRightLEDsWithParameters=function(_,n,i) leds=n.." "..i end}
-ScreenMaschine=function() return {addScreenButtonBar=function()end,ScreenLeft=w(),ScreenRight=w(),ScreenButton={w(),w()}} end
+ScreenMaschine=function() return {addScreenButtonBar=function()end,ScreenLeft=w(),ScreenRight=w(),ScreenButton={w(),w(),w(),w(),w(),w(),w(),w()}} end
 App={}; MaschineHelper={getModulatedValueNormalized=function(p) return p.v end,isAutoWriting=function()end,isShowingPlugins=function() return true end}
 NHLController={getPageStack=function() return {pushPage=function()end,popPage=function() popped=popped+1 end,getTopPage=function() return 9 end} end,setEncoderMode=function()end,setPadMode=function()end}
 SlotStackStudio={getPluginInfo=function(i) return (i==0 or nil) and 1,name end}
-NI={UTILS={PictureManager={getPictureOrLoadFromDisk=function(p) return p end},Symbol=function(s) return s end},HW={FEATURE={PADS=true}},GUI={insertLabel=w,insertBar=w,enableCropModeForLabel=function()end,ParameterWidgetHelper={getValueString=function(p) return tostring(p.v) end}},DATA={ModuleInfo={ID_PLUGINHOST=1},SlotAlgorithms={getDisplayName=function() return name end},StateHelper={getFocusSlot=function() return {getModule=function() return {getInfo=function() return {getId=function() return 1 end} end} end} end},ParameterCache={getParameterByPosition=function(_,i) return vals[i+1] and {v=vals[i+1]} end,getNumPages=function() return 1 end,getFocusPage=function() return 0 end}}}
+NI={UTILS={PictureManager={getPictureOrLoadFromDisk=function(p) return p end},Symbol=function(s) return s end},HW={FEATURE={PADS=true}},GUI={insertLabel=w,insertBar=w,enableCropModeForLabel=function()end,ParameterWidgetHelper={getValueString=function(p) return tostring(p.v) end}},DATA={ModuleInfo={ID_PLUGINHOST=1},SlotAlgorithms={getDisplayName=function() return name end},StateHelper={getFocusSlot=function() return {getModule=function() return {getNumPages=function() return 1 end,getParameter=function() end,getInfo=function() return {getId=function() return 1 end} end} end} end},ParameterCache={getParameterByPosition=function(_,i) return vals[i+1] and {v=vals[i+1]} end,getNumPages=function() return 1 end,getFocusPage=function() return 0 end}}}
 local page,pages=0,1; NI.DATA.ParameterCache.getFocusPage=function() return page end; NI.DATA.ParameterCache.getNumPages=function() return pages end; NI.DATA.ParameterCache.advanceFocusPage=function(_,up) page=math.max(0,math.min(pages-1,page+(up and 1 or -1))) end
+-- Receive's buttons: the suggestion as a turn far away, there and back; Catch by its text; none on Send or an old Receive
+function PANEL_BUTTONS(p,tick,setName)
+  local pages,sug,catch,turns=3,{v=0.035,text="70 ms"},{v=0,text="Off"},{}
+  NI.GUI.ParameterWidgetHelper.getValueString=function(q) return q.text or tostring(q.v) end; MaschineHelper.getModulatedValueNormalized=function(q) return type(q.v)=="number" and q.v or 0 end
+  NI.DATA.ParameterAccess={addParameterWheelDelta=function(_,q,d) turns[#turns+1]=(q==sug and "S" or q==catch and "C" or "?")..d; q.v=math.max(0,math.min(1,q.v+d/200)) end}
+  NI.DATA.StateHelper.getFocusSlot=function() return {getModule=function() return {getNumPages=function() return pages end,getParameter=function(_,g,a,i) assert(g==0 and a<pages) return a==0 and i==6 and sug or a==2 and i==0 and catch or nil end,getInfo=function() return {getId=function() return 1 end} end} end} end
+  local b=p.Screen.ScreenButton; local function press(i) p:onScreenButton(i,true); p:onScreenButton(i,false) end
+  setName("Nightjar Receive"); p:onShow(true); tick(); assert(b[7].text=="USE 70 ms" and b[7].visible and b[8].text=="CATCH" and not b[8].selected)
+  press(7); press(7); press(7); press(8); catch.text="On"; tick(); assert(b[8].selected); press(8); assert(table.concat(turns," ")=="S200 S-50 S200 C200 C-200",table.concat(turns," "))
+  sug.text="--"; tick(); assert(b[7].text=="" and not b[7].visible); press(7); assert(#turns==5)
+  pages=2; tick(); assert(not b[8].visible); press(8); assert(#turns==5); pages=3; sug.text="70 ms"
+  setName("Nightjar Send"); tick(); assert(not b[7].visible and not b[8].visible); press(7); press(8); assert(#turns==5 and not p.Failed); p:onShow(false)
+end
 dofile(arg[1]); NightjarPanelPage.PageID=9
 local p=NightjarPanelPage({updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
 p:onShow(true); p:updateParameters(); for i=1,4 do p:onControllerTimer() end
@@ -52,4 +65,5 @@ pages=3; tick(); arrow(true); assert(page==2 and p.Panel=="nightjarreceivecatch"
 pages,page=1,0; name="Nightjar Send"; tick(); assert(p.Panel=="nightjarsend" and p.PageNumber.text=="" and leds=="1 1"); pages,page=2,1; name="Nightjar Receive"; tick(); assert(p.Panel=="nightjarreceivedetails")
 arrow(false); assert(page==0 and p.Panel=="nightjarreceive" and p.PageNumber.text=="PAGE 1/2"); p:onScreenButton(2,true); tick(); assert(page==0 and not p.Failed)
 name="Nightjar Send"; vals={1,0.17}; page=1; NI.GUI.ParameterWidgetHelper.getValueString=function(q) return q.v==0.17 and "Recording" or old(q.v) end; tick(); assert(p.Panel=="nightjarsendstems" and p.PageNumber.text=="PAGE 2/2" and p.Knobs[1].frame=="f63" and p.Knobs[2].frame=="f11" and p.Values[2].text=="Recording" and p.Knobs[4].frame=="f0")
-name="EQ"; assert(NightjarPanelPage.getPicture("icon",0)==nil); p:onControllerTimer(); p:onControllerTimer(); assert(popped==1 and not p.Failed); p:onScreenButton(1,true); p:updateScreenButtons(); p:onShow(false); print("dry run passed")
+name="EQ"; assert(NightjarPanelPage.getPicture("icon",0)==nil); p:onControllerTimer(); p:onControllerTimer(); assert(popped==1 and not p.Failed); p:onScreenButton(1,true); p:updateScreenButtons(); p:onShow(false)
+PANEL_BUTTONS(p,tick,function(n) name=n end); print("dry run passed")

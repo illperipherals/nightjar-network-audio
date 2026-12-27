@@ -51,7 +51,7 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 | `plugins/linksend/StemRecorder.{h,cpp}` | Records all Sends to WAV files on the card. Knows nothing of Link or VST3 |
 | `plugins/linksend/Stems.h` | What the Sends share: the sample clock, the recorder, the folder, the color teller |
 | `plugins/linksend/SoundColor.{h,cpp}` | Tells the network the colors of the sounds |
-| `live/Nightjar/` | Script for Live that gives those colors to the tracks |
+| `live/Nightjar/` | Script for Live that gives those colors to the tracks, and makes tracks when the mixer asks |
 | `plugins/linkreceive/LinkReceivePlugin.cpp` | VST3 shell of Receive: parameters, state with the channel's name, level |
 | `plugins/linkreceive/LinkReceiver.{h,cpp}` | Receive's engine: discovery, choice of channel, subscription, recovery, status |
 | `plugins/linkreceive/Playout.h` | Jitter buffer, clock-drift correction, resampler, fades. Knows nothing of Link or beats |
@@ -105,7 +105,9 @@ Details:
 
 **Many Sends.** Sixteen at once, all listened to by one peer, arrive whole on a Linux computer (`many_test.cpp`). On the Maschine+ no more than three have run.
 
-**Colors.** Link Audio carries no colors, so they go another way. The mixer page writes the channel and color of each Send that is on to `Native Instruments/Nightjar Colors.txt`, but only while it is open, because only then does a script walk through the whole project. Each Send's worker looks its own channel up every 2 seconds and broadcasts `NIGHTJAR1 RRGGBB name` on UDP port 47852 of each IPv4 network. The script in Live sets a track's color when the track starts to listen to a channel or the channel's color changes, and at no other time, so that a color picked by hand stays. It takes only well-formed messages, at most 256 channels, and can do nothing but color tracks: anyone on the network can send such a message.
+**Colors.** Link Audio carries no colors, so they go another way. The mixer page writes the channel and color of each Send that is on to `Native Instruments/Nightjar Colors.txt`, but only while it is open, because only then does a script walk through the whole project. Each Send's worker looks its own channel up every 2 seconds and broadcasts `NIGHTJAR1 RRGGBB name` on UDP port 47852 of each IPv4 network. The script in Live sets a track's color when the track starts to listen to a channel or the channel's color changes, and at no other time, so that a color picked by hand stays. It takes only well-formed messages, at most 256 channels: anyone on the network can send such a message. It can do nothing but color tracks and add them.
+
+**Tracks in Live.** The mixer's wish for tracks takes the same way, so that Send needs no change: for 20 seconds the file has `01PPCC` in place of the color, with the sound's place in the group and the color's number from 0. No color of Maschine's begins with 01. The script grants a wish once and forgets it when the plain color comes back. It turns on Live's Link and waits up to 20 seconds for the input "Maschine+". It makes one track at a time, sets the input type and then the channel, and takes the track away again if Live doesn't offer that input. It waits while Live has no names for the inputs of a Set that was just opened, because a track may listen to the channel already. The mixer writes the plain colors again when the time is up or the page closes.
 
 **Stems.** The first Send creates one recorder for the process and the last one ends it.
 - `process()` copies each block, with its position, to a lock-free queue of 10.9 s (allocated only while a take runs). One thread at normal priority writes all files, so a slow card never holds up audio. The slowest write on the Maschine+ took 507 ms **[measured]**.
