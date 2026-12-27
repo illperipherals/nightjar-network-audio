@@ -110,6 +110,7 @@ class New(Track):
 class Song:
     def __init__(self, *tracks, most=99, **new):
         self.tracks, self.most, self.new, self.made = list(tracks), most, new, 0
+        self.is_ableton_link_enabled = True
 
     def create_audio_track(self, index):
         assert index == -1
@@ -140,7 +141,8 @@ def heard(song):
 
 
 # in the order of the sounds, once each, in color, and none for a channel that has a track
-song = Song(Track(1, "Mine", "Maschine+", "Snare"), midi)
+mine = New(1); mine.name, mine.input_routing_type, mine.input_routing_channel = "Mine", Thing(display_name="Maschine+"), Thing(display_name="Snare")
+song = Song(mine, midi)
 script = wish(song, "010300 Hat", "010101 Kick", "010202 Snare")
 assert heard(song) == [("Mine", "Snare"), ("Kick", "Kick"), ("Hat", "Hat")], heard(song)
 assert all(t.current_monitoring_state == 0 for t in song.tracks[2:]) and song.tracks[2].sets == [0xE2675A] and song.made == 2
@@ -157,6 +159,7 @@ script.disconnect()
 song = Song(Track(1, "Kick", "", ""))
 script = wish(song, "010101 Kick")
 assert song.made == 0
+song.tracks[0].available_input_routing_types = [Thing(display_name="Maschine+")]
 song.tracks[0].input_routing_type, song.tracks[0].input_routing_channel = Thing(display_name="Maschine+"), Thing(display_name="Kick")
 for _ in range(50): script.update_display()
 assert song.made == 0 and not script._wanted
@@ -165,7 +168,17 @@ script.disconnect()
 song = Song(); wish(song, "010000 Gone", "010101 Kick").disconnect()
 assert heard(song) == [("Kick", "Kick")] and len(song.tracks) == 1 and song.made == 2
 song = Song(types=("Ext. In",)); wish(song, "010000 Hat", "010101 Kick").disconnect()
-assert not song.tracks and song.made == 1 and "no input type" in log[-1]
+assert not song.tracks and song.made == 1 and "is Link Audio on" in log[-1]
+# Link is off: the script turns it on and waits for the Maschine+. If it doesn't come, no track is touched
+song = Song(New(1, types=("Ext. In",))); song.is_ableton_link_enabled = False
+script = wish(song, "010101 Kick", seconds=8)
+assert song.is_ableton_link_enabled and song.made == 0 and script._wanted
+song.tracks[0].available_input_routing_types.append(Thing(display_name="Maschine+"))
+for _ in range(30): script.update_display()
+assert heard(song) == [("Kick", "Kick")]
+script.disconnect()
+song = Song(New(1, types=("Ext. In",))); wish(song, "010101 Kick", seconds=30).disconnect()
+assert song.made == 0 and "is Link Audio on" in log[-1] and len(song.tracks) == 1
 song = Song(most=1); wish(song, "010000 Hat", "010101 Kick").disconnect()
 assert heard(song) == [("Hat", "Hat")] and "limit" in log[-1]
 song = Song(); New.input_routing_type = property(lambda t: 1 / 0, lambda t, v: None)

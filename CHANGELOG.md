@@ -2,7 +2,7 @@
 
 ## Not released yet
 - **[Web installer](https://illperipherals.github.io/nightjar-network-audio/)** (`installer/`): a page that puts the plug-ins, the front panels and the network mixer on the SD card from Chrome or Edge, with a backup first, and the script for Live in the User Library. Tried once with a real card, in Chrome on a Mac: it updated the front panels, and every file arrived intact.
-- **Tracks in Live with one button:** SHIFT and the fourth button in the network mixer make an audio track in Live for each Send of the Group, with its input, name and colour. It needs the new script for Live. Send has no changes. Not tried on a Maschine+ yet.
+- **Tracks in Live with one button:** SHIFT and the fourth button in the network mixer make an audio track in Live for each Send of the Group, with its input, name and colour. It turns on Link in Live if it is off. It needs the new script for Live. Send has no changes. Tried once, with four tracks.
 - Network mixer: with SHIFT, buttons for all Sends on or off, Record Stems, and Maschine's Link. Not tried on a Maschine+ yet.
 - Receive's front panel: buttons for Suggested Delay and Catch, on every page. Not tried on a Maschine+ yet.
 

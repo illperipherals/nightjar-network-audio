@@ -22,6 +22,7 @@ TICKS = 10                  # Live calls ten times a second; the tracks are look
 PEER = "Maschine+"          # the Sends' name on Link Audio: the input type of a track
 QUIET_TICKS = 30            # after the last new wish, so that the tracks come in the order of the sounds
 MOST_WAIT = 50              # ticks for a new track to offer its inputs
+PEER_WAIT = 200             # ticks for the Maschine+ to show up among the inputs, such as after Link came on
 MONITOR_IN = 0              # Live's number for Monitor In
 REPORT = "last-seen.txt"    # beside this file: what the script sees, for when it doesn't work
 
@@ -73,6 +74,7 @@ class Nightjar:
         self._wanted = {}       # channel: its place, for the tracks that are still to be made
         self._new = None        # (track, channel) that has no input yet
         self._wait = 0
+        self._patience = 0
         self._note = ""         # how the last wishes ended
         self._ticks = 0
         self._report = None
@@ -116,7 +118,7 @@ class Nightjar:
         if channel not in self._asked:
             self._asked.add(channel)
             self._wanted[channel] = wish[0]
-            self._wait = QUIET_TICKS
+            self._wait, self._patience = QUIET_TICKS, PEER_WAIT
 
     def _make(self):
         """One step towards the tracks that are wanted: a new track, its input type or its input channel."""
@@ -129,16 +131,25 @@ class Nightjar:
                 self._new = None
                 self._give_up("could not connect a track: %r" % error)
         elif self._wanted:
-            tracks = [t for t in self._c.song().tracks if t.has_audio_input and not getattr(t, "is_foldable", False)]
+            song = self._c.song()
+            if not song.is_ableton_link_enabled:        # Link Audio needs it
+                song.is_ableton_link_enabled = True
+                self._log("turned on Link")
+            tracks = [t for t in song.tracks if t.has_audio_input and not getattr(t, "is_foldable", False)]
             if any(not display_name(t.input_routing_type) for t in tracks):
                 return      # a Set that was just opened: Live doesn't know its inputs yet
+            if tracks and not pick(tracks[0].available_input_routing_types, PEER):
+                self._patience -= 1
+                if self._patience <= 0:
+                    self._give_up("Live has no input \"%s\": is Link Audio on in its settings?" % PEER)
+                return
             channel = min(self._wanted, key=lambda c: (self._wanted[c], c))
             if any(display_name(t.input_routing_type) == PEER and display_name(t.input_routing_channel) == channel
                    for t in tracks):
                 del self._wanted[channel]
                 return
             try:
-                track = self._c.song().create_audio_track(-1)
+                track = song.create_audio_track(-1)
             except Exception as error:      # Live Lite has only a few tracks
                 self._give_up("Live made no more tracks: %s" % error)
                 return
@@ -169,7 +180,7 @@ class Nightjar:
                 self._note = "no input \"%s\"" % channel
                 self._log(self._note)
             else:
-                self._give_up("Live has no input type \"%s\"" % PEER)
+                self._give_up("Live has no input \"%s\": is Link Audio on in its settings?" % PEER)
 
     def _remove(self, track):
         """Takes away a track that this script has just made and couldn't connect."""

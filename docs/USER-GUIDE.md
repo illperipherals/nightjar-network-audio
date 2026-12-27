@@ -405,9 +405,9 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 ### Tracks in Live with one button
 
-*Not released yet, and not tried.* The network mixer can ask Live for an audio track for each Send of a Group, with its input, name and colour set. You need the script for Live from [the section above](#the-colours-of-your-sounds-in-live), and Send 0.7.0 or later.
+*Not released yet. Tried once: a Maschine+ made four tracks in Live on a Mac, until Live made no more.* The network mixer can ask Live for an audio track for each Send of a Group, with its input, name and colour set. You need the script for Live from [the section above](#the-colours-of-your-sounds-in-live), and Send 0.7.0 or later.
 
-1. In Live, turn on Link and Link Audio, and open your Set.
+1. In Live, open your Set. **Link Audio** must be on under Settings > Link. Link itself comes on with the button, and Live's tempo may change to that of the session.
 2. On the Maschine+, select the Group and open the mixer. Its Sends must be on.
 3. Hold **SHIFT** and press **TRACKS A1**. Stay in the mixer while the button counts down from 20.
 4. The tracks come one after the other at the end of the Set, in the order of the sounds.
@@ -415,7 +415,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 - A Send that a track listens to already gets no second one, so you can press the button again after you add sounds.
 - The new tracks have Monitor on **In**, so you hear the kit from Live and from the Maschine+. Turn one of them down.
 - To take a track away again, delete it or use Undo in Live.
-- Live Lite allows only a few tracks. The script stops when Live makes no more.
+- Live Lite allows only 8 tracks, and those of a template count too. The script stops when Live makes no more.
 - If no tracks come, `last-seen.txt` in the script's folder says why in its line "tracks".
 
 ### Playing the pads through Live
