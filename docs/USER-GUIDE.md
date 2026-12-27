@@ -405,7 +405,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 ### Tracks in Live with one button
 
-*Not released yet. Tried once: a Maschine+ made four tracks in Live on a Mac, until Live made no more.* The network mixer can ask Live for an audio track for each Send of a Group, with its input, name and colour set. You need the script for Live from [the section above](#the-colours-of-your-sounds-in-live), and Send 0.7.0 or later.
+*Not released yet. Tried on a Maschine+ with Live 12 Lite on a Mac, up to seven tracks.* The network mixer can ask Live for an audio track for each Send of a Group, with its input, name and colour set. You need the script for Live from [the section above](#the-colours-of-your-sounds-in-live), and Send 0.7.0 or later.
 
 1. In Live, open your Set. **Link Audio** must be on under Settings > Link. Link itself comes on with the button, and Live's tempo may change to that of the session.
 2. On the Maschine+, select the Group and open the mixer. Its Sends must be on.
