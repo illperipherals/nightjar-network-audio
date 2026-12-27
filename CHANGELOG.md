@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released yet
+None of this has been tried on a Maschine+ yet.
+- **Tracks in Live with one button:** SHIFT and the fourth button in the network mixer make an audio track in Live for each Send of the Group, with its input, name and colour. It needs the new script for Live. Send has no changes.
+- Network mixer: with SHIFT, buttons for all Sends on or off, Record Stems, and Maschine's Link.
+- Receive's front panel: buttons for Suggested Delay and Catch, on every page.
+
 ## 0.7.0 (December 2026)
 - **Colours in Live:** a track in Live can take the colour of the Maschine+ sound that it listens to. It needs this Send, this network mixer and a small script for Live, which is a download of its own. Tried with five tracks on a Mac.
 - Send: when a channel leaves the network, other listeners no longer go silent for up to 2 seconds. This could happen when any Send or other Link Audio device was switched off.

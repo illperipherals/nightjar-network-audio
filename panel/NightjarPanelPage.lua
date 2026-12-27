@@ -39,7 +39,12 @@ local VALUE_Y = 192             -- top of the value window, below the head row
 local FRAMES = 64
 
 local BUTTON_INDEX_BACK = 1
+local BUTTON_INDEX_DELAY = 7    -- above Suggested Delay
+local BUTTON_INDEX_CATCH = 8
 local POLL_TICKS = 2            -- the controller timer runs at 50 ticks a second
+
+-- Where Receive has what the buttons work, on any of its pages: {page, index} from 0
+local SUGGESTED, CATCH = { 0, 6 }, { 2, 0 }
 
 local ATTR_PANEL = NI.UTILS.Symbol("panel")
 local ATTR_FRAME = NI.UTILS.Symbol("frame")
@@ -196,6 +201,7 @@ function NightjarPanelPage:__init(Controller)
     self.Panel = nil    -- the key of the panel that shows
     self.Frames = {}    -- per knob, what the widgets show now
     self.Texts = {}
+    self.ButtonTexts = {}
     self.Ticks = 0
 
     self:setupScreen()
@@ -353,6 +359,7 @@ function NightjarPanelPage:onShow(Show)
             self:updateWhere()
             self:updateMeter()
             self:setPanel(getView(NightjarPanelPage.getFocusPanel()))
+            self:updateReceiveButtons()
         end)
         NHLController:setEncoderMode(NI.HW.ENC_MODE_CONTROL)
         -- Maschine gives a page id it has no pad mode for no pads at all: play the sounds as on the plug-in page.
@@ -379,6 +386,65 @@ function NightjarPanelPage:updateScreenButtons(ForceUpdate)
     -- not the base class: on a modifier page id it makes button 1 the pin button
     self.Screen.ScreenButton[BUTTON_INDEX_BACK]:setSelected(false)
     self.Controller:updateScreenButtonLEDs(self.Screen.ScreenButton)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- A parameter of the focused plug-in if it is a Receive that has it, whatever page is on the knobs
+local function getReceiveParam(At)
+
+    if NightjarPanelPage.getFocusPanel() ~= "nightjarreceive" then
+        return nil
+    end
+    local Module = NI.DATA.StateHelper.getFocusSlot(App):getModule()
+    return At[1] < Module:getNumPages(0) and Module:getParameter(0, At[1], At[2]) or nil
+
+end
+
+local function getText(Param)
+
+    return Param and NI.GUI.ParameterWidgetHelper.getValueString(Param, false) or ""
+
+end
+
+-- Receive's buttons: "USE 70 ms" takes the suggested delay, CATCH is lit while a loop plays. Send has none.
+function NightjarPanelPage:updateReceiveButtons()
+
+    local Suggested, Catch = getText(getReceiveParam(SUGGESTED)), getText(getReceiveParam(CATCH))
+    local Changed = false
+    local function set(Index, Text, On)
+        local Key = Text..(On and "+" or "")
+        if Key ~= self.ButtonTexts[Index] then
+            self.ButtonTexts[Index], Changed = Key, true
+            local Button = self.Screen.ScreenButton[Index]
+            Button:setText(Text)
+            Button:setVisible(Text ~= "")
+            Button:setEnabled(Text ~= "")
+            Button:setSelected(On)
+        end
+    end
+    set(BUTTON_INDEX_DELAY, string.find(Suggested, "%d") and "USE "..Suggested or "", false)
+    set(BUTTON_INDEX_CATCH, Catch ~= "" and "CATCH" or "", Catch == "On")
+    if Changed then
+        self:updateScreenButtons()
+    end
+
+end
+
+-- Turns the parameter as its knob would. Any turn of Suggested Delay takes it, except to a value that it showed a while
+-- ago, which the plug-in holds for an echo: so the turn goes far up. Maschine then keeps that value, though it shows the
+-- suggestion again, and the next turn has to go down a part of it.
+local function pressReceiveButton(Index)
+
+    local Param = getReceiveParam(Index == BUTTON_INDEX_CATCH and CATCH or SUGGESTED)
+    local Text = getText(Param)
+    if Param and Index == BUTTON_INDEX_CATCH then
+        NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, Text == "On" and -200 or 200, true, true)
+    elseif Param and string.find(Text, "%d") then
+        NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param,
+            (MaschineHelper.getModulatedValueNormalized(Param) or 0) > 0.9 and -50 or 200, true, true)
+    end
 
 end
 
@@ -558,6 +624,7 @@ function NightjarPanelPage:onControllerTimer()
             self.ParameterHandler.Parameters[Index] = NI.DATA.ParameterCache.getParameterByPosition(App, Index - 1)
         end
         self:updateKnobs()
+        self:updateReceiveButtons()
         self:updateMeter()
         self:updateWhere()
         if self.Ticks % CPU_TICKS == 0 then
@@ -576,6 +643,12 @@ function NightjarPanelPage:onScreenButton(Index, Pressed)
     if Index == BUTTON_INDEX_BACK then
         if Pressed then
             NHLController:getPageStack():popPage()
+        end
+        return
+    end
+    if Index == BUTTON_INDEX_DELAY or Index == BUTTON_INDEX_CATCH then
+        if Pressed then
+            self:guarded(function() pressReceiveButton(Index) end)
         end
         return
     end

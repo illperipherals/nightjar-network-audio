@@ -6,6 +6,8 @@
 -- level, a meter for what Maschine measures at the sound's output, a lamp with the status, and the level in dB. The
 -- button above switches the plug-in on and off, the encoder turns the level, the arrow buttons turn the pages.
 -- With SHIFT, the first button sends every sound of the focused group, or takes those Sends off again (SendGroup.lua).
+-- The next ones switch all Sends, record stems, ask Live for a track for each Send of the focused group, and switch
+-- Maschine's Link.
 -- Out to the network is the sunset of Nightjar's logo, in from it the blue. design.py draws it all and writes style.txt.
 --
 -- A plug-in can be removed at any moment, and a script that uses an object that is gone can take Maschine down. So
@@ -30,6 +32,8 @@ local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a secon
 local METER_TICKS = 3
 local FLOW_TICKS = 6
 local COLOR_TICKS = 50
+local ASK_TICKS = 20 * 50       -- each Send tells Live every two seconds, and on Wi-Fi some of it gets lost
+local SWITCHES_PER_STEP = 4     -- of all Sends, ten times a second: a script that runs too long restarts Maschine
 local PULSE_TICKS = 50          -- a lamp that waits is lit for half of this
 
 local ATTR_LOOK = NI.UTILS.Symbol("look")
@@ -62,7 +66,7 @@ local FLOWS = { Sending = true, Receiving = true, Gaps = true }
 -- By the plug-in's name without anything but letters: its label, and where its parameters are, {page, index} from 0
 local KINDS = {
     nightjarsend = { Label = "SEND", Look = "send", Enable = {0, 0}, Level = {0, 1}, Status = {0, 2},
-                     Name = {0, 4}, Sound = {1, 3} },
+                     Name = {0, 4}, Sound = {1, 3}, Record = {1, 0}, Stems = {1, 1}, Length = {1, 2} },
     nightjarreceive = { Label = "RECEIVE", Look = "receive", Enable = {0, 0}, Level = {0, 1}, Status = {0, 5} },
 }
 
@@ -215,6 +219,9 @@ function NightjarMixerPage:__init(Controller)
     self.Places = {}        -- what the last complete search found
     self.First = 0          -- the page of eight that shows, from 0
     self.Ticks = 0
+    self.AskUntil = nil     -- the tick until which Live is asked for tracks, and the group they are for
+    self.AskGroup = nil
+    self.Switching = nil    -- all Sends go on or off: {On, Places, At}
     self.Buttons = {}       -- what the eight buttons show: {Text, On}
 
     self:setupScreen()
@@ -272,7 +279,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
--- The channel and the colour of each Send that is on. The master has no colour
+-- The channel and the colour of each Send that is on, and its place when Live is asked for a track. The master has no colour
 function NightjarMixerPage:getColors()
 
     local Channels = {}
@@ -282,10 +289,168 @@ function NightjarMixerPage:getColors()
             local Sound = getText(getParam(Kind, Module, "Sound"))      -- a Send before 0.6.0 has none
             local Channel = Sound ~= "" and Sound ~= "Off" and Sound or getText(getParam(Kind, Module, "Name"))
             local _, _, Color = getWhere(Place, Object)
-            Channels[#Channels + 1] = { Channel, Color }
+            local Asked = self.AskUntil and Place.Group == self.AskGroup
+            Channels[#Channels + 1] = { Channel, Color, Asked and (Place.Sound and Place.Sound + 1 or 0) or nil }
         end
     end
     return Channels
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The buttons with SHIFT, after the first one
+------------------------------------------------------------------------------------------------------------------------
+
+-- Calls Function(Kind, Module, Place) for each Send, until it returns something
+function NightjarMixerPage:eachSend(Function)
+
+    for _, Place in ipairs(self.Places) do
+        local Kind, Module = lookUp(Place)
+        if Kind and Kind.Name then
+            local Result = Function(Kind, Module, Place)
+            if Result ~= nil then
+                return Result
+            end
+        end
+    end
+
+end
+
+-- Whether any Send is on, or nil without a Send
+function NightjarMixerPage:isAnySendOn()
+
+    local Any = nil
+    self:eachSend(function(Kind, Module)
+        Any = Any or isOn(getParam(Kind, Module, "Enable"))
+        return Any or nil
+    end)
+    return Any
+
+end
+
+local BAD_STEMS = { ["No card"] = "NO CARD", ["Can't write"] = "CAN'T WRITE", ["Card full"] = "CARD FULL" }
+
+-- The text of the record button and whether it is lit. All Sends record together, so any of them knows
+function NightjarMixerPage:getStemsButton()
+
+    local Stems, Length = nil, ""
+    self:eachSend(function(Kind, Module)
+        if getParam(Kind, Module, "Record") then        -- a Send before 0.6.0 has none
+            Stems, Length = getText(getParam(Kind, Module, "Stems")), getText(getParam(Kind, Module, "Length"))
+            return true
+        end
+    end)
+    if not Stems then
+        return "", false
+    elseif Stems == "Recording" then
+        return "STOP "..Length, true
+    end
+    return Stems == "Saving" and "SAVING" or BAD_STEMS[Stems] or "REC STEMS", false
+
+end
+
+-- The text of the button for tracks in Live and whether it is lit. It is about the Sends of the focused group that are on
+function NightjarMixerPage:getTracksButton()
+
+    if self.AskUntil then
+        return "ASKING "..math.max(0, math.ceil((self.AskUntil - self.Ticks) / 50)), true
+    end
+    local Group = NI.DATA.StateHelper.getFocusGroupIndex(App)
+    local Any = self:eachSend(function(Kind, Module, Place)
+        return Group ~= nil and Place.Group == Group and isOn(getParam(Kind, Module, "Enable")) or nil
+    end)
+    return Any and "TRACKS "..NI.DATA.Group.getLabel(Group) or "", false
+
+end
+
+-- Maschine's own switch for Ableton Link, the one in its settings, or nil where there is none
+local function getLink()
+
+    return NI.APP.isStandalone() and App:getWorkspace():getLinkEnabledParameter() or nil
+
+end
+
+function NightjarMixerPage:pressLink()
+
+    local Link = getLink()
+    if Link then
+        NI.DATA.ParameterAccess.setBoolParameter(App, Link, not Link:getValue())
+        NightjarMixerPage.trace("mixer switched Link, now "..tostring(Link:getValue()))
+    end
+
+end
+
+function NightjarMixerPage:pressAllSends()
+
+    local Any = self:isAnySendOn()
+    if Any == nil or self.Switching then
+        return
+    end
+    local Places = {}
+    self:eachSend(function(_, _, Place) Places[#Places + 1] = Place end)
+    self.Switching = { On = not Any, Places = Places, At = 1 }
+    NightjarMixerPage.trace("mixer switches "..#Places.." Sends "..(Any and "off" or "on"))
+
+end
+
+-- A few of all Sends at a time. One that was taken out meanwhile is passed over
+function NightjarMixerPage:switchSends()
+
+    local Run = self.Switching
+    for _ = 1, Run and SWITCHES_PER_STEP or 0 do
+        local Kind, Module = lookUp(Run.Places[Run.At])
+        local Param = Kind and Kind.Name and getParam(Kind, Module, "Enable")
+        if Param and isOn(Param) ~= Run.On then
+            NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, Run.On and 200 or -200, true, true)
+        end
+        Run.At = Run.At + 1
+        if Run.At > #Run.Places then
+            self.Switching = nil
+            return
+        end
+    end
+
+end
+
+function NightjarMixerPage:pressStems()
+
+    self:eachSend(function(Kind, Module)
+        local Param = getParam(Kind, Module, "Record")
+        if Param then
+            local Recording = getText(getParam(Kind, Module, "Stems")) == "Recording"
+            -- When the take was ended elsewhere, Maschine still has the old value and a turn to it would be none
+            if isOn(Param) ~= Recording then
+                NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, Recording and 200 or -200, true, true)
+            end
+            NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, Recording and -200 or 200, true, true)
+            NightjarMixerPage.trace("mixer "..(Recording and "ends" or "starts").." the stems: "..getText(Param))
+            return true
+        end
+    end)
+
+end
+
+-- Asks Live for the tracks, or no longer
+function NightjarMixerPage:pressTracks()
+
+    if self.AskUntil then
+        self:stopAsking()
+    elseif self:getTracksButton() ~= "" then
+        self.AskUntil, self.AskGroup = self.Ticks + ASK_TICKS, NI.DATA.StateHelper.getFocusGroupIndex(App)
+        NightjarSoundColors.update(self:getColors(), true)
+        NightjarMixerPage.trace("mixer asks Live for the tracks of "..NI.DATA.Group.getLabel(self.AskGroup))
+    end
+
+end
+
+-- The file must not go on asking: Live would make the tracks another time when it starts again
+function NightjarMixerPage:stopAsking()
+
+    if self.AskUntil then
+        self.AskUntil, self.AskGroup = nil, nil
+        NightjarSoundColors.update(self:getColors(), true)
+    end
 
 end
 
@@ -473,6 +638,16 @@ function NightjarMixerPage:refresh()
         for Column = 1, COLUMNS do
             Buttons[Column] = { Text = "", On = false }
         end
+        if not NightjarSendGroup.Run then
+            local Any = self:isAnySendOn()
+            Buttons[2] = { Text = Any == nil and "" or Any and "ALL OFF" or "ALL ON", On = Any or false }
+            local Stems, Recording = self:getStemsButton()
+            Buttons[3] = { Text = Stems, On = Recording }
+            local Tracks, Asking = self:getTracksButton()
+            Buttons[4] = { Text = Tracks, On = Asking }
+            local Link = getLink()
+            Buttons[5] = { Text = Link and "LINK" or "", On = Link and Link:getValue() or false }
+        end
     end
     if Text then
         Buttons[1] = { Text = Text, On = Lit }
@@ -556,6 +731,8 @@ function NightjarMixerPage:onShow(Show)
         local Id = self.Controller.PageManager:getPageID(self)
         if not Id or not NHLController:getPageStack():isPageInStack(Id) then
             NightjarSendGroup.stop()
+            self.Switching = nil
+            self:guarded(function() self:stopAsking() end)
         end
     end
     PageMaschine.onShow(self, Show)
@@ -595,6 +772,10 @@ function NightjarMixerPage:onControllerTimer()
     self:guarded(function()
         if self.Ticks % POLL_TICKS == 0 then
             NightjarSendGroup.step()
+            self:switchSends()
+            if self.AskUntil and self.Ticks >= self.AskUntil then
+                self:stopAsking()
+            end
             if self:search() then
                 self.Searched = true
                 if not NightjarSendGroup.Run then       -- it adds one after the other, and the log takes only 200 lines
@@ -627,8 +808,18 @@ function NightjarMixerPage:onScreenButton(Index, Pressed)
         if self.Controller:getShiftPressed() or Index == 1 and NightjarSendGroup.Run then
             if Index == 1 then
                 NightjarSendGroup.press()
-                self:refresh()
+            elseif NightjarSendGroup.Run then
+                return
+            elseif Index == 2 then
+                self:pressAllSends()
+            elseif Index == 3 then
+                self:pressStems()
+            elseif Index == 4 then
+                self:pressTracks()
+            elseif Index == 5 then
+                self:pressLink()
             end
+            self:refresh()
             return
         end
         local Place = self:getPlace(Index)

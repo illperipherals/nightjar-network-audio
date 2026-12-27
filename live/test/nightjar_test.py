@@ -87,6 +87,90 @@ tell(); tell()
 assert sum("error" in line for line in log) == 1, log
 tracks.pop()
 live.disconnect()
+
+# wishes for tracks: 01, the place, the number of the color
+assert nj.parse_wish(0x010502) == (5, 0xFC8D0D) and nj.parse_wish(0xFF2D29) is None and nj.parse_wish(0x010510) is None
+assert not any(nj.parse_wish(c) for c in nj.IN_LIVE)
+
+
+class New(Track):
+    """A track as Live makes it: it hears the input on the Mac, and offers a type's channels only once it has the type."""
+    is_foldable = False
+
+    def __init__(self, ptr, types=("Ext. In", "Maschine+"), channels=("Hat", "Kick", "Snare")):
+        super().__init__(ptr, "%d-Audio" % ptr, "Ext. In", "1/2")
+        self.available_input_routing_types, self._channels = [Thing(display_name=t) for t in types], channels
+
+    @property
+    def available_input_routing_channels(self):
+        names = self._channels if self.input_routing_type.display_name == "Maschine+" else ("1/2", "Kick")
+        return [Thing(display_name=n) for n in names]
+
+
+class Song:
+    def __init__(self, *tracks, most=99, **new):
+        self.tracks, self.most, self.new, self.made = list(tracks), most, new, 0
+
+    def create_audio_track(self, index):
+        assert index == -1
+        if len(self.tracks) >= self.most:
+            raise RuntimeError("limit")
+        self.made += 1
+        self.tracks.append(New(100 + self.made, **self.new))
+        return self.tracks[-1]
+
+    def delete_track(self, index):
+        del self.tracks[index]
+
+
+def wish(song, *messages, seconds=20):
+    log.clear()
+    script = nj.create_instance(Thing(song=lambda: song, log_message=log.append))
+    for _ in range(seconds):
+        for m in messages:
+            out.sendto(("NIGHTJAR1 " + m).encode(), ("127.0.0.1", nj.PORT))
+        time.sleep(.005)
+        for _ in range(10):
+            script.update_display()
+    return script
+
+
+def heard(song):
+    return [(t.name, t.input_routing_channel.display_name) for t in song.tracks if t.input_routing_type.display_name == "Maschine+"]
+
+
+# in the order of the sounds, once each, in color, and none for a channel that has a track
+song = Song(Track(1, "Mine", "Maschine+", "Snare"), midi)
+script = wish(song, "010300 Hat", "010101 Kick", "010202 Snare")
+assert heard(song) == [("Mine", "Snare"), ("Kick", "Kick"), ("Hat", "Hat")], heard(song)
+assert all(t.current_monitoring_state == 0 for t in song.tracks[2:]) and song.tracks[2].sets == [0xE2675A] and song.made == 2
+del song.tracks[2]                                  # a track that you delete stays away while the wish is repeated
+out.sendto(b"NIGHTJAR1 010101 Kick", ("127.0.0.1", nj.PORT)); time.sleep(.05)
+for _ in range(100): script.update_display()
+assert song.made == 2
+for text in (b"FF652E", b"010101"):                 # and comes back with the next press
+    out.sendto(b"NIGHTJAR1 " + text + b" Kick", ("127.0.0.1", nj.PORT)); time.sleep(.05)
+    for _ in range(100): script.update_display()
+assert song.made == 3 and heard(song)[-1] == ("Kick", "Kick")
+script.disconnect()
+# a Set that was just opened: Live has no names for its inputs yet, and Kick may have a track
+song = Song(Track(1, "Kick", "", ""))
+script = wish(song, "010101 Kick")
+assert song.made == 0
+song.tracks[0].input_routing_type, song.tracks[0].input_routing_channel = Thing(display_name="Maschine+"), Thing(display_name="Kick")
+for _ in range(50): script.update_display()
+assert song.made == 0 and not script._wanted
+script.disconnect()
+# no such channel: only that track goes again. No Maschine+, no more tracks, or a track that is gone: it ends
+song = Song(); wish(song, "010000 Gone", "010101 Kick").disconnect()
+assert heard(song) == [("Kick", "Kick")] and len(song.tracks) == 1 and song.made == 2
+song = Song(types=("Ext. In",)); wish(song, "010000 Hat", "010101 Kick").disconnect()
+assert not song.tracks and song.made == 1 and "no input type" in log[-1]
+song = Song(most=1); wish(song, "010000 Hat", "010101 Kick").disconnect()
+assert heard(song) == [("Hat", "Hat")] and "limit" in log[-1]
+song = Song(); New.input_routing_type = property(lambda t: 1 / 0, lambda t, v: None)
+wish(song, "010000 Hat", "010101 Kick").disconnect(); del New.input_routing_type
+assert song.made == 1 and "could not connect" in " ".join(log), log
 live.update_display()
 second = nj.create_instance(Thing(song=lambda: Thing(tracks=[]), log_message=log.append))
 assert "listens" in log[-1]

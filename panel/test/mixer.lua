@@ -25,10 +25,10 @@ local B=holder("Pads",{send(0)},{getSounds=function() return vector{} end})
 local groups={A,B}
 local song=holder("Song",{send(1)},{getGroups=function() return vector(groups) end})
 
-N={}; App={}; local inStack=false; NHLController={getPageStack=function() return {isPageInStack=function(_,id) return id==42 and inStack end} end,setEncoderMode=function()end,setPadMode=function()end}
-NI={HW={FEATURE={PADS=true},ENC_MODE_NONE=0,PAD_MODE_SOUND=1},UTILS={Symbol=function(x) return x end},GUI={insertLabel=function(_,n) local l=w() l.id=n N[#N+1]=l N[n]=l return l end,enableCropModeForLabel=function()end,ParameterWidgetHelper={getValueString=function(p) return p.text(p) end,getParameterName=function(p) return p.name end}},
- DATA={ModuleInfo={ID_PLUGINHOST=TYPE_HOST},SlotAlgorithms={getDisplayName=function(s) return s.name end},StateHelper={getFocusSong=function() return song end},Group={getLabel=function(i) return string.char(65+i).."1" end},
- ParameterAccess={addParameterWheelDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d/100)) end,addParameterEncoderDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d)) end}}}
+N={}; local link={value=true,getValue=function(l) return l.value end}; App={getWorkspace=function() return {getLinkEnabledParameter=function() return link end} end}; local inStack=false; NHLController={getPageStack=function() return {isPageInStack=function(_,id) return id==42 and inStack end} end,setEncoderMode=function()end,setPadMode=function()end}
+NI={APP={isStandalone=function() return true end},HW={FEATURE={PADS=true},ENC_MODE_NONE=0,PAD_MODE_SOUND=1},UTILS={Symbol=function(x) return x end},GUI={insertLabel=function(_,n) local l=w() l.id=n N[#N+1]=l N[n]=l return l end,enableCropModeForLabel=function()end,ParameterWidgetHelper={getValueString=function(p) return p.text(p) end,getParameterName=function(p) return p.name end}},
+ DATA={ModuleInfo={ID_PLUGINHOST=TYPE_HOST},SlotAlgorithms={getDisplayName=function(s) return s.name end},StateHelper={getFocusSong=function() return song end,getFocusGroupIndex=function() return 0 end},Group={getLabel=function(i) return string.char(65+i).."1" end},
+ ParameterAccess={setBoolParameter=function(_,q,v) q.value=v end,addParameterWheelDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d/100)) end,addParameterEncoderDelta=function(_,p,d) p.value=math.max(0,math.min(1,p.value+d)) end}}}
 MaschineHelper={getModulatedValueNormalized=function(p) return p.value end}
 local leds; LEDHelper={updateLeftRightLEDsWithParameters=function(_,n,i) leds=n.." "..i end}
 package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
@@ -70,11 +70,32 @@ do local st=kick.slots[2].params[3]; local was=st.text; st.text=function() retur
 -- on and off, level, both on plug-ins that have no focus; releases and empty columns do nothing
 p:onScreenButton(3,true); p:onScreenButton(3,false); is(3,"RECEIVE|on|A1 : 3 Bass|Receiving|0.50"); p:onScreenButton(3,true); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.50"); is(4,"SEND|off|B1 Pads|Sending|1.00")
 p:onScreenEncoder(3,0.25); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75"); p:onScreenButton(7,true); p:onScreenEncoder(7,1); assert(not p.Failed)
--- SHIFT: the first button is about the group, the others do nothing, the strips stay; without SHIFT all is as before
+-- SHIFT: the first button is about the group, the strips stay; without SHIFT all is as before
 NightjarSendGroup.getButton=function(shift) if NightjarSendGroup.Run then return "STOP 1/4",true end if shift then return "SEND A1",false end end; local pressed=0; NightjarSendGroup.press=function() pressed=pressed+1 end
-SHIFT=true; tick(6); assert(b[1].text=="SEND A1" and not b[1].selected and b[2].text=="" and not b[2].visible and part("Plate",2).visible and N.NightjarMixerLogo.visible); p:onScreenButton(1,true); p:onScreenButton(1,false); p:onScreenButton(3,true); assert(pressed==1); SHIFT=false; tick(6)
+SHIFT=true; tick(6); assert(b[1].text=="SEND A1" and not b[1].selected and b[3].text=="" and not b[3].visible and part("Plate",2).visible and N.NightjarMixerLogo.visible); p:onScreenButton(1,true); p:onScreenButton(1,false); p:onScreenButton(3,true); assert(pressed==1); SHIFT=false; tick(6)
 is(1,"SEND|on|MASTER Master|Sending|1.00"); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75")
 NightjarSendGroup.Run={}; NightjarSendGroup.step=function() end; tick(6); assert(b[1].text=="STOP 1/4" and b[2].text=="SEND"); p:onScreenButton(1,true); assert(pressed==2); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00"); NightjarSendGroup.Run=nil; tick(6); is(1,"SEND|on|MASTER Master|Sending|1.00")
+-- SHIFT: all Sends off and on, the stems of all, tracks in Live
+do local group=0; NI.DATA.StateHelper.getFocusGroupIndex=function() return group end; local stems,sent={},{}
+  local function full(s,name) local q=s.params; for i=4,12 do q[i]=param("p"..i,0,function() return ({[5]=name,[12]="Off"})[i] or "" end) end q[9]=param("Record Stems",0,onoff); q[10]=param("Stems",0,function() return stems.text end); q[11]=param("Stems Length",0,function() return "1:23" end) return q end
+  local late=send(1); full(late,"Late"); bass.slots[2]=late; full(kick.slots[2],"Kick"); tick()
+  local open=io.open; io.open=function() return {write=function(_,t) sent[#sent+1]=t end,close=function() end} end; NightjarSoundColors.Written=nil
+  stems.text="Ready"; SHIFT=true; tick(6); local function row() local t={} for i=1,8 do t[i]=b[i].text..(b[i].selected and "+" or "") end return table.concat(t,"|") end
+  assert(row()=="SEND A1|ALL OFF+|REC STEMS|TRACKS A1|LINK+|||",row())
+  p:onScreenButton(5,true); assert(link.value==false and row():match("|LINK|")); p:onScreenButton(5,true); assert(link.value and row():match("|LINK%+|"))
+  -- off takes all of them, on the master and in other groups too, but no Receive; then on
+  local rec=bass.slots[1].params[1]; local was=rec.value; rec.value=1; p:onScreenButton(2,true); tick(12); assert(song.slots[1].params[1].value==0 and kick.slots[2].params[1].value==0 and late.params[1].value==0 and rec.value==1); assert(row()=="SEND A1|ALL ON|REC STEMS||LINK+|||",row()); rec.value=was
+  p:onScreenButton(2,true); tick(12); assert(B.slots[1].params[1].value==1 and late.params[1].value==1 and row():match("ALL OFF%+")); B.slots[1].params[1].value=0
+  -- a Send taken out while they are switched is passed over
+  p:onScreenButton(2,true); table.remove(bass.slots); late.dead=true; tick(); assert(kick.slots[2].params[1].value==0); p:onScreenButton(2,true); tick(12); late.dead=false; bass.slots[2]=late; B.slots[1].params[1].value=0; tick()
+  -- stems: start, stop, start again when Maschine has kept the old value
+  local r=kick.slots[2].params[9]; p:onScreenButton(3,true); assert(r.value==1); stems.text="Recording"; tick(6); assert(row():match("STOP 1:23%+")); p:onScreenButton(3,true); assert(r.value==0); stems.text="Saving"; tick(6); assert(row():match("SAVING")); stems.text="Card full"; tick(6); assert(row():match("CARD FULL"))
+  stems.text="Saved"; r.value=1; local turns,add={},NI.DATA.ParameterAccess.addParameterWheelDelta; NI.DATA.ParameterAccess.addParameterWheelDelta=function(a,q,d,...) turns[#turns+1]=d; add(a,q,d,...) end; p:onScreenButton(3,true); assert(r.value==1 and table.concat(turns," ")=="-200 200"); NI.DATA.ParameterAccess.addParameterWheelDelta=add
+  -- tracks: only the group's, in the order of its sounds; the file says the plain colours again after a while, on a second press, and when the page goes
+  sent={}; p:onScreenButton(4,true); assert(#sent==1 and sent[1]=="010104 Kick\n010304 Late\nend\n",sent[1]); tick(6); assert(row():match("|ASKING 20%+|")); tick(980); assert(#sent==1); tick(20); assert(#sent==2 and sent[2]=="FFFF00 Kick\nFFFF00 Late\nend\n",sent[2]); assert(row():match("TRACKS A1"))
+  p:onScreenButton(4,true); p:onScreenButton(4,true); assert(#sent==4 and sent[4]==sent[2]); p:onScreenButton(4,true); p:onShow(false); assert(#sent==6 and sent[6]==sent[2]); p:onShow(true)
+  group=1; tick(6); assert(row()=="SEND A1|ALL OFF+|REC STEMS||LINK+|||",row()); p:onScreenButton(4,true); assert(#sent==6)
+  io.open=open; SHIFT=false; table.remove(bass.slots); for i=12,4,-1 do kick.slots[2].params[i]=nil end; tick() end
 -- a plug-in is taken out while the page shows: never touched again, and gone after the next search
 kick.slots[2].dead=true; table.remove(kick.slots,2); p:onScreenButton(2,true); p:onScreenEncoder(2,1); assert(not p.Failed,log[#log]); tick(); is(2,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75")
 -- a whole group goes
