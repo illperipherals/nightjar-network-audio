@@ -44,14 +44,18 @@ Neither plug-in ever sets the session's tempo, start or stop.
 
 ## Our changes to Link 5.0b4
 
-In `patches/link-5.0b4.patch`. The first two and the last have unit tests; the third has a stress test, `tests/mac/stress_close.cpp`, that is run by hand:
+In `patches/link-5.0b4.patch`. All have unit tests except the third, which has a stress test, `tests/mac/stress_close.cpp`, that is run by hand:
 
 - **Receiver ID:** a peer that resets takes a new ID but keeps its address. 5.0b4 kept the old ID and refused valid audio for seconds.
 - **Lost requests:** asking for audio is repeated sooner, so one lost packet no longer causes a pause of about 4 seconds.
 - **Closing during a rescan:** destroying a peer while Link looks for network interfaces, which it does every 5 seconds, could crash.
 - **Fewer wakeups:** Link woke its thread every millisecond to look for audio to send, also in a peer that only receives. Such a peer now looks every 20 ms.
+- **A channel leaves, another listener goes silent:** when any channel went away, a listener that had asked for audio at an unlucky moment got none for up to 2 seconds. The sender now keeps the listener's address. This works in our Send; Live as the sender has Link's own behaviour.
+- **Two peers on one port:** on Linux two peers on the same computer could be given the same network port, and one of them then heard nothing. With 42 sockets open this happened in 2 of 100 tries. A few plug-ins have fewer sockets, so it is much rarer there.
 
 Known and not fixed: when Receive returns to a channel of Live, Live can first send up to 1.5 seconds of old audio from its queue. It belongs to a time long past, so Receive stays silent until the new audio comes. Link itself does this with one packet: `Resizer` keeps the part that was collected when the last listener left. Also joining sometimes takes about 5 seconds, when Link waits for its own retry.
+
+Also known and not fixed: peers that start at the same moment can stay apart. Of two sessions the older one wins, but below half a second of difference the lower ID wins. Among three sessions of about the same age that can go in a circle, and Link doesn't compare again. In a test with 14 peers started at once, 1 of 201 starts ended like that. With an older peer around, such as Live that is already running, none of 119 did.
 
 ## Compared with VOID Ableton Link Audio
 

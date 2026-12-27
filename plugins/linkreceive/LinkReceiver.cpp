@@ -62,7 +62,6 @@ struct LinkReceiver::Engine
     // Link's thread
     void reject()
     {
-        unusable.fetch_add(1, std::memory_order_relaxed);
         allRejected.fetch_add(1, std::memory_order_relaxed);
     }
     void receive(const ableton::LinkAudioSource::BufferHandle &b, uint32_t stream)
@@ -80,6 +79,7 @@ struct LinkReceiver::Engine
             reject();   // from another session
             return;
         }
+        usable.fetch_add(1, std::memory_order_relaxed);
         const double micros = static_cast<double>(state.timeAtBeat(*beat, kQuantum).count());
         const double arrived = static_cast<double>(link.clock().micros().count());
         advisor.note((arrived - micros) / 1e3);
@@ -107,7 +107,7 @@ struct LinkReceiver::Engine
     }
 
     Playout playout;   // before `link`: the callback must not outlive it
-    std::atomic<uint64_t> received{0}, unusable{0};
+    std::atomic<uint64_t> received{0}, usable{0};
     std::atomic<uint64_t> &allRejected;
     std::atomic<bool> play{true};
     linkshared::DelayAdvisor advisor;
@@ -378,7 +378,7 @@ void LinkReceiver::updateStatus()
 {
     Engine &e = *owned_;
     const auto now = Clock::now();
-    const uint64_t unusable = e.unusable.load(), usable = e.received.load() - unusable;
+    const uint64_t usable = e.usable.load();
     if (usable != e.usableSeen) {
         if (now - e.heardAt > 1s)
             e.startedAt = now;
