@@ -6,7 +6,7 @@
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
 NET=(-DLINK_PLATFORM_MACOSX=1 -Wno-multichar -isystem "$REPO/tests/mac/local-only" -isystem "$LINK/include" -isystem "$LINK/modules/asio-standalone/asio/include")
-CXX=(xcrun clang++ -isysroot "$SDK" -O1 -g)
+CXX=(xcrun clang++ -isysroot "$SDK" -O1 -g -Dfdatasync=fsync)   # a Mac has no fdatasync
 # Two differences between macOS and Linux: the thread name call, and priority 0, which is normal on Linux and the
 # lowest on a Mac. "Test Send" keeps the tests apart from a real Send.
 cd "$OUT/src"

@@ -37,10 +37,12 @@ int main()
     }
     for (int k = 0; k < 750; ++k) block();   // until all requests have arrived
     std::vector<long> before; for (auto &h : heard) before.push_back(h.frames);
+    // A Send that has just been asked for also counts the last blocks before that, up to a twentieth of a second. Leave them out
+    const auto skips = [&] { int n = 0; for (auto &s : sends) n += s->skipped(); return n; }; const int atStart = skips();
     worst = 0; for (int k = 0; k < kBlocks; ++k) block();
     long least = 1L << 60, most = 0, wrong = 0; for (size_t i = 0; i < heard.size(); ++i) { const long n = heard[i].frames - before[i]; least = std::min(least, n); most = std::max(most, n); wrong += heard[i].wrong; }
     printf("       frames per channel: %ld to %ld of %d, slowest process() %.0f us\n", least, most, kBlocks * kFrames, worst);
     check(least > kBlocks * kFrames * 0.99, "every channel arrives whole"); check(wrong == 0, "and no channel carries the audio of another");
-    int skipped = 0; for (auto &s : sends) skipped += s->skipped(); check(skipped < 100, "hardly a block skipped"); printf("       skipped: %d\n", skipped);
+    const int skipped = skips() - atStart; check(skipped < 100, "hardly a block skipped"); printf("       skipped: %d, and %d before that\n", skipped, atStart);
     sources.clear(); sends.clear(); puts(bad ? "many test FAILED" : "many test passed"); return bad;
 }
