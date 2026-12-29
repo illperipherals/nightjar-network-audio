@@ -30,15 +30,16 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 **SHIFT + SAMPLE** opens the page and closes it again. Uploads go on while it is closed.
 
-![Drawing of the page: five waiting sounds with their tags on the left; the picked one, its tags, the pad and the address on the right](images/drop-page.png)
+![Drawing of the page: the waiting sounds with the tag vocal on the left; the picked one, its tags, the pad, the strip of tags with vocal picked, and the address on the right](images/drop-page.png)
 
 *A drawing, not a photo.*
 
 | Control | What it does |
 |---|---|
 | OPEN / CLOSE | Lets people send sounds, or stops them. Closed after every start |
-| 4-D encoder or knob 1 | Picks a sound |
-| Knob 3 | Shows only the sounds with one tag. The button above says which; press it for all tags |
+| 4-D encoder or knobs 1 to 4 | Pick a sound |
+| Knobs 5 to 8 | Scroll through the tags above them. The list shows only the sounds with the picked tag |
+| ALL TAGS | Shows all sounds again |
 | Pads | Pick the pad, and play as always. A press never loads anything |
 | SKIP | Takes the sound off the list |
 | LOAD | Puts the sound on the pad, and the next one is picked |
