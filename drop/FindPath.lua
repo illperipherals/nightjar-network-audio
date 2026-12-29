@@ -7,7 +7,7 @@
 -- folder to the file, a few entries at a time: a script that takes long holds up the controller.
 ------------------------------------------------------------------------------------------------------------------------
 
-NightjarFindPath = { trace = function() end }
+NightjarFindPath = { trace = function() end, note = function() end }
 
 local CARD = "SD Card"          -- the browser's root holds this one entry on a Maschine+, for the folder where the card is mounted
 local MOVES = 12                -- entries in one step
@@ -26,6 +26,7 @@ end
 
 local function start(Controller, File)
 
+    NightjarFindPath.note("file browser")
     local Page = Controller:getPage(NI.HW.PAGE_FILE_BROWSER_DIALOG)
     local Browser = Page.ColumnFileBrowser
     local Search = { Browser = Browser, Parts = {}, Seen = {}, Known = {} }
@@ -33,6 +34,7 @@ local function start(Controller, File)
         Search.Parts[#Search.Parts + 1] = Part
     end
     Browser:setDirectoriesOnly(false)       -- the dialog sets this itself each time that it opens
+    NightjarFindPath.note("to the root")
     Browser:goToRoot()
     return Search
 
@@ -54,6 +56,7 @@ end
 
 local function enter(Search, Index)
 
+    NightjarFindPath.note("into "..tostring(Index and Search.Parts[Index] or CARD))
     Search.Browser:goToSelectedItem()
     Search.At = Index and Index + 1
     Search.First, Search.Last, Search.Down, Search.Waited, Search.Moves = nil, nil, nil, nil, nil
@@ -83,6 +86,7 @@ local function step(Search)
         end
         local Index = match(Search, Name)
         if Index == #Search.Parts then
+            NightjarFindPath.note("path of "..Name)
             return true, Browser:getSelectedItem():getPath()
         elseif (Index or Name == CARD and not Search.OnCard) and Browser:canGoToSelectedItem() then
             Search.OnCard = true

@@ -24,13 +24,14 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.3"           -- as in server.py
+local VERSION = "0.4"           -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
 local SAMPLES = CARD.."Nightjar Drop"
 local STATE = "/tmp/nightjar-drop/"
 local START_LOG = "/tmp/nightjar-drop-start.txt"
+local LAST_LOAD = SAMPLES.."/Last load.txt"
 
 local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
 local START_STEPS = 80          -- of POLL_TICKS, for the server to come up
@@ -355,6 +356,17 @@ end
 -- Loading, in steps of the timer
 ------------------------------------------------------------------------------------------------------------------------
 
+-- What a load is about to do, on the card at once: the loader's log starts anew with Maschine, so after a crash it can't tell
+local function note(Text, Mode)
+
+    local File = io.open(LAST_LOAD, Mode or "a")
+    if File then
+        File:write(Text, "\n")
+        File:close()
+    end
+
+end
+
 function NightjarDropPage:finishLoad(Text, Loaded)
 
     local Load = self.Load
@@ -363,6 +375,7 @@ function NightjarDropPage:finishLoad(Text, Loaded)
         send("loaded", Load.Item.Id)
     end
     self:say(Text)
+    note(Text)
     NightjarDropPage.trace("  "..Text.."; the pad has "..table.concat((lookAtPad()), ", "))
 
 end
@@ -378,9 +391,10 @@ function NightjarDropPage:pressLoad()
         self:say(Reason or "Pick a pad first")
         return
     end
-    self.Listen = nil           -- the two would share one browser
     self.Load = { Item = Item, Pad = Pad, Before = Names, Steps = 0 }
     NightjarDropPage.trace("drop loads "..Item.Id.." on "..Pad.Label..", which has "..table.concat(Names, ", "))
+    note(os.date("%Y-%m-%d %H:%M:%S").." version "..VERSION..", sample "..Item.Id.." on "..Pad.Label..": "..table.concat(Names, ", "), "w")
+    NightjarFindPath.note = note
     self.Load.Step = "path"
     self.Load.Search = NightjarFindPath.start(self.Controller, Item.Path)
 
@@ -397,6 +411,7 @@ function NightjarDropPage:loadPath(Path)
     end
     Load.Before = Names
     if HasSampler then
+        note("focus on the Sampler")
         local Slots = NI.DATA.StateHelper.getFocusSound(App):getChain():getSlots()
         NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(0), false)
     end
@@ -404,6 +419,7 @@ function NightjarDropPage:loadPath(Path)
     Load.Zones = Zones and Zones:size() or 0
     Load.Step, Load.Steps = "zone", 0
     NightjarDropPage.trace("  the file browser has it")
+    note("loadIntoNewZone")
     local Ok, Error = pcall(function() NI.DATA.SamplerAccess.loadIntoNewZone(App, Path) end)
     if not Ok then
         NightjarDropPage.trace("  loadIntoNewZone: "..tostring(Error))
@@ -482,6 +498,7 @@ function NightjarDropPage:stepLoad()
         local Keep = Focus and Zones:calcIndex(Focus)
         if Size > 1 and Keep and Load.Zones > 0 then
             Load.Zones = Load.Zones - 1
+            note("remove an old zone of "..Size)
             NI.DATA.SamplerAccess.removeZone(App, Sampler, Zones:at(Keep == 0 and 1 or 0))
             return
         end
@@ -566,35 +583,6 @@ function NightjarDropPage:pressDoors()
 
 end
 
-function NightjarDropPage:pressListen()
-
-    if self.Listen then
-        self.Listen = nil
-    elseif NI.DATA.SamplePrehearAccess.isFocusedZonePlaying(App) then
-        NI.DATA.SamplePrehearAccess.stop(App)
-    elseif not self.Load then
-        self.Listen = NightjarFindPath.start(self.Controller, self:getSelected(self:getItems()).Path)
-    end
-
-end
-
-function NightjarDropPage:stepListen()
-
-    local Over, Path, Why = false, nil, nil
-    if self.Listen and not self.Load then
-        Over, Path, Why = NightjarFindPath.step(self.Listen)
-    end
-    if Over then
-        self.Listen = nil
-        if Path then
-            NI.DATA.SamplePrehearAccess.playSample(App, Path, nil)
-        else
-            self:say(Why)
-        end
-    end
-
-end
-
 ------------------------------------------------------------------------------------------------------------------------
 
 function NightjarDropPage:refresh()
@@ -648,7 +636,7 @@ function NightjarDropPage:refresh()
         { Text = "", On = false },
         { Text = self.Tag and string.upper(self.Tag) or #self:getWaitingTags() > 0 and "ALL TAGS" or "", On = self.Tag ~= nil },
         { Text = "", On = false },
-        { Text = Item and not Busy and "LISTEN" or "", On = self.Listen ~= nil },
+        { Text = "", On = false },
         { Text = Item and not Busy and "SKIP" or "", On = false },
         { Text = "", On = false },
         { Text = Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", On = Busy },
@@ -719,7 +707,6 @@ function NightjarDropPage:onControllerTimer()
     self:guarded(function()
         self:poll()
         self:stepLoad()
-        self:stepListen()
         if self.Message then
             self.MessageSteps = self.MessageSteps - 1
             if self.MessageSteps <= 0 then
@@ -741,8 +728,6 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
             self:pressDoors()
         elseif Index == 3 then
             self.Tag = nil
-        elseif Index == 5 then
-            self:pressListen()
         elseif Index == 6 then
             send("skip", self.Selected)
         elseif Index == 8 then

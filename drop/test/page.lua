@@ -21,7 +21,7 @@ end
 local pads = { sound("Kick", { slot("Sampler", SAMPLER), slot("Nightjar Send", HOST) }, { "old 1", "old 2" }),
                sound("Empty", {}), sound("Synth", { slot("Massive", HOST) }), sound("In", { slot("Nightjar Receive", HOST) }),
                sound("Sent", { slot("Nightjar Send", HOST) }) }
-local focus, played, mcp, rounds = 0, nil, false, false
+local focus, mcp, rounds = 0, false, false
 NPOS = 4294967295 App = {}
 local function sampler(s) return s.slots[1] and s.slots[1].name == "Sampler" and object{ getZones = function() return vector(s.zones) end } or nil end
 NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, PAGE_FILE_BROWSER_DIALOG = 99 },
@@ -35,7 +35,7 @@ NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, 
         ChainAccess = { setFocusSlot = function() end },
         SamplerAccess = { loadIntoNewZone = function(_, path) local s = pads[focus + 1] if not sampler(s) then table.insert(s.slots, 1, slot("Sampler", SAMPLER)) end s.zones[#s.zones + 1] = path.text s.zones.focus = path.text end,
             removeZone = function(_, _, zone) local z = pads[focus + 1].zones for i, x in ipairs(z) do if x == zone then table.remove(z, i) return end end error("no such zone") end },
-        SamplePrehearAccess = { isFocusedZonePlaying = function() return false end, stop = function() end, playSample = function(_, p) played = p.text end } } }
+    } }
 -- Maschine's file browser, on this computer's files. A list that goes round, or one that stops at its ends
 local browser = {}      -- without a root: "SD Card" alone, as on the device
 local function list(dir) local names = {} for name in io.popen("ls -Ap '"..dir.."' 2>/dev/null"):lines() do names[#names + 1] = name end browser.dir, browser.names, browser.at = dir, names, math.max(1, #names // 2) end
@@ -76,8 +76,7 @@ untilTrue("open", function() return b[1].text == "CLOSE" end) assert(b[1].select
 post("One", "vocal,loud") post("Two", "vocal") post("Three", "clap")
 untilTrue("three", function() return N.Name3.visible end)
 assert(N.Name1.text == "One" and N.Row1.look == "on" and N.Row2.look == "off" and N.Title.text == "One" and N.Tags.text == "vocal, loud" and N.By.text:find("from Ana, 0%.5 s"))
-assert(N.Cloud.text == "vocal 2   clap 1   loud 1" and N.Pad.text == "to A1 : 1  Kick" and b[8].text == "LOAD" and b[5].text == "LISTEN")
-press(5) untilTrue("played", function() return played end) assert(played:find("One.wav$") and not b[5].selected)
+assert(N.Cloud.text == "vocal 2   clap 1   loud 1" and N.Pad.text == "to A1 : 1  Kick" and b[8].text == "LOAD" and b[5].text == "")
 -- picking: the wheel stops at both ends, the knob in small turns, tags filter
 page:onWheel(1) assert(N.Title.text == "Two") page:onWheel(-1) page:onWheel(-1) assert(N.Title.text == "One")
 for _ = 1, 5 do page:onScreenEncoder(1, 0.01) end assert(N.Title.text == "Two") page:onWheel(-1)
@@ -86,6 +85,7 @@ press(3) assert(b[3].text == "ALL TAGS" and N.Name3.visible) page:onWheel(-1) pa
 -- a Sampler with two old zones and a Send: only the new zone stays, and the Send
 press(8) untilTrue("loaded", function() return N.Title.text ~= "One" end) assert(N.Message.text == "Loaded on A1 : 1")
 local kick = pads[1] assert(#kick.zones == 1 and kick.zones[1]:find("One.wav$") and #kick.slots == 2 and kick.slots[2].name == "Nightjar Send")
+local last = assert(io.open(SCRATCH.."/samples/Last load.txt")):read("a") assert(last:find("into SD Card.*into samples.*path of .*One.*loadIntoNewZone\nremove an old zone of 3\nremove an old zone of 2\nLoaded on A1"), last)
 -- pads that hold something else are left alone, playing them never loads
 focus = 2 tick(60) assert(b[8].text == "" and N.Message.text == "This pad holds Massive") page:pressLoad() assert(not page.Load)
 focus = 3 tick(60) assert(b[8].text == "" and N.Message.text == "This pad has a Nightjar Receive")

@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **First tries only.** On a Maschine+, version 0.1 received a sound from the network and loaded it on a pad, through MCP Server. Version 0.3 loads without MCP Server; that is tested only on a computer. Save your project before you try it.
+> **First tries only.** On a Maschine+, version 0.1 received a sound from the network and loaded it on a pad, through MCP Server. Loading without MCP Server has not worked on a device yet, and version 0.3 crashed one. Save your project before you try it.
 
 ## What it needs
 
@@ -38,7 +38,6 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 | 4-D encoder or knob 1 | Picks a sound |
 | Knob 3 | Shows only the sounds with one tag. The button above says which; press it for all tags |
 | Pads | Pick the pad, and play as always. A press never loads anything |
-| LISTEN | Plays the sound before you load it. It is heard wherever Maschine plays its browser previews, so check that this isn't the main output. |
 | SKIP | Takes the sound off the list |
 | LOAD | Puts the sound on the pad, and the next one is picked |
 
@@ -80,4 +79,4 @@ The body is a WAV file: mono or stereo, 16 or 24 bit or 32 bit float, 8 to 96 kH
 
 ## If something isn't right
 
-`Scripts/Mods/loader-log.txt` on the card has lines that start with `drop`, among them which way of loading was used. The server's own log is lost when the device is switched off.
+`Scripts/Mods/loader-log.txt` on the card has lines that start with `drop`, among them which way of loading was used. `Native Instruments/Nightjar Drop/Last load.txt` has the steps of the last LOAD, also after a crash. The server's own log is lost when the device is switched off.
