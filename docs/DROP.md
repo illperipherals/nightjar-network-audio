@@ -55,7 +55,7 @@ The address is at the bottom of the page, such as `maschine-plus.local:3030`. Ty
 
 ![The page on a phone: a big sun to record, the recording with a glow, the sound with tags to tap, "Sent!", and the note about the phone's warning](images/drop-guest.png)
 
-The page is made for a dark, loud room: black, with big buttons, and everything that happens can be seen. People tap the sun to record with the microphone, or pick a sound file. Then they tap up to five tags and send. A name is optional. The phone cuts silence off both ends, makes quiet sounds louder and keeps the first 30 seconds. The **tag cloud** shows what others used and updates itself every few seconds.
+The page is made for a dark, loud room: black, with big buttons, and everything that happens can be seen. People tap the sun to record with the microphone, or pick a sound file. Then they tap up to five tags and send. A name is optional. The phone trims both ends, brings the loudest point to -1 dB (by 18 dB at most) and keeps the first 30 seconds. It measures how loud the room is and trims to what stands out from it, so it also works where it is never silent. It says so under the waveform. Sounds sent from a program stay as they are. The **tag cloud** shows what others used and updates itself every few seconds.
 
 ### Recording, and the phone's warning
 

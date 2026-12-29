@@ -6,12 +6,27 @@ import { weigh } from "../web/cloud.js";
 const rate = 48000, tone = (n, level) => Float32Array.from({ length: n }, (_, i) => level * Math.sin(i * 0.1));
 const pad = (data, before, after) => { const all = new Float32Array(before + data.length + after); all.set(data, before); return all; };
 let out = prepare([pad(tone(4800, 0.1), 48000, 48000)], rate, 30);
-assert(out.seconds > 0.1 && out.seconds < 0.16 && !out.cut);            // the silence is gone
-assert(Math.abs(Math.max(...out.channels[0]) - 0.8) < 0.01);            // and it is louder, by 18 dB at most
+assert(out.seconds > 0.1 && out.seconds < 0.33 && !out.cut);            // the silence is gone
+assert(Math.abs(out.gain - 8) < 0.01 && Math.max(...out.channels[0]) > 0.75);            // and it is louder, by 18 dB at most
 out = prepare([tone(rate * 40, 0.5), tone(rate * 40, 0.4)], rate, 30);
 assert.equal(out.channels.length, 2); assert.equal(out.seconds, 30); assert(out.cut); assert(Math.abs(out.channels[0].at(-1)) < 0.01);
 assert.equal(prepare([tone(1000, 0.5), tone(1000, 0.5)], rate, 30).channels.length, 1);     // the same twice is mono
 assert.equal(prepare([new Float32Array(1000)], rate, 30), null);
+// A shout in a loud room: noise all the time, and the sound from second 2 to 3
+let seed = 1;
+const noise = (n, level) => Float32Array.from({ length: n }, () => level * ((seed = seed * 16807 % 2147483647) / 1073741823.5 - 1));
+const room = noise(rate * 5, 0.1);
+tone(rate, 0.5).forEach((x, i) => { room[rate * 2 + i] += x; });
+out = prepare([room], rate, 30);
+assert(out.seconds > 1 && out.seconds < 1.3 && Math.abs(out.trimmed - (5 - out.seconds)) < 0.001, `${out.seconds}`);
+assert(Math.abs(out.channels[0].reduce((most, x) => Math.max(most, Math.abs(x)), 0) - 0.89) < 0.001);
+assert(Math.abs(out.channels[0][0]) + Math.abs(out.channels[0].at(-1)) < 1e-6);
+// Taps at both ends of a recording don't count as the sound; a drone and a hit that rings on stay whole
+const tapped = pad(tone(rate, 0.3), rate, rate);
+tapped[1000] = tapped[tapped.length - 1000] = 1;
+assert(prepare([tapped], rate, 30, 0.1).seconds < 1.3 && prepare([tapped], rate, 30).seconds > 2.9);
+assert.equal(prepare([noise(rate * 3, 0.2)], rate, 30).seconds, 3);
+assert(prepare([tone(rate * 2, 0.8).map((x, i) => x * Math.exp(-i / rate * 3))], rate, 30).seconds > 1.6);
 const wav = new DataView(makeWav({ channels: [Float32Array.of(0, 1, -1, 2)], rate }));
 assert.equal(wav.byteLength, 52); assert.deepEqual([44, 46, 48, 50].map((at) => wav.getInt16(at, true)), [0, 32767, -32767, 32767]);
 assert.equal(weigh(1, 1), 0.35); assert.equal(weigh(1, 9), 0); assert.equal(weigh(9, 9), 1);

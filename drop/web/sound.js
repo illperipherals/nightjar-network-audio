@@ -1,34 +1,51 @@
 // SPDX-License-Identifier: Apache-2.0
 // Turns whatever the browser can play into a WAV that Maschine takes. No page here, so it can be tested without one
 
-const FLOOR = 0.003;        // -50 dB: what is below it at either end is silence
+const FLOOR = 0.002;        // -54 dB: what is below it at either end is silence, in any room
+const OVER_ROOM = 2.5;      // 8 dB: how much louder than the room a sound has to be to count
 const PEAK = 0.89;          // -1 dB
 const MOST_GAIN = 8;        // 18 dB: more would bring up the noise of a phone
 
-// Mono or stereo channels without the silence around them, at most so many seconds, and loud enough to play
-export function prepare(channels, rate, seconds) {
+// Where the sound itself starts and ends. A club is never silent, so the quietest tenth of the recording tells how loud the
+// room is. A sound that is the same all the way, such as a drone, stays whole
+function findSound(list, rate) {
+  const length = list[0].length, step = Math.max(1, Math.round(rate / 100)), levels = [];
+  for (let from = 0; from < length; from += step) {
+    const to = Math.min(length, from + step);
+    let sum = 0;
+    for (const channel of list) for (let i = from; i < to; i += 1) sum += channel[i] * channel[i];
+    levels.push(Math.sqrt(sum / (to - from) / list.length));
+  }
+  const top = levels.reduce((most, x) => Math.max(most, x), 0), room = [...levels].sort((a, b) => a - b)[Math.floor(levels.length / 10)];
+  const enough = Math.max(FLOOR, Math.min(room * OVER_ROOM, top / 4));
+  const first = levels.findIndex((x) => x > enough), last = levels.findLastIndex((x) => x > enough);
+  // A little room for the attack, and more for what rings on
+  return first < 0 ? null : [Math.max(0, first * step - Math.round(rate * 0.01)), Math.min(length, (last + 1) * step + Math.round(rate * 0.2))];
+}
+
+// Mono or stereo channels without what is around the sound, at most so many seconds, and loud enough to play. edge is how
+// much to leave out at both ends first: the taps on Record and Stop
+export function prepare(channels, rate, seconds, edge = 0) {
   let list = channels.slice(0, 2);
   if (list.length === 2 && list[0].every((x, i) => Math.abs(x - list[1][i]) < 1e-5)) list = [list[0]];
-  const length = list[0].length;
-  const loud = (i) => list.some((channel) => Math.abs(channel[i]) > FLOOR);
-  let start = 0;
-  while (start < length && !loud(start)) start += 1;
-  if (start === length) return null;
-  let end = length;
-  while (end > start && !loud(end - 1)) end -= 1;
-  start = Math.max(0, start - Math.round(rate * 0.002));
-  end = Math.min(length, end + Math.round(rate * 0.05));
-  const cut = end - start > rate * seconds;
-  if (cut) end = start + Math.floor(rate * seconds);
+  const taps = list[0].length > rate * edge * 6 ? Math.round(rate * edge) : 0;
+  if (taps) list = list.map((channel) => channel.subarray(taps, -taps));
+  const found = findSound(list, rate);
+  if (!found) return null;
+  const [start, stop] = found, cut = stop - start > rate * seconds, end = cut ? start + Math.floor(rate * seconds) : stop;
+  const trimmed = (list[0].length - (stop - start)) / rate, ends = [start > 0 || taps, end < list[0].length || taps];
   list = list.map((channel) => channel.slice(start, end));
   let peak = 0;
   for (const channel of list) for (const x of channel) peak = Math.max(peak, Math.abs(x));
   const gain = Math.min(MOST_GAIN, PEAK / peak);
-  const fade = cut ? Math.round(rate * 0.02) : 0;       // no click where a long sound was cut
+  // No click where something was cut off
+  const fadeIn = ends[0] ? rate * 0.003 : 0, fadeOut = ends[1] ? rate * 0.1 : 0;
   for (const channel of list) {
-    for (let i = 0; i < channel.length; i += 1) channel[i] *= gain * Math.min(1, fade ? (channel.length - i) / fade : 1);
+    for (let i = 0; i < channel.length; i += 1) {
+      channel[i] *= gain * Math.min(1, fadeIn ? i / fadeIn : 1, fadeOut ? (channel.length - 1 - i) / fadeOut : 1);
+    }
   }
-  return { channels: list, rate, seconds: (end - start) / rate, cut };
+  return { channels: list, rate, seconds: (end - start) / rate, cut, trimmed, gain };
 }
 
 export function makeWav({ channels, rate }) {

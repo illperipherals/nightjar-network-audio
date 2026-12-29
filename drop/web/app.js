@@ -74,7 +74,7 @@ function drawWave(played = 1) {
     pen.globalAlpha = x / canvas.width <= played ? 1 : 0.3;
     pen.fillRect(x, middle - height, 8, height * 2);
   }
-  at("length").textContent = `${playing ? "■ Stop" : "▶ Listen"} · ${sound.seconds.toFixed(1)} s${sound.cut ? ", cut to fit" : ""}`;
+  at("length").textContent = `${playing ? "■ Stop" : "▶ Listen"} · ${sound.seconds.toFixed(1)} s${sound.cut ? " · cut to fit" : sound.trimmed >= 0.1 ? " · trimmed" : ""}${sound.gain > 1.1 ? " · louder" : ""}`;
   at("play").setAttribute("aria-label", playing ? "Stop" : "Listen");
 }
 
@@ -124,9 +124,8 @@ async function listen() {
   const recorder = recording = new MediaRecorder(stream), parts = [], started = performance.now();
   recorder.ondataavailable = (event) => parts.push(event.data);
   recorder.onerror = () => { recorder.onstop = null; end(); say("The recording stopped. Try again.", "bad"); };
-  recorder.onstop = () => { end(); read(new Blob(parts, { type: recorder.mimeType }), ""); };
-  recorder.start();
-  buzz(40);
+  recorder.onstop = () => { end(); read(new Blob(parts, { type: recorder.mimeType }), "", 0.1); };
+  recorder.start();                     // no buzz here: the microphone would hear it
   document.body.classList.add("recording");
   at("record").firstElementChild.textContent = "Stop";
   let meter = null;
@@ -160,7 +159,7 @@ at("file").addEventListener("change", () => {
   at("file").value = "";                // the same file can be picked again
 });
 
-async function read(file, name) {
+async function read(file, name, taps = 0) {
   const pick = (picks += 1);
   if (file.size > 200e6) return say("Too big. Try a shorter one.", "bad");
   say("Reading…");
@@ -168,7 +167,7 @@ async function read(file, name) {
     const audio = await getContext().decodeAudioData(await file.arrayBuffer());
     if (pick !== picks) return;
     const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
-    sound = prepare(channels, audio.sampleRate, state.limits.seconds);
+    sound = prepare(channels, audio.sampleRate, state.limits.seconds, taps);
     if (!sound) return say("No sound in there. Try again.", "bad");
   } catch {
     if (pick === picks) say("Your phone can't read this one. Try another.", "bad");
