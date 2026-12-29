@@ -17,8 +17,7 @@ body { margin: 0; background: var(--night); color: var(--text); font: 17px/1.45 
    to touch, and every answer is something to see */
 .guest { --night: #000; --dusk: #15132b; font-size: 19px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
 .guest header, .guest main { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 20px; }
-.guest header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 14px; }
-.guest header img { width: 74px; height: auto; }
+.guest header { display: flex; justify-content: center; padding-top: 14px; }
 .guest .doors { font-weight: 700; padding: 6px 15px; border-radius: 99px; background: #3a1720; color: #ffb3bc; }
 .guest .doors.open { background: #12331f; color: #a5f3b8; }
 .guest main { flex: 1; display: flex; flex-direction: column; }
@@ -36,7 +35,9 @@ h1:focus, h2:focus { outline: 0; }
   mask: linear-gradient(#000 0 62%, #0000 0 64%, #000 0 71%, #0000 0 74%, #000 0 80%, #0000 0 84%, #000 0 89%, #0000 0 94%, #000 0);
   -webkit-mask: linear-gradient(#000 0 62%, #0000 0 64%, #000 0 71%, #0000 0 74%, #000 0 80%, #0000 0 84%, #000 0 89%, #0000 0 94%, #000 0); }
 button.sun, button.sun:active { background: none; border: 0; padding: 0; }
-.sun strong { position: relative; color: #1a0d05; font-size: 38px; font-weight: 800; letter-spacing: -.01em; margin-top: -12%; }
+.sun strong { position: relative; color: #1a0d05; font-size: 38px; font-weight: 800; letter-spacing: -.01em; margin-top: -38%; }
+/* It sits in front of the sun as in the logo, as black as the night around it */
+.sun svg { position: absolute; right: 17%; bottom: 0; height: 58%; fill: var(--night); }
 .sun:active { transform: scale(.95); }
 /* While it records, the glow follows how loud it is: --level goes from 0 to 1 */
 .recording .sun { animation: none; box-shadow: 0 0 calc(20px + 90px * var(--level, 0)) calc(50px * var(--level, 0)) rgb(255 90 120 / .75); }

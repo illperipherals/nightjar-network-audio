@@ -11,14 +11,15 @@
 <script src="app.js" type="module"></script>
 </head>
 <body class="guest">
+<!-- The bird of the Nightjar logo. The logo's lettering covers its tail, which is drawn here to fit -->
+<svg width="0" height="0" class="away" aria-hidden="true"><path id="bird" d="M245 0C256 0 267 6 276 12C285 18 291 27 298 34C305 41 318 56 318 56C318 56 303 60 303 60C303 60 297 71 298 78C299 85 304 93 308 101C312 109 321 116 325 125C329 134 331 146 332 155C333 164 332 174 330 182C328 190 327 197 320 206C313 215 295 228 286 237C277 246 270 252 264 262C258 272 257 283 252 294C247 305 242 318 232 330C222 342 205 355 190 364C175 373 156 380 144 386C132 392 131 391 118 400C105 409 85 424 65 438C45 452 0 482 0 482C0 482 7 432 12 410C17 388 25 366 30 352C35 338 35 337 40 326C45 315 58 298 60 288C62 278 51 274 52 266C53 258 58 247 64 237C70 227 81 214 88 204C95 194 100 190 107 180C114 170 124 150 130 141C136 132 136 134 144 125C152 116 171 94 178 84C185 74 182 74 184 67C186 60 185 49 189 40C193 31 199 18 208 11C217 4 234 0 245 0Z"/></svg>
 <header>
-  <img src="logo.png" alt="Nightjar">
   <p id="doors" class="doors" role="status">Connecting…</p>
 </header>
 <main>
   <section id="start">
     <h1>Send a sound to the show</h1>
-    <button type="button" id="record" class="sun"><strong>Record</strong></button>
+    <button type="button" id="record" class="sun"><strong>Record</strong><svg viewBox="0 0 332 482" aria-hidden="true"><use href="#bird"/></svg></button>
     <p id="hint" class="soft">Up to 30 seconds. Hold the phone close to the sound.</p>
     <input type="file" id="file" accept="audio/*" class="away">
     <label for="file" class="wide">Pick a sound file</label>
@@ -55,7 +56,7 @@
   </form>
 
   <section id="sent" hidden>
-    <div class="sun"></div>
+    <div class="sun"><svg viewBox="0 0 332 482" aria-hidden="true"><use href="#bird"/></svg></div>
     <h1 id="sent-title" tabindex="-1">Sent!</h1>
     <p id="sent-text"></p>
     <button type="button" id="again" class="wide">Send another</button>
