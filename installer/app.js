@@ -70,10 +70,11 @@ const blocked = (id) => id === "plugins" ? "" : card.entryTaken ? "Another mod i
 
 function describe(id) {
     const { state, installed } = stateOf(id), known = installed ? ` ${installed}` : "";
+    const offered = id === "plugins" ? catalog.pluginsVersion : catalog.mods[id].version;
     return {
         new: ["Not on the card", ""],
         current: ["Up to date", "good"],
-        older: [`On the card:${known}. This is ${catalog.version}`, "due"],
+        older: [`On the card:${known}. This is ${offered}`, "due"],
         newer: [`On the card:${known}, newer than this page`, ""],
         other: [`On the card:${known || " unknown version"}, with other files`, "due"],
         off: ["On the card, but switched off", "due"],

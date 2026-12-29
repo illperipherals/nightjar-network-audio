@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.7.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.8.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -10,6 +10,8 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 | **Nightjar Receive** | Instrument | Plays audio from the network in a Maschine sound |
 
 > **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
+
+**New in 0.8.0:** [tracks in Live with one button](#tracks-in-live-with-one-button), [more buttons in the network mixer](#more-buttons-with-shift), [two buttons for Receive](#the-front-panel) on its panel, and a [web installer](https://illperipherals.github.io/nightjar-network-audio/). The plug-ins are those of 0.7.0, unchanged. Update the mixer, the front panels and the script for Live.
 
 **New in 0.7.0:** [the colours of your sounds in Live](#the-colours-of-your-sounds-in-live), and full names in the network mixer. For the colours, update Send and the mixer, and install the script for Live.
 
@@ -87,7 +89,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 ### More buttons with SHIFT
 
-*Not released yet. Tried briefly on a Maschine+.* Hold **SHIFT** in the mixer, and the first five buttons above the screen do this:
+*New in 0.8.0. Tried briefly on a Maschine+.* Hold **SHIFT** in the mixer, and the first five buttons above the screen do this:
 
 | Button | What it does |
 |---|---|
@@ -340,7 +342,7 @@ The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Me
 
 *Send's stems page while it records (a drawing, not a photo).*
 
-**Two buttons for Receive** (not released yet, tried briefly on a Maschine+), above the right screen on every page of its panel:
+**Two buttons for Receive** (new in 0.8.0, tried briefly on a Maschine+), above the right screen on every page of its panel:
 
 - **USE 70 ms** sets Delay to the Suggested Delay, whatever that is now. It is there once Receive has a suggestion.
 - **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays.
@@ -388,7 +390,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 *New in 0.7.0. Tried on a Maschine+ with five tracks in Live on a Mac; Windows is untested.* A track in Live takes the colour of the sound that it listens to. You need Send and the [network mixer](#install-the-network-mixer) from 0.7.0 or later, and a script for Live.
 
 **Install the script** with the [web installer](https://illperipherals.github.io/nightjar-network-audio/) (then go on with step 2), or by hand:
-1. Download `nightjar-live-0.7.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases) and unzip it. Copy the folder `Nightjar` in it to `Remote Scripts` in Live's User Library, and keep its name. It is the same as `live/Nightjar` in the source. Make that folder if it isn't there.
+1. Download `nightjar-live-0.8.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases) and unzip it. Copy the folder `Nightjar` in it to `Remote Scripts` in Live's User Library, and keep its name. It is the same as `live/Nightjar` in the source. Make that folder if it isn't there.
    - Mac: `~/Music/Ableton/User Library/Remote Scripts`
    - Windows: `Documents\Ableton\User Library\Remote Scripts`
 2. Quit Live and open it again.
@@ -405,7 +407,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 ### Tracks in Live with one button
 
-*Not released yet. Tried on a Maschine+ with Live 12 Lite on a Mac, up to seven tracks.* The network mixer can ask Live for an audio track for each Send of a Group, with its input, name and colour set. You need the script for Live from [the section above](#the-colours-of-your-sounds-in-live), and Send 0.7.0 or later.
+*New in 0.8.0. Tried on a Maschine+ with Live 12 Lite on a Mac, up to seven tracks.* The network mixer can ask Live for an audio track for each Send of a Group, with its input, name and colour set. You need the [network mixer](#install-the-network-mixer) and the [script for Live](#the-colours-of-your-sounds-in-live) from 0.8.0 or later, and Send 0.7.0 or later. After replacing the script, quit Live and open it again.
 
 1. In Live, open your Set. **Link Audio** must be on under Settings > Link. Link itself comes on with the button, and Live's tempo may change to that of the session.
 2. On the Maschine+, select the Group and open the mixer. Its Sends must be on.
@@ -480,7 +482,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 
 ### Install the network mixer
 
-The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. The [web installer](https://illperipherals.github.io/nightjar-network-audio/) does all of this for you. By hand, you need `nightjar-mixer-0.7.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
+The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. The [web installer](https://illperipherals.github.io/nightjar-network-audio/) does all of this for you. By hand, you need `nightjar-mixer-0.8.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
 
 1. On the Maschine+, press EXPORT once in Settings > SYSTEM > ADVANCED > Custom Resources.
 2. Connect the card, and make a copy of `Native Instruments/Maschine Resources/Custom`.
