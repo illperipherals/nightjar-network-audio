@@ -17,6 +17,8 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 **New in 0.6.0:** [the network mixer](#the-network-mixer), [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel), [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop). They have been tried only briefly on a Maschine+. In a project saved with an older version, remove the plug-in from the sound and add it again to see the new settings.
 
+**Not in a release yet:** [Nightjar Drop](DROP.md) lets people send sounds from their phones to your pads. It has a guide of its own, and the web installer has it as a pre-release.
+
 **In this guide:** [Send a sound](#send-a-sound) · [Network mixer](#the-network-mixer) · [Send a Group](#send-a-whole-group-each-drum-on-its-own-channel) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
 
 ## Before you start
@@ -472,7 +474,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 
 **Unlock first.** Plug-ins from others need an unlocked Maschine+ (Settings > SYSTEM > ADVANCED). Its unlock page warns that changes to the system are not supported and may void the warranty.
 
-**The easy way:** open the [web installer](https://illperipherals.github.io/nightjar-network-audio/) in Chrome or Edge on a computer. It puts the plug-ins, the front panels and the network mixer on the SD card, updates and removes them, and backs up what it replaces. It also installs the [script for Live](#the-colours-of-your-sounds-in-live). Nothing on your card is uploaded. It has been tried on one card, from a Mac; Windows is untested. The rest of this section is for doing it by hand.
+**The easy way:** open the [web installer](https://illperipherals.github.io/nightjar-network-audio/) in Chrome or Edge on a computer. It puts the plug-ins, the front panels and the network mixer on the SD card, updates and removes them, and backs up what it replaces. [Nightjar Drop](DROP.md) is there too, as a pre-release: tick it if you want it. It also installs the [script for Live](#the-colours-of-your-sounds-in-live). Nothing on your card is uploaded. It has been tried on one card, from a Mac; Windows is untested. The rest of this section is for doing it by hand.
 
 **Install:** copy `NightjarSend.vst3` and `NightjarReceive.vst3` to `Native Instruments/VST` on the SD card. [For testers](TESTERS.md#open-the-sd-card-on-your-computer) says how to open the card on a computer. Then go to Settings > SYSTEM > ADVANCED > VST and press RESCAN.
 

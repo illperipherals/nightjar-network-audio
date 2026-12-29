@@ -31,7 +31,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.6"                     # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.7"                     # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo

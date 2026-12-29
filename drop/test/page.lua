@@ -77,12 +77,20 @@ untilTrue("open", function() return b[1].text == "CLOSE" end) assert(b[1].select
 post("One", "vocal,loud") post("Two", "vocal") post("Three", "clap")
 untilTrue("three", function() return N.Name3.visible end)
 assert(N.Name1.text == "One" and N.Row1.look == "on" and N.Row2.look == "off" and N.Title.text == "One" and N.Tags.text == "vocal, loud" and N.By.text:find("from Ana, 0%.5 s"))
-assert(N.Cloud.text == "vocal 2   clap 1   loud 1" and N.Pad.text == "to A1 : 1  Kick" and b[8].text == "LOAD" and b[5].text == "")
+assert(N.Chip1.text == "all 3" and N.Chip1.look == "on" and N.Chip2.text == "vocal 2" and N.Chip3.text == "clap 1" and N.Chip4.text == "loud 1" and N.Pad.text == "to A1 : 1  Kick" and b[8].text == "LOAD" and b[5].text == "")
 -- picking: the wheel stops at both ends, the knob in small turns, tags filter
 page:onWheel(1) assert(N.Title.text == "Two") page:onWheel(-1) page:onWheel(-1) assert(N.Title.text == "One")
 for _ = 1, 5 do page:onScreenEncoder(1, 0.01) end assert(N.Title.text == "Two") page:onWheel(-1)
-page:onScreenEncoder(3, 0.05) assert(b[3].text == "VOCAL" and not N.Name3.visible) page:onScreenEncoder(3, 0.05) assert(b[3].text == "CLAP" and N.Title.text == "Three")
-press(3) assert(b[3].text == "ALL TAGS" and N.Name3.visible) page:onWheel(-1) page:onWheel(-1)
+page:onScreenEncoder(6, 0.05) assert(N.Chip2.look == "on" and N.Chip1.look == "off" and not N.Name3.visible and b[5].text == "ALL TAGS")
+page:onScreenEncoder(8, 0.05) assert(N.Chip3.look == "on" and N.Title.text == "Three")
+page:onScreenEncoder(5, 0.5) assert(N.Chip4.look == "on" and N.Title.text == "One") page:onScreenEncoder(5, -0.5) assert(N.Chip1.look == "on" and b[5].text == "")
+page:onScreenEncoder(5, 0.05) press(5) assert(N.Chip1.look == "on" and N.Name3.visible)
+-- more tags than fit: the strip scrolls, and the next one is always on it
+local queue = page.Queue page.Queue = { Items = { { Id = "x", Name = "X", By = "", Tags = "", Seconds = "1", Has = { a = true, b = true, c = true, d = true, e = true, f = true } } } }
+local strip = function() page:refreshTags() local all = {} for i = 1, 4 do all[i] = N["Chip"..i].text:sub(1, 1)..(N["Chip"..i].look == "on" and "*" or "") end return table.concat(all, " ") end
+local seen = {} for i = 1, 8 do seen[i] = strip() page:moveTag(1) end assert(table.concat(seen, ",") == "a* a b c,a a* b c,a a b* c,a b c* d,b c d* e,c d e* f,c d e f*,c d e f*", table.concat(seen, ","))
+for i = 1, 7 do seen[i] = strip() page:moveTag(-1) end assert(seen[2] == "c d e* f" and seen[4] == "b c* d e" and seen[7] == "a* a b c", table.concat(seen, ","))
+page.Queue, page.Tag, page.Selected = queue, nil, "1" page:refresh() page:onWheel(-1) page:onWheel(-1)
 -- a Sampler with two old zones and a Send: only the new zone stays, and the Send
 press(8) untilTrue("loaded", function() return N.Title.text ~= "One" end) assert(N.Message.text == "Loaded on A1 : 1")
 local kick = pads[1] assert(#kick.zones == 1 and kick.zones[1]:find("One.wav$") and #kick.slots == 2 and kick.slots[2].name == "Nightjar Send")
@@ -94,7 +102,7 @@ focus = 3 tick(60) assert(b[8].text == "" and N.Message.text == "This pad has a 
 focus = 4 tick() rounds, browser.root = true, "/" press(8) untilTrue("second", function() return not N.Name2.visible end) assert(#pads[5].slots == 2 and #pads[5].zones == 1)
 -- SKIP takes it off the list; the file is kept apart
 press(6) untilTrue("skipped", function() return N.Quiet.visible end) assert(N.Quiet.text == "Waiting for sounds")
-assert(io.popen("ls "..SCRATCH.."/samples/*/Skipped"):read("a"):find("Three.wav")) assert(N.Cloud.text == "vocal 2   loud 1")
+assert(io.popen("ls "..SCRATCH.."/samples/*/Skipped"):read("a"):find("Three.wav")) assert(not N.Chip1.visible)
 -- another pad during the search: nothing is loaded
 post("Four", "") focus = 1 untilTrue("four", function() return N.Title.text == "Four" end)
 press(8) focus = 0 tick() assert(N.Message.text == "Not loaded: another pad was picked" and #pads[1].zones == 1 and N.Title.text == "Four") focus = 1

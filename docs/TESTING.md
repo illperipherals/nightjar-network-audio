@@ -32,11 +32,24 @@ Version 0.8.0, December 2026. It has the plug-ins of 0.7.0, unchanged, and new s
 | Thread checker | One warning, judged a false alarm |
 | Closing 48 peers during Link's rescan | No crash in 5 runs. 2 of 4 crashed without the fix |
 
+## Nightjar Drop, on a computer
+
+`drop/test/run.sh`, version 0.7, 29 December 2026, on Linux. It runs with every pull request.
+
+| Test | Result |
+|---|---|
+| The server: good and bad WAV files, limits, tags, hidden tags, HTTP and HTTPS at one port, certificates | Pass |
+| The phone page's audio code: trimming in quiet and loud rooms, level, length | Pass |
+| The page for the Maschine+ against the real server, with an imitation of Maschine: list, knobs, tags, pads, LOAD, SKIP | Pass |
+
 ## On the Maschine+
 
 | Check | Result |
 |---|---|
 | Two Sends at once, two Receives at once | Work |
+| Nightjar Drop 0.5, 29 December 2026: two sounds sent from a phone, LOAD, with MCP Server off | Both were on their pads, with their waveforms in the Sampler, by the user's word. A pad with a sent sound had played with an earlier version. Not noted: whether an older sample on a pad was gone |
+| Nightjar Drop before 0.5, the same day: a button to listen to a sound before loading | Maschine crashed and came back by itself. The button is gone |
+| Nightjar Drop 0.6, the same day: the phone's warning about the connection | One phone got past it. Not noted: a recording made after it |
 | The web installer, 27 December 2026, run once in Chrome on a Mac, on a card with 0.7.0 plug-ins, 0.5.6 front panels, the mixer and other people's mods | It updated the front panels to 0.7.0 and nothing else. Every file on the card has the right checksum, the other mods stayed on in the same order, and the backup is complete. No problem seen on the device afterwards. Not tried on a real card: a first install, updating the plug-ins or the mixer, Remove. Not tried at all: Windows |
 | Writing to the SD card from a plug-in, 26 December 2026, with a test plug-in (`tests/device/cardtest`) on two sounds: takes of 2, 9 and 11 s, the last with 16 files at once | All saved, no audio lost. Slowest write 507 ms, queue at most 9% full. |
 | Record Stems in Send on the Maschine+, 26 December 2026: seven takes, the longest 5 min 4 s with two Sends, one of 39 s with three | In each take all files have the same length. No dropouts found in the three longest. Two Sends in a row on one sound gave identical files, byte for byte (the 39 s take). Not tested yet: many Sends at once, a full card, taking the card out |
@@ -96,6 +109,7 @@ Network: both devices go through a GL.iNet Opal router. The earlier results are 
 
 The [test plan](TEST-PLAN.md) has the steps for the first point and for the main untested setups.
 
+- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, a pad's old sample after LOAD, and UNDO.
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
