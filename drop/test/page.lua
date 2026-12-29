@@ -23,7 +23,7 @@ local pads = { sound("Kick", { slot("Sampler", SAMPLER), slot("Nightjar Send", H
                sound("Sent", { slot("Nightjar Send", HOST) }) }
 local focus, mcp, rounds = 0, false, false
 NPOS = 4294967295 App = {}
-local function sampler(s) return s.slots[1] and s.slots[1].name == "Sampler" and object{ getZones = function() return vector(s.zones) end } or nil end
+local function sampler(s) return s.slots[1] and s.slots[1].name == "Sampler" and object{ getZones = function() local v = vector(s.zones) return object{ size = v.size, getFocusObject = v.getFocusObject, calcIndex = v.calcIndex } end } or nil end
 NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, PAGE_FILE_BROWSER_DIALOG = 99 },
     UTILS = { Symbol = function(x) return x end, 
         NativeOSHelpers = { mdnsHostName = function() return "maschine-plus.local" end, isEnhancementEnabled = function(_, id) assert(id == "mcp-server") return true, mcp end } },
@@ -34,7 +34,8 @@ NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, 
             getFocusSound = function() return pads[focus + 1] end, getFocusSampler = function(_, s) return sampler(s) end },
         ChainAccess = { setFocusSlot = function() end },
         SamplerAccess = { loadIntoNewZone = function(_, path) local s = pads[focus + 1] if not sampler(s) then table.insert(s.slots, 1, slot("Sampler", SAMPLER)) end s.zones[#s.zones + 1] = path.text s.zones.focus = path.text end,
-            removeZone = function(_, _, zone) local z = pads[focus + 1].zones for i, x in ipairs(z) do if x == zone then table.remove(z, i) return end end error("no such zone") end },
+            removeZone = function(_, _, zone) local z = pads[focus + 1].zones for i, x in ipairs(z) do if x == zone then table.remove(z, i) z.focus = nil return end end error("no such zone") end,
+            cycleZoneSelection = function() local z = pads[focus + 1].zones z.focus = z[1] end },
     } }
 -- Maschine's file browser, on this computer's files. A list that goes round, or one that stops at its ends
 local browser = {}      -- without a root: "SD Card" alone, as on the device
@@ -85,7 +86,7 @@ press(3) assert(b[3].text == "ALL TAGS" and N.Name3.visible) page:onWheel(-1) pa
 -- a Sampler with two old zones and a Send: only the new zone stays, and the Send
 press(8) untilTrue("loaded", function() return N.Title.text ~= "One" end) assert(N.Message.text == "Loaded on A1 : 1")
 local kick = pads[1] assert(#kick.zones == 1 and kick.zones[1]:find("One.wav$") and #kick.slots == 2 and kick.slots[2].name == "Nightjar Send")
-local last = assert(io.open(SCRATCH.."/samples/Last load.txt")):read("a") assert(last:find("into SD Card.*into samples.*path of .*One.*loadIntoNewZone\nremove an old zone of 3\nremove an old zone of 2\nLoaded on A1"), last)
+local last = assert(io.open(SCRATCH.."/samples/Last load.txt")):read("a") assert(last:find("into SD Card.*into samples.*path of .*One.*focus on a zone\nremove one of 2 zones\nfocus on a zone\nremove one of 1 zones\nloadIntoNewZone, zones before: 0\nLoaded on A1"), last)
 -- pads that hold something else are left alone, playing them never loads
 focus = 2 tick(60) assert(b[8].text == "" and N.Message.text == "This pad holds Massive") page:pressLoad() assert(not page.Load)
 focus = 3 tick(60) assert(b[8].text == "" and N.Message.text == "This pad has a Nightjar Receive")
@@ -97,6 +98,8 @@ assert(io.popen("ls "..SCRATCH.."/samples/*/Skipped"):read("a"):find("Three.wav"
 -- another pad during the search: nothing is loaded
 post("Four", "") focus = 1 untilTrue("four", function() return N.Title.text == "Four" end)
 press(8) focus = 0 tick() assert(N.Message.text == "Not loaded: another pad was picked" and #pads[1].zones == 1 and N.Title.text == "Four") focus = 1
+-- an error during a load ends the load, not the page
+local step = NightjarFindPath.step NightjarFindPath.step = function() error("boom") end press(8) tick() assert(not page.Load and N.Message.text:find("went wrong") and b[8].text == "LOAD") NightjarFindPath.step = step tick(60)
 -- a browser that doesn't show the card: it says so, or asks the server, whose MCP server is not there
 for _, goesRound in ipairs{ true, false } do rounds, browser.root = goesRound, DROP.."/" press(8)
     untilTrue("no way", function() return (N.Message.text or ""):find("^No the card in ") end) assert(N.Title.text == "Four" and #pads[2].zones == 0) tick(60) end

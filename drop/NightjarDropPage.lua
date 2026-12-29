@@ -24,7 +24,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.4"           -- as in server.py
+local VERSION = "0.5"           -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -36,6 +36,7 @@ local LAST_LOAD = SAMPLES.."/Last load.txt"
 local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
 local START_STEPS = 80          -- of POLL_TICKS, for the server to come up
 local ZONE_STEPS = 30           -- for a sample to appear in the Sampler
+local CLEAR_STEPS = 10          -- for an old sample to go
 local ANSWER_STEPS = 250        -- for the way through the MCP server
 local MESSAGE_STEPS = 50
 local KNOB_STEP = 0.04          -- of a turn, for one sample or tag
@@ -172,6 +173,17 @@ local function getZones()
 
 end
 
+-- What a load is about to do, on the card at once: the loader's log starts anew with Maschine, so after a crash it can't tell
+local function note(Text, Mode)
+
+    local File = io.open(LAST_LOAD, Mode or "a")
+    if File then
+        File:write(Text, "\n")
+        File:close()
+    end
+
+end
+
 -- Whether Maschine's MCP server is on: then everyone on the network can control the device
 local function isMcpOn()
 
@@ -260,7 +272,8 @@ function NightjarDropPage:show(Name, Text, Look)
 
 end
 
--- Runs Function unless an earlier call failed: an error must not repeat on every timer tick
+-- Runs Function. An error during a load ends the load. Any other one stops the page until it is opened again: it must not
+-- repeat on every timer tick
 function NightjarDropPage:guarded(Function)
 
     if self.Failed then
@@ -268,8 +281,11 @@ function NightjarDropPage:guarded(Function)
     end
     local Ok, Error = pcall(Function)
     if not Ok then
-        self.Failed = true
-        NightjarDropPage.trace("drop stopped: "..tostring(Error))
+        NightjarDropPage.trace("drop error: "..tostring(Error))
+        note("error: "..tostring(Error))
+        self.Failed = self.Load == nil
+        self.Load = nil
+        self:say("Something went wrong, see the guide")
     end
 
 end
@@ -356,17 +372,6 @@ end
 -- Loading, in steps of the timer
 ------------------------------------------------------------------------------------------------------------------------
 
--- What a load is about to do, on the card at once: the loader's log starts anew with Maschine, so after a crash it can't tell
-local function note(Text, Mode)
-
-    local File = io.open(LAST_LOAD, Mode or "a")
-    if File then
-        File:write(Text, "\n")
-        File:close()
-    end
-
-end
-
 function NightjarDropPage:finishLoad(Text, Loaded)
 
     local Load = self.Load
@@ -400,7 +405,8 @@ function NightjarDropPage:pressLoad()
 
 end
 
--- With the path: Maschine loads the file into a new zone of the pad's Sampler, and makes the Sampler if there is none
+-- With the path: the pad's old samples go first, one a step, since a list of zones hands out only the one with the focus.
+-- Then Maschine loads the file into a new zone of the Sampler, and makes the Sampler if there is none
 function NightjarDropPage:loadPath(Path)
 
     local Load = self.Load
@@ -409,21 +415,42 @@ function NightjarDropPage:loadPath(Path)
         self:finishLoad(Reason)
         return
     end
-    Load.Before = Names
+    Load.Before, Load.Path = Names, Path
     if HasSampler then
         note("focus on the Sampler")
         local Slots = NI.DATA.StateHelper.getFocusSound(App):getChain():getSlots()
         NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(0), false)
     end
-    local Zones = HasSampler and getZones()
-    Load.Zones = Zones and Zones:size() or 0
+    Load.Step, Load.Steps = "clear", 0
+
+end
+
+function NightjarDropPage:stepClear()
+
+    local Load = self.Load
+    local Zones, Sampler = getZones()
+    local Size = Zones and Zones:size() or 0
+    if Size > 0 and Size ~= Load.Size then
+        Load.Size, Load.Steps = Size, 0
+    end
+    if Size > 0 and Load.Steps < CLEAR_STEPS then
+        local Zone = Zones:getFocusObject()
+        if Zone then
+            note("remove one of "..Size.." zones")
+            NI.DATA.SamplerAccess.removeZone(App, Sampler, Zone)
+        else
+            note("focus on a zone")
+            NI.DATA.SamplerAccess.cycleZoneSelection(App, Sampler, true)
+        end
+        return
+    end
+    Load.Zones = Size
     Load.Step, Load.Steps = "zone", 0
-    NightjarDropPage.trace("  the file browser has it")
-    note("loadIntoNewZone")
-    local Ok, Error = pcall(function() NI.DATA.SamplerAccess.loadIntoNewZone(App, Path) end)
+    note("loadIntoNewZone, zones before: "..Size)
+    local Ok, Error = pcall(function() NI.DATA.SamplerAccess.loadIntoNewZone(App, Load.Path) end)
     if not Ok then
         NightjarDropPage.trace("  loadIntoNewZone: "..tostring(Error))
-        self:askMcp("Maschine refused the file")
+        self:askMcp("Maschine refused the file. Press UNDO")
     end
 
 end
@@ -478,28 +505,28 @@ function NightjarDropPage:stepLoad()
             self:askMcp(Why)
         end
         return
+    elseif Load.Step == "clear" then
+        if not Here then
+            self:finishLoad("Not loaded, another pad was picked. Check "..Load.Pad.Label)
+            return
+        end
+        self:stepClear()
+        return
     elseif Load.Step == "zone" then
-        if not Here then            -- another pad was played: the sample is there, and what it replaced may be too
+        if not Here then
             self:finishLoad("Check "..Load.Pad.Label..": another pad was picked", true)
             return
         end
-        local Zones, Sampler = getZones()
-        local Size = Zones and Zones:size() or 0
-        if Size <= Load.Zones and not Load.Trimming then
+        local Zones = getZones()
+        if (Zones and Zones:size() or 0) <= Load.Zones then
             if Load.Steps > ZONE_STEPS then
                 NightjarDropPage.trace("  no new zone")
-                self:askMcp("Maschine did not load it")
+                self:askMcp("Maschine did not load it. Press UNDO")
             end
             return
         end
-        -- The new zone has the focus. The older ones go, one a step
-        Load.Trimming = true
-        local Focus = Zones and Zones:getFocusObject()
-        local Keep = Focus and Zones:calcIndex(Focus)
-        if Size > 1 and Keep and Load.Zones > 0 then
-            Load.Zones = Load.Zones - 1
-            note("remove an old zone of "..Size)
-            NI.DATA.SamplerAccess.removeZone(App, Sampler, Zones:at(Keep == 0 and 1 or 0))
+        if Load.Zones > 0 then
+            self:finishLoad("Loaded, but older samples are still on the pad", true)
             return
         end
     else
