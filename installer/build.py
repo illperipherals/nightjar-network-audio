@@ -41,8 +41,14 @@ def git(folder, *args):
 
 
 out.mkdir(parents=True)
-for name in ("index.html", "style.css", "app.js", "core.js", "folder.js"):
-    shutil.copy(here / name, out / name)
+# The page names its scripts and styles with a checksum, so that no cache on the way mixes an old one with a new page
+asked = {}
+for name in ("core.js", "folder.js", "style.css", "app.js", "index.html"):      # each after the ones it names
+    text = (here / name).read_text(encoding="utf-8")
+    for other, digest in asked.items():
+        text = re.sub(rf'"((?:\./)?{re.escape(other)})"', rf'"\1?{digest}"', text)
+    (out / name).write_text(text, encoding="utf-8")
+    asked[name] = hashlib.sha256(text.encode()).hexdigest()[:12]
 for name, path in {"nightjar-logo.png": "panel/nightjar-logo.png", "mixer.png": "docs/images/mixer.png",
                    "panel.png": "docs/images/send-panel.png", "plugin.png": "docs/images/send-plugin-page.png"}.items():
     (out / "images").mkdir(exist_ok=True)
