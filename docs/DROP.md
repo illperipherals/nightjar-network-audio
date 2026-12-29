@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **First tries only.** On a Maschine+ it receives sounds from the network and loads them without MCP Server. Version 0.4 left the old sample on the pad next to the new one; 0.5 takes it away first, tested only on a computer so far. Save your project before you try it.
+> **First tries only.** On one Maschine+, it received sounds from the network and loaded them on pads without MCP Server. It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
