@@ -26,7 +26,7 @@
 <main>
   <noscript><p class="notice bad">This page needs JavaScript. Or <a href="https://github.com/illperipherals/nightjar-network-audio/releases">download the files</a>.</p></noscript>
 
-  <section>
+  <section id="connect">
     <h2>1. Connect the card</h2>
     <ol>
       <li>On the Maschine+, open Settings &gt; SYSTEM &gt; ADVANCED. Unlock it for other plug-ins (this may void the warranty), and press <b>EXPORT</b> under Custom Resources.</li>
@@ -35,34 +35,40 @@
     </ol>
   </section>
 
+  <div id="card-steps">
   <section>
     <h2>2. Choose the card</h2>
     <div id="direct">
       <p>Pick the folder <b>Native Instruments</b> on the card.</p>
-      <button id="pick" class="main">Choose the folder</button>
     </div>
     <div id="indirect" hidden>
       <p>Use <b>Chrome</b> or <b>Edge</b> on a computer to install directly. Or pick the folder <b>Native Instruments</b> on the card and get a ZIP to copy over. Your browser may say "upload", but nothing leaves your computer.</p>
-      <button id="pickRead" class="main">Choose the folder</button>
-      <input id="files" type="file" webkitdirectory multiple hidden>
     </div>
-    <p id="card" class="notice" role="status" hidden></p>
+    <div class="row">
+      <button id="pick" class="main">Choose the folder</button>
+      <button id="pickRead" class="main" hidden>Choose the folder</button>
+      <input id="files" type="file" webkitdirectory multiple hidden>
+      <p id="card" class="notice" role="status" hidden></p>
+    </div>
   </section>
 
   <section id="choose" hidden>
     <h2>3. Install</h2>
     <div id="parts"></div>
     <div id="notes"></div>
-    <button id="go" class="main" disabled>Install</button>
+    <div class="row">
+      <button id="go" class="main" disabled>Install</button>
+      <p id="result" class="notice" role="status" hidden></p>
+    </div>
     <progress id="progress" max="1" value="0" hidden></progress>
-    <p id="result" class="notice" role="status" hidden></p>
     <div id="after" hidden>
       <h3>Next</h3>
       <ol id="next"></ol>
     </div>
   </section>
+  </div>
 
-  <section>
+  <section id="ableton">
     <h2>Ableton Live <small>optional</small></h2>
     <p>Lets the mixer make tracks in Live and match their colors.</p>
     <div id="liveDirect">

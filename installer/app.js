@@ -11,7 +11,7 @@ const PARTS = [
     { id: "nightjar-panel", name: "Front panels", image: "panel.png", alt: "The front panel of Nightjar Send",
       text: "Opens with the PANEL button." },
     { id: "nightjar-mixer", name: "Network mixer", image: "mixer.png", alt: "The network mixer with eight strips",
-      text: "All Sends and Receives on one page. Opens with SHIFT + MIXER." },
+      text: "All on one page. Opens with SHIFT + MIXER." },
 ];
 
 let catalog, tree = null, writable = false, card = null;
@@ -91,8 +91,9 @@ function draw() {
         const text = Object.assign(document.createElement("p"), { textContent: part.text });
         const [words, kind] = blocked(part.id) ? [blocked(part.id), "due"] : describe(part.id);
         const state = Object.assign(document.createElement("span"), { className: `state ${kind}`, textContent: words });
-        body.append(label, text, state);
+        body.append(label, state);
         if (writable && stateOf(part.id).state !== "new") body.append(removeButton(part));
+        body.append(text);
         row.append(box, body, Object.assign(document.createElement("img"), { src: `images/${part.image}`, alt: part.alt }));
         return row;
     }));
@@ -159,12 +160,13 @@ function run(steps) {
 function finish(text, backup, { plugins, mods }, removed = false) {
     say("result", text + (backup ? ` Backup: ${TOP}/${backup}` : ""), "good");
     const steps = writable ? [] : ["Unzip, and copy the contents of Native Instruments into the same folder on the card. On a Mac choose Merge. Replace would delete your other files."];
-    steps.push("Eject the card on this computer, then press DISCONNECT on the Maschine+.");
+    steps.push("Eject the card, then press DISCONNECT on the Maschine+.");
     const where = "In Settings > SYSTEM > ADVANCED, switch on ", vst = "Custom VSTs and press RESCAN", custom = "Custom Resources and press RELOAD";
     if (plugins || mods.length) steps.push(where + [plugins && vst, mods.length && custom].filter(Boolean).join(", then ") + ".");
     if (!removed) steps.push("Add Nightjar Send after a sound's instrument, or Nightjar Receive to an empty sound.");
     $("next").replaceChildren(...steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
     $("after").hidden = false;
+    $("after").scrollIntoView({ block: "nearest" });
 }
 
 function download(data, name) {
@@ -195,13 +197,12 @@ $("go").addEventListener("click", () => working("result", async () => {
     say("result", "Working. Keep the card connected.");
     $("after").hidden = true;
     const want = { plugins: chosen.has("plugins"), mods: MOD_IDS.filter((id) => chosen.has(id)) };
-    const names = PARTS.filter(({ id }) => chosen.has(id)).map(({ name }) => name).join(", ");
     const steps = await planInstall(tree, catalog, load, want);
     if (!steps.length) { finish("Already up to date.", null, want); return; }
     if (writable) {
         const backup = await run(steps);
         await look();
-        finish(`Installed ${names}.`, backup, want);
+        finish("Installed.", backup, want);
     } else {
         // A file can come twice; the last one counts. A ZIP can't delete old files, and nothing uses those.
         const last = new Map(steps.map(({ path, data }) => [`${TOP}/${path}`, data]));
@@ -223,8 +224,8 @@ $("live").addEventListener("click", () => working("liveResult", async () => {
 }));
 
 if (typeof showDirectoryPicker !== "function") {
-    for (const id of ["direct", "liveDirect"]) $(id).hidden = true;
-    for (const id of ["indirect", "liveIndirect"]) $(id).hidden = false;
+    for (const id of ["direct", "pick", "liveDirect"]) $(id).hidden = true;
+    for (const id of ["indirect", "pickRead", "liveIndirect"]) $(id).hidden = false;
 }
 await working("card", async () => {
     const answer = await fetch("catalog.json", { cache: "no-cache" });
