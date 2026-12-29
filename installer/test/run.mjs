@@ -36,6 +36,13 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 `, release]);
 execFileSync("python3", [path.join(repo, "installer/build.py"), "9.9.0", release, repo, loader, site]);
 const catalog = JSON.parse(fs.readFileSync(path.join(site, "catalog.json"), "utf8"));
+// Every script and stylesheet is asked for by its checksum
+for (const [file, names] of [["index.html", ["style.css", "app.js"]], ["app.js", ["core.js", "folder.js"]]]) {
+    for (const name of names) {
+        const digest = createHash("sha256").update(fs.readFileSync(path.join(site, name))).digest("hex").slice(0, 12);
+        assert.ok(fs.readFileSync(path.join(site, file), "utf8").includes(`${name}?${digest}"`), `${file} asks for ${name}`);
+    }
+}
 const load = async (file) => new Uint8Array(fs.readFileSync(path.join(site, "data", file.sha256)));
 
 function treeOf(root) {
