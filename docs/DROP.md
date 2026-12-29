@@ -2,23 +2,22 @@
 
 People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **Not tried on a Maschine+ yet.** The server, the web page and the queue are tested on a computer. Which way of loading a sample works on the device (see [What it needs](#what-it-needs)) is still open. Save your project before you try it.
+> **First tries only.** On a Maschine+, version 0.1 received a sound from the network and loaded it on a pad, through MCP Server. Version 0.2 loads without MCP Server; that is tested only on a computer. Save your project before you try it.
 
 ## What it needs
 
 - The [shared mod loader](https://github.com/illperipherals/maschine-mod-loader). Drop is one of its mods, like the network mixer.
 - A Wi-Fi network that the Maschine+ and the phones are both on. Use a router of your own rather than the venue's network, which often keeps phones from reaching other devices. It needs no internet.
-- A way to load the sample, which Drop picks itself:
-  1. **Directly**, by Maschine's own script. Nothing to set up.
-  2. **Through MCP Server**, if the first doesn't work. You switch it on under SETTINGS > SYSTEM > ADVANCED.
 
-> **MCP Server lets everyone on the network control your Maschine+**, without a password. Don't use the second way with an audience on the same network. While it is on, the page says so and shows the address in red.
+You don't need MCP Server. Drop finds the file through Maschine's own file browser, out of sight, and hands it to the Sampler. If that fails while MCP Server is on, it asks MCP Server instead.
+
+> **MCP Server lets everyone on the network control your Maschine+**, without a password, so leave it off with an audience on the same network. While it is on, the page says so and shows the address in red.
 
 ## Install
 
 There is no download yet, and the web installer doesn't know Drop. By hand, into the folder `Native Instruments/Maschine Resources/Custom/3.7.3` on the card:
 
-1. Copy `mod.lua`, `NightjarDropPage.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
+1. Copy `mod.lua`, `NightjarDropPage.lua`, `FindPath.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
 2. Copy `style.txt` to `stylesheets/Maschine/HW/MaschineMH1071/Mods/nightjar-drop.txt`, and the pictures to `pictures/Maschine/HW/MH1071/Mods/nightjar-drop`.
 3. Add `"nightjar-drop",` to `Scripts/Mods/enabled.lua`, and the stylesheet to the list at the top of `ExpandYourSoundPage.txt`, like those of the other mods there.
 4. Press RELOAD on the Maschine+.
@@ -39,7 +38,7 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 | 4-D encoder or knob 1 | Picks a sound |
 | Knob 3 | Shows only the sounds with one tag. The button above says which; press it for all tags |
 | Pads | Pick the pad, and play as always. A press never loads anything |
-| LISTEN | Plays the sound before you load it. It is heard wherever Maschine plays its browser previews, so check that this isn't the main output. Only with the first way of loading |
+| LISTEN | Plays the sound before you load it. It is heard wherever Maschine plays its browser previews, so check that this isn't the main output. |
 | SKIP | Takes the sound off the list |
 | LOAD | Puts the sound on the pad, and the next one is picked |
 

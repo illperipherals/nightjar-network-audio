@@ -16,6 +16,7 @@ require "Scripts/Shared/Pages/PageMaschine"
 require "Scripts/Shared/Components/ScreenMaschine"
 require "Scripts/Shared/Helpers/LedHelper"
 require "Scripts/Shared/Helpers/MaschineHelper"
+require "Scripts/Mods/nightjar-drop/FindPath"
 
 local class = require 'Scripts/Shared/Helpers/classy'
 NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
@@ -23,7 +24,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.1"           -- as in server.py
+local VERSION = "0.2"           -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -167,18 +168,6 @@ local function getZones()
 
     local Sampler = NI.DATA.StateHelper.getFocusSampler(App, NI.DATA.StateHelper.getFocusSound(App))
     return Sampler and Sampler:getZones(), Sampler
-
-end
-
--- A path as Maschine's functions want it, or nil. NI documents no way to make one from a text, so this may not work
-local function makePath(Text)
-
-    local Ok, Path = pcall(function() return NI.UTILS.Path(Text) end)
-    if NightjarDropPage.PathWorks == nil then
-        NightjarDropPage.trace("drop: a path from a text: "..(Ok and "made, " or "no, ")..tostring(Path))
-        NightjarDropPage.PathWorks = Ok and Path ~= nil
-    end
-    return Ok and Path or nil
 
 end
 
@@ -384,40 +373,51 @@ function NightjarDropPage:pressLoad()
     if self.Load or not Item then
         return
     end
-    local Names, HasSampler, Reason = lookAtPad()
+    local Names, _, Reason = lookAtPad()
     if not Pad or Reason then
         self:say(Reason or "Pick a pad first")
         return
     end
+    self.Listen = nil           -- the two would share one browser
     self.Load = { Item = Item, Pad = Pad, Before = Names, Steps = 0 }
     NightjarDropPage.trace("drop loads "..Item.Id.." on "..Pad.Label..", which has "..table.concat(Names, ", "))
-    local Path = makePath(Item.Path)
-    if not Path then
-        self:askMcp()
+    self.Load.Step = "path"
+    self.Load.Search = NightjarFindPath.start(self.Controller, Item.Path)
+
+end
+
+-- With the path: Maschine loads the file into a new zone of the pad's Sampler, and makes the Sampler if there is none
+function NightjarDropPage:loadPath(Path)
+
+    local Load = self.Load
+    local Names, HasSampler, Reason = lookAtPad()
+    if Reason then
+        self:finishLoad(Reason)
         return
     end
+    Load.Before = Names
     if HasSampler then
         local Slots = NI.DATA.StateHelper.getFocusSound(App):getChain():getSlots()
         NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(0), false)
     end
     local Zones = HasSampler and getZones()
-    self.Load.Zones = Zones and Zones:size() or 0
-    self.Load.Step = "zone"
+    Load.Zones = Zones and Zones:size() or 0
+    Load.Step, Load.Steps = "zone", 0
+    NightjarDropPage.trace("  the file browser has it")
     local Ok, Error = pcall(function() NI.DATA.SamplerAccess.loadIntoNewZone(App, Path) end)
     if not Ok then
         NightjarDropPage.trace("  loadIntoNewZone: "..tostring(Error))
-        NightjarDropPage.PathWorks = false
-        self:askMcp()
+        self:askMcp("Maschine refused the file")
     end
 
 end
 
 -- The other way: the server asks Maschine's MCP server, which has to be on
-function NightjarDropPage:askMcp()
+function NightjarDropPage:askMcp(Why)
 
     local Load = self.Load
     if not isMcpOn() then
-        self:finishLoad("LOAD needs MCP Server on, see the guide")
+        self:finishLoad(Why)
         return
     end
     os.remove(STATE.."answer-"..Load.Item.Id)
@@ -450,7 +450,19 @@ function NightjarDropPage:stepLoad()
     local Pad = getPad()
     local Here = Pad and Pad.Group == Load.Pad.Group and Pad.Sound == Load.Pad.Sound
 
-    if Load.Step == "zone" then
+    if Load.Step == "path" then
+        if not Here then
+            self:finishLoad("Not loaded: another pad was picked")
+            return
+        end
+        local Over, Path, Why = NightjarFindPath.step(Load.Search)
+        if Path then
+            self:loadPath(Path)
+        elseif Over then
+            self:askMcp(Why)
+        end
+        return
+    elseif Load.Step == "zone" then
         if not Here then            -- another pad was played: the sample is there, and what it replaced may be too
             self:finishLoad("Check "..Load.Pad.Label..": another pad was picked", true)
             return
@@ -460,8 +472,7 @@ function NightjarDropPage:stepLoad()
         if Size <= Load.Zones and not Load.Trimming then
             if Load.Steps > ZONE_STEPS then
                 NightjarDropPage.trace("  no new zone")
-                NightjarDropPage.PathWorks = false
-                self:askMcp()
+                self:askMcp("Maschine did not load it")
             end
             return
         end
@@ -557,12 +568,29 @@ end
 
 function NightjarDropPage:pressListen()
 
-    local Item = self:getSelected(self:getItems())
-    local Path = Item and makePath(Item.Path)
-    if NI.DATA.SamplePrehearAccess.isFocusedZonePlaying(App) then
+    if self.Listen then
+        self.Listen = nil
+    elseif NI.DATA.SamplePrehearAccess.isFocusedZonePlaying(App) then
         NI.DATA.SamplePrehearAccess.stop(App)
-    elseif Path then
-        NI.DATA.SamplePrehearAccess.playSample(App, Path, nil)
+    elseif not self.Load then
+        self.Listen = NightjarFindPath.start(self.Controller, self:getSelected(self:getItems()).Path)
+    end
+
+end
+
+function NightjarDropPage:stepListen()
+
+    local Over, Path, Why = false, nil, nil
+    if self.Listen and not self.Load then
+        Over, Path, Why = NightjarFindPath.step(self.Listen)
+    end
+    if Over then
+        self.Listen = nil
+        if Path then
+            NI.DATA.SamplePrehearAccess.playSample(App, Path, nil)
+        else
+            self:say(Why)
+        end
     end
 
 end
@@ -620,7 +648,7 @@ function NightjarDropPage:refresh()
         { Text = "", On = false },
         { Text = self.Tag and string.upper(self.Tag) or #self:getWaitingTags() > 0 and "ALL TAGS" or "", On = self.Tag ~= nil },
         { Text = "", On = false },
-        { Text = Item and NightjarDropPage.PathWorks and "LISTEN" or "", On = false },
+        { Text = Item and not Busy and "LISTEN" or "", On = self.Listen ~= nil },
         { Text = Item and not Busy and "SKIP" or "", On = false },
         { Text = "", On = false },
         { Text = Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", On = Busy },
@@ -653,7 +681,6 @@ function NightjarDropPage:onShow(Show)
                 Item[1]:setPos(Item[2], HEAD_HEIGHT + Item[3])
             end
             self.HostName = NI.UTILS.NativeOSHelpers.mdnsHostName(App) or ""
-            makePath(SAMPLES)       -- finds out whether LISTEN can work
             self:poll()
             self:refresh()
         end)
@@ -692,6 +719,7 @@ function NightjarDropPage:onControllerTimer()
     self:guarded(function()
         self:poll()
         self:stepLoad()
+        self:stepListen()
         if self.Message then
             self.MessageSteps = self.MessageSteps - 1
             if self.MessageSteps <= 0 then

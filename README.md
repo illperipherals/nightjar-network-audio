@@ -33,7 +33,7 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 | `plugins/` | The two plug-ins, what they share, and their tests |
 | `patches/` | Our changes to Ableton Link 5.0b4 and to NI's plug-in examples |
 | `panel/` | The front panels for the Maschine+ displays, and the script that makes them. `panel/mixer` is the network mixer |
-| `drop/` | [Nightjar Drop](docs/DROP.md): samples from the audience's phones onto the pads. Not tried on a Maschine+ yet |
+| `drop/` | [Nightjar Drop](docs/DROP.md): samples from the audience's phones onto the pads. First tries only |
 | `live/` | A script for Ableton Live that gives its tracks the colours of the Maschine+ sounds |
 | `probe/` | A command-line tool that lists, sends and records Link Audio channels |
 | `scripts/` | Fetch, build and test |
