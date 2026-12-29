@@ -133,7 +133,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 429)
 
     def test_pages(self):
-        for path in ("/", "/cloud", "/app.js", "/style.css", "/logo.png"):
+        for path in ("/", "/cloud", "/app.js", "/style.css", "/bird.png"):
             status, data, answer = self.ask("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(self.ask("GET", path, headers={"If-None-Match": answer.getheader("ETag")})[0], 304)
