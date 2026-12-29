@@ -7,7 +7,7 @@
 | NI's panel example | `panel/NightjarPanelPage.lua` and `panel/make_overlay.py` are changed versions of it | Apache License 2.0 |
 | VST3 SDK | Fetched during the build | MIT, Steinberg Media Technologies GmbH |
 | Ableton Link badge | `panel/ableton-link-badge-black.png`, and inside the panel pictures | A mark of Ableton AG, not covered by this project's licences. Ableton's guidelines apply |
-| Nightjar logo | `panel/nightjar-logo.png`, and inside the panel pictures | Nightjar Solutions, all rights reserved, not covered by this project's licences |
+| Nightjar logo | `panel/nightjar-logo.png`, `drop/web/logo.png`, its bird in `drop/web/index.html`, and inside the pictures of the panels, the mixer and Drop | Nightjar Solutions, all rights reserved, not covered by this project's licences |
 
 **Not in this repository:** Maschine's own scripts and stylesheets. `panel/make_overlay.py` makes changed copies of three of them from an export of your own device. Those copies stay NI's: don't publish them.
 

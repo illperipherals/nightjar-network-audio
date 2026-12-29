@@ -48,6 +48,17 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 
 **Especially useful:** Live on Windows, a network cable at both ends, and more than one Send or Receive. We haven't tried the first two at all. With a cable at the Maschine+ only, Send and Receive worked. The Maschine+ needs a USB Ethernet adapter for a cable: tell us which one you use, and whether it works.
 
+### Nightjar Drop
+
+[Nightjar Drop](DROP.md) is a pre-release: people send sounds from their phones, and you put them on pads. Tick it in the web installer, press RELOAD, and open its page with SHIFT + SAMPLE. It works without Live. Most useful to us:
+
+- **Recording on a phone**, iPhone and Android: does the phone let you past its warning, does the recording arrive, and is it trimmed well with music in the room?
+- **Several phones at once** while you play: does anything stutter?
+- **LOAD** on a pad that already has a sample: is the old one gone, and does UNDO bring it back?
+- **The knobs:** 1 to 4 pick a sound, 5 to 8 scroll through the tags.
+
+If LOAD fails or Maschine crashes, send us the two files named at the end of [its guide](DROP.md#if-something-isnt-right). They can hold the names and tags of sounds, so look through them first.
+
 ## What we already know
 
 - Wi-Fi gives short gaps now and then, and sometimes a bad minute.
@@ -75,6 +86,7 @@ Good news helps as much as faults. Open an issue in this project on GitHub, or a
 
 ```text
 Plug-in version (from the download's name):
+Nightjar Drop, if you tried it: version, phone and browser
 Maschine+ system and Maschine version:
 Other device and app (such as Windows 11, Live 12.4 Suite):
 Wi-Fi or cable, at which end:
