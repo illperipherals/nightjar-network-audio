@@ -63,6 +63,11 @@ jobs:
           sudo apt-get install -y -q lua5.4
           scripts/test-panel.sh
 
+      # Its server, and its page for the Maschine+ against that server
+      - name: Nightjar Drop
+        if: ${{ !cancelled() }}
+        run: drop/test/run.sh
+
       # The web installer on made-up cards, next to the mod loader's own tool
       - name: Web installer
         if: ${{ !cancelled() }}

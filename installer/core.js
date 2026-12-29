@@ -21,7 +21,7 @@ const HOST = `stylesheets/${HW}ExpandYourSoundPage.txt`;
 const BEGIN = "// MODS BEGIN (written by modtool.py)", END = "// MODS END";
 
 export const PLUGINS = ["NightjarSend", "NightjarReceive"];
-export const MOD_IDS = ["nightjar-panel", "nightjar-mixer"];
+export const MOD_IDS = ["nightjar-panel", "nightjar-mixer", "nightjar-drop"];
 // This mod guesses which instrument it sees, so it has to be asked last: new mods go before it.
 const STAYS_LAST = "kosheqi-panels";
 

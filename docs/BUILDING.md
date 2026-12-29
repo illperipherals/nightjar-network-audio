@@ -76,7 +76,7 @@ Other panels in the same Custom folder keep working. If an installer for other i
 
 `installer/` is a page that puts the plug-ins, the front panels and the network mixer on the SD card from Chrome or Edge, and the script for Live in the User Library. Other browsers get a ZIP to copy over. Here the panels run as a mod of the [mod loader](https://github.com/illperipherals/maschine-mod-loader), so they change none of the three files above. An older panel made with `make_overlay.py` is taken out first.
 
-It is built for one release, from the plug-ins in its download and a checkout of its tag. A release that changes only scripts has the plug-ins of an earlier one, as 0.8.0 has:
+It is built for one release, from the plug-ins in its download and a checkout of its tag. Nightjar Drop is a pre-release, so it comes from the checkout that has `build.py` instead. A release that changes only scripts has the plug-ins of an earlier one, as 0.8.0 has:
 
 ```bash
 git worktree add ../nightjar-0.8.0 v0.8.0
@@ -89,4 +89,4 @@ python3 installer/build.py 0.8.0 nightjar-send-receive-0.7.0.zip ../nightjar-0.8
 
 **Test it:** `node installer/test/run.mjs ../maschine-mod-loader` compares what it writes with the loader's `modtool.py`, on made-up cards. `node installer/test/browser.cjs site` runs the page in Chromium and needs Playwright.
 
-**Publish it:** after each release, run the workflow "Publish the installer" with its tag. Until then the page goes on installing the release before it. Nothing is published without that. (In a fork, first choose GitHub Actions as the source under Settings > Pages.) For a later version of the loader, change `installer/loader-commit.txt`.
+**Publish it:** after each release, run the workflow "Publish the installer" with its tag. Run it again with the same tag to publish a newer Nightjar Drop. Until then the page goes on installing the release before it. Nothing is published without that. (In a fork, first choose GitHub Actions as the source under Settings > Pages.) For a later version of the loader, change `installer/loader-commit.txt`.

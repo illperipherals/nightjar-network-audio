@@ -8,6 +8,8 @@
 has the plug-ins of the one before it. The front panels, the mixer and the script for Live are taken from <source>, a
 checkout of this repository at the tag of the same release, so that they always fit the plug-ins. Needs Python 3 only.
 
+Nightjar Drop is a pre-release with a version of its own. It comes from the checkout that this script is in, not from <source>.
+
 Nothing of Native Instruments goes into the result: the panel's stylesheet is made with stand-ins for Maschine's files.
 """
 import hashlib
@@ -53,6 +55,7 @@ for name, path in {"nightjar-logo.png": "panel/nightjar-logo.png", "mixer.png": 
                    "panel.png": "docs/images/send-panel.png", "plugin.png": "docs/images/send-plugin-page.png"}.items():
     (out / "images").mkdir(exist_ok=True)
     shutil.copy(source / path, out / "images" / name)
+shutil.copy(here.parent / "docs/images/drop-page.png", out / "images/drop.png")
 (out / "data").mkdir()
 (out / "licences").mkdir()
 
@@ -64,13 +67,14 @@ def add(path, data):
     return {"path": path, "sha256": digest, "size": len(data)}
 
 
-def add_mod(folder):
-    """The files that modtool.py copies."""
+def add_mod(folder, also=r"(?!)"):
+    """The files that modtool.py copies, and those whose names match also."""
     lua = (folder / "mod.lua").read_text(encoding="utf-8")
     if re.search(r'\bid\s*=\s*"([^"]*)"', lua)[1] != folder.name:
         sys.exit(f"{folder}: mod.lua has another id")
     names = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
-    names = [n for n in names if n.endswith(".lua") and n != "preview.lua" or n == "style.txt" or re.fullmatch(r"pictures/.*\.png", n)]
+    names = [n for n in names if n.endswith(".lua") and n != "preview.lua" or n == "style.txt" or re.fullmatch(r"pictures/.*\.png", n)
+             or re.fullmatch(also, n)]
     have = set(names)
     for name in names:
         if name.endswith(".lua"):
@@ -125,6 +129,9 @@ with tempfile.TemporaryDirectory() as scratch:
     (panel / "mod.lua").write_text(lua, encoding="utf-8")
     shutil.copytree(source / "panel/mixer", scratch / "nightjar-mixer", ignore=shutil.ignore_patterns("*.py", "preview.*"))
     mods = {folder.name: add_mod(folder) for folder in (panel, scratch / "nightjar-mixer")}
+    drop = scratch / "nightjar-drop"
+    shutil.copytree(here.parent / "drop", drop, ignore=shutil.ignore_patterns("test", "__pycache__"))
+    mods[drop.name] = add_mod(drop, r"server\.py|web/[\w-]+\.(html|js|css|png)") | {"commit": git(here, "rev-parse", "HEAD")}
 
 catalog = {
     "version": version,
