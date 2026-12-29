@@ -1,0 +1,563 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Nightjar Drop's receiver: a small web server on the Maschine+ that takes audio samples into a queue.
+
+    python3 server.py <web folder> <samples folder> <state folder> [port]
+
+The mod's page (NightjarDropPage.lua) starts it. The two talk through files in the state folder, because a script of
+Maschine has no sockets: the page writes cmd-<number> files, and this server writes queue.tsv. Guests get a page to send
+sounds from (GET /), and programs an address to send them to (POST /api/samples, see docs/DROP.md).
+
+Python's standard library only. Everything a guest sends is untrusted: names and tags are cleaned, and a sample is read as
+PCM and written again as a new WAV file under a name made here.
+"""
+import array
+import collections
+import hashlib
+import http.client
+import http.server
+import json
+import math
+import os
+import re
+import shutil
+import socket
+import struct
+import sys
+import threading
+import time
+import unicodedata
+import urllib.parse
+
+VERSION = "0.1"                     # as in NightjarDropPage.lua, which ends a server of another version
+PORT = 3030
+MAX_SECONDS = 30
+MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
+MAX_WAITING = 64
+MAX_WAITING_PER_GUEST = 5
+MAX_AT_ONCE = 24                    # connections; the others wait in the system's own queue
+MAX_UPLOADS = 3                     # that are read and written at the same time
+MIN_FREE = 200 * 1024 * 1024        # on the card
+MAX_TAGS = 5
+MAX_TAG = 20
+MAX_NAME = 40
+CLOUD_SIZE = 40
+
+
+class Refused(Exception):
+    """What a guest did can't be done: a status and a sentence for them"""
+
+    def __init__(self, status, text):
+        super().__init__(text)
+        self.status, self.text = status, text
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Cleaning what guests send
+
+def clean_text(text, most):
+    """One line of letters, digits and plain punctuation. Emoji and the like go: Maschine's displays can't show them"""
+    text = unicodedata.normalize("NFC", str(text or ""))
+    text = "".join(c if unicodedata.category(c)[0] in "LNPM" and ord(c) < 0x10000 else " " for c in text)
+    return re.sub(r"\s+", " ", text).strip()[:most].strip()
+
+
+def clean_tags(text, hidden=()):
+    """'Vocal, #Door slam' to ['vocal', 'door slam']: no doubles, at most MAX_TAGS"""
+    tags = []
+    for tag in str(text or "").split(","):
+        tag = "".join(c if c.isalnum() or c == "-" else " " for c in clean_text(tag, 100).lower())
+        tag = " ".join(tag.split())[:MAX_TAG].strip(" -")
+        if tag and tag not in tags and not any(word in hidden for word in [tag, *tag.split()]):
+            tags.append(tag)
+    return tags[:MAX_TAGS]
+
+
+def file_name(text):
+    """The part of a file name that comes from a guest: nothing that a file system or a shell cares about"""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9 _-]+", "", plain).strip(" -_")[:MAX_NAME].strip() or "Sound"
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# WAV
+
+def read_wav(data):
+    """Channels, rate, bits and the PCM data of a WAV file. 32 bit float becomes 16 bit"""
+    if len(data) < 44 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        raise Refused(415, "This isn't a WAV file. The page at this address converts other sounds before it sends them.")
+    form = pcm = None
+    at = 12
+    while at + 8 <= len(data) and pcm is None:
+        name, size = data[at:at + 4], struct.unpack_from("<I", data, at + 4)[0]
+        if name == b"fmt " and size >= 16 and at + 24 <= len(data):
+            form = struct.unpack_from("<HHIIHH", data, at + 8)
+            if form[0] == 0xFFFE and size >= 40 and at + 34 <= len(data):       # extensible: the format is in the first bytes of an id
+                form = (struct.unpack_from("<H", data, at + 32)[0],) + form[1:]
+        elif name == b"data":
+            pcm = data[at + 8:at + 8 + size]
+        at += 8 + size + size % 2
+    if not form or pcm is None:
+        raise Refused(415, "This WAV file is damaged.")
+    kind, channels, rate, _, _, bits = form
+    if (kind, bits) not in ((1, 16), (1, 24), (3, 32)) or channels not in (1, 2) or not 8000 <= rate <= 96000:
+        raise Refused(415, "Send a mono or stereo WAV with 16 or 24 bit, or 32 bit float, up to 96 kHz.")
+    frame = channels * bits // 8
+    pcm = pcm[:len(pcm) - len(pcm) % frame]
+    seconds = len(pcm) / frame / rate
+    if seconds < 0.01:
+        raise Refused(422, "This sound is empty.")
+    if seconds > MAX_SECONDS + 0.5:
+        raise Refused(413, f"This sound is longer than {MAX_SECONDS} seconds.")
+    if kind == 3:
+        floats = array.array("f", pcm)
+        pcm = array.array("h", (int(max(-1.0, min(1.0, x)) * 32767) if math.isfinite(x) else 0 for x in floats)).tobytes()
+        bits = 16
+    return channels, rate, bits, pcm, seconds
+
+
+def make_wav(channels, rate, bits, pcm):
+    frame = channels * bits // 8
+    pad = b"\0" * (len(pcm) % 2)
+    return (b"RIFF" + struct.pack("<I", 36 + len(pcm) + len(pad)) + b"WAVEfmt "
+            + struct.pack("<IHHIIHH", 16, 1, channels, rate, rate * frame, frame, bits)
+            + b"data" + struct.pack("<I", len(pcm)) + pcm + pad)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The queue
+
+class Queue:
+    """What waits, with its files. Every change writes queue.tsv for Maschine's page and a new state for the guests"""
+
+    def __init__(self, samples, state):
+        self.samples, self.state = samples, state
+        self.lock = threading.RLock()
+        self.address = get_address()
+        self.items = []                 # oldest first; their status is "waiting" or "loaded"
+        self.open = False
+        self.number = 0
+        self.revision = 0
+        self.coming = collections.Counter()     # uploads that are being received, by guest
+        self.night = os.path.join(samples, time.strftime("%Y-%m-%d"))
+        os.makedirs(state, exist_ok=True)
+        self.hidden = self.read_hidden()
+        self.log("started")
+        self.changed()
+
+    def log(self, text):
+        path = os.path.join(self.state, "server-log.txt")
+        try:
+            if os.path.exists(path) and os.path.getsize(path) > 200_000:
+                os.replace(path, path + ".old")
+            with open(path, "a", encoding="utf-8") as file:
+                file.write(time.strftime("%H:%M:%S ") + text + "\n")
+        except OSError:
+            pass
+
+    def read_hidden(self):
+        """Words that never become a tag, one a line in 'Hidden tags.txt' next to the samples"""
+        try:
+            with open(os.path.join(self.samples, "Hidden tags.txt"), encoding="utf-8-sig", errors="replace") as file:
+                return {line.strip().lower() for line in file if line.strip()}
+        except OSError:
+            return set()
+
+    def waiting(self):
+        return [item for item in self.items if item["status"] == "waiting"]
+
+    def cloud(self):
+        """The most used tags with their counts. What was skipped is not in it"""
+        count = collections.Counter(tag for item in self.items for tag in item["tags"])
+        return sorted(sorted(count.items(), key=lambda pair: (-pair[1], pair[0]))[:CLOUD_SIZE])
+
+    def changed(self):
+        with self.lock:
+            self.revision += 1
+            lines = ["\t".join(["drop", VERSION, str(self.revision), "open" if self.open else "closed", self.address])]
+            lines += ["\t".join(["tag", tag, str(count)]) for tag, count in self.cloud()]
+            lines += ["\t".join(["item", str(item["id"]), item["status"], f"{item['seconds']:.1f}", item["name"], item["by"],
+                                 ", ".join(item["tags"]), item["path"]]) for item in self.waiting()]
+            lines.append("end")
+            write(os.path.join(self.state, "queue.tsv"), "\n".join(lines).encode() + b"\n")
+
+    def public(self):
+        """What every guest may see: no addresses, no paths"""
+        with self.lock:
+            return {"open": self.open, "waiting": len(self.waiting()), "sent": self.number,
+                    "tags": [{"tag": tag, "count": count} for tag, count in self.cloud()],
+                    "limits": {"seconds": MAX_SECONDS, "tags": MAX_TAGS, "tag": MAX_TAG, "name": MAX_NAME}}
+
+    def reserve(self, guest):
+        """Refuses an upload before its data is read"""
+        with self.lock:
+            if not self.open:
+                raise Refused(403, "Uploads are closed right now.")
+            if len(self.waiting()) + sum(self.coming.values()) >= MAX_WAITING:
+                raise Refused(429, "The queue is full. Try again in a while.")
+            if sum(item["guest"] == guest for item in self.waiting()) + self.coming[guest] >= MAX_WAITING_PER_GUEST:
+                raise Refused(429, f"You have {MAX_WAITING_PER_GUEST} sounds waiting. Send more when some were picked.")
+            self.coming[guest] += 1
+
+    def release(self, guest):
+        with self.lock:
+            self.coming[guest] -= 1
+            if self.coming[guest] <= 0:
+                del self.coming[guest]
+
+    def add(self, guest, data, name, by, tags):
+        channels, rate, bits, pcm, seconds = read_wav(data)
+        name, by = clean_text(name, MAX_NAME) or "Sound", clean_text(by, MAX_NAME)
+        tags = clean_tags(tags, self.hidden)
+        os.makedirs(self.night, exist_ok=True)
+        if shutil.disk_usage(self.night).free < MIN_FREE:
+            raise Refused(507, "The card is full.")
+        with self.lock:
+            self.number += 1
+            number = self.number
+        path = os.path.join(self.night, f"{time.strftime('%H%M%S')}-{number:03d} {file_name(name)}.wav")
+        write(path, make_wav(channels, rate, bits, pcm))
+        with self.lock:
+            if not self.open:           # closed while it was on its way
+                os.remove(path)
+                raise Refused(403, "Uploads are closed right now.")
+            self.items.append({"id": number, "status": "waiting", "seconds": seconds, "name": name, "by": by, "tags": tags,
+                               "path": path, "guest": guest})
+            self.changed()
+        self.log(f"sample {number}: {seconds:.1f} s, {rate} Hz, {channels} channels")
+        return {"id": number, "name": name, "tags": tags, "seconds": round(seconds, 2)}
+
+    def command(self, words):
+        """A command of Maschine's page. False ends the server"""
+        verb, rest = words[0], words[1:]
+        with self.lock:
+            item = next((item for item in self.items if rest and str(item["id"]) == rest[0]), None)
+            if verb in ("open", "close"):
+                self.open = verb == "open"
+                self.hidden = self.read_hidden()
+            elif verb == "loaded" and item:
+                item["status"] = "loaded"
+            elif verb == "skip" and item:
+                self.items.remove(item)
+                skipped = os.path.join(self.night, "Skipped")
+                os.makedirs(skipped, exist_ok=True)
+                os.replace(item["path"], os.path.join(skipped, os.path.basename(item["path"])))
+            elif verb == "quit":
+                return False
+            elif verb != "load":
+                self.log("unknown command " + verb)
+                return True
+            self.changed()
+        self.log(" ".join(words))
+        if verb == "load" and item:
+            threading.Thread(target=self.load, args=(item, *map(int, rest[1:3])), daemon=True).start()
+        return True
+
+    def load(self, item, group, sound):
+        """Loads a sample through Maschine's MCP server, and leaves the answer in answer-<id>"""
+        try:
+            Mcp(self.log).load(item["path"], group, sound)
+            answer = "ok"
+        except Exception as error:      # whatever it is, the page has to hear of it
+            answer = "error " + clean_text(error, 200)
+        self.log(f"load {item['id']}: {answer}")
+        write(os.path.join(self.state, f"answer-{item['id']}"), answer.encode() + b"\n")
+
+
+def get_address():
+    """This device's address on the network, or nothing. Some phones can't find maschine-plus.local. Sends no packet"""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+            return probe.getsockname()[0]
+        except OSError:
+            return ""
+
+
+def write(path, data):
+    """All or nothing: a reader never sees half a file"""
+    with open(path + ".part", "wb") as file:
+        file.write(data)
+    os.replace(path + ".part", path)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Maschine's own MCP server, on this device only. It answers while MCP Server is on in the ADVANCED settings.
+
+class Mcp:
+    def __init__(self, log, port=3009):
+        self.log, self.port, self.session, self.count = log, port, None, 0
+
+    def ask(self, method, params=None, answer=True):
+        self.count += 1
+        body = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+        if answer:
+            body["id"] = self.count
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if self.session:
+            headers["Mcp-Session-Id"] = self.session
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        try:
+            connection.request("POST", "/mcp", json.dumps(body), headers)
+            response = connection.getresponse()
+            self.session = response.getheader("Mcp-Session-Id") or self.session
+            text = response.read().decode("utf-8", "replace")
+        except OSError:
+            raise RuntimeError("MCP Server is off") from None
+        finally:
+            connection.close()
+        if not answer:
+            return None
+        if text.lstrip().startswith(("event:", "data:")):
+            text = "\n".join(line[5:] for line in text.splitlines() if line.startswith("data:"))
+        reply = json.loads(text)
+        if "error" in reply:
+            raise RuntimeError(reply["error"].get("message", "MCP error"))
+        return reply["result"]
+
+    def call(self, tool, **arguments):
+        result = self.ask("tools/call", {"name": tool, "arguments": arguments})
+        text = "".join(part.get("text", "") for part in result.get("content", []))
+        if result.get("isError"):
+            raise RuntimeError(text)
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
+
+    def load(self, path, group, sound):
+        self.ask("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                                "clientInfo": {"name": "nightjar-drop", "version": "1"}})
+        self.ask("notifications/initialized", answer=False)
+        tools, cursor = {}, None
+        while True:
+            page = self.ask("tools/list", {"cursor": cursor} if cursor else {})
+            tools.update((tool["name"], tool) for tool in page["tools"])
+            cursor = page.get("nextCursor")
+            if not cursor:
+                break
+        if "load_into_sound" not in tools:
+            raise RuntimeError("no load_into_sound")
+        schema = tools["load_into_sound"].get("inputSchema", {})
+        self.log("load_into_sound takes " + json.dumps(schema)[:1500])
+        arguments = {}
+        for name in schema.get("properties", {}):
+            if name in ("path", "file", "file_path"):
+                arguments[name] = path
+            elif name == "group_index":
+                arguments[name] = group
+            elif name == "sound_index":
+                arguments[name] = sound
+            elif name == "sound_id":
+                arguments[name] = self.sound_id(group, sound)
+        missing = [name for name in schema.get("required", []) if name not in arguments]
+        if missing or path not in arguments.values() or len(arguments) < 2:
+            raise RuntimeError("load_into_sound wants " + ", ".join(missing or schema.get("properties", {})))
+        self.log("answer: " + str(self.call("load_into_sound", **arguments))[:500])
+
+    def sound_id(self, group, sound):
+        sounds = self.call("list_sounds", group_index=group)
+        sounds = sounds.get("sounds", []) if isinstance(sounds, dict) else sounds
+        for entry in sounds:
+            if entry.get("index") == sound:
+                return entry["sound_id"]
+        raise RuntimeError("the pad was not found")
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The web
+
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+         ".png": "image/png"}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version, sys_version = "NightjarDrop", ""
+    timeout = 20                        # a phone that walked out of the room
+    pages = {}                          # path to type, data and checksum, all read at the start
+    queue = None
+    uploads = threading.BoundedSemaphore(MAX_UPLOADS)
+
+    def log_message(self, *_):
+        pass
+
+    def answer(self, status, kind, data, more=()):
+        self.send_response(status)
+        for name, value in {"Content-Type": kind, "Content-Length": str(len(data)), "Cache-Control": "no-cache",
+                            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+                            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'", **dict(more)}.items():
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def answer_json(self, status, value):
+        self.answer(status, "application/json", json.dumps(value).encode())
+
+    def do_GET(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/state":
+            data = json.dumps(self.queue.public()).encode()
+            kind, tag = "application/json", hashlib.sha256(data).hexdigest()[:16]
+        elif path in self.pages:
+            kind, data, tag = self.pages[path]
+        else:
+            self.answer_json(404, {"error": "Nothing here."})
+            return
+        if self.headers.get("If-None-Match") == f'"{tag}"':
+            self.send_response(304)
+            self.send_header("ETag", f'"{tag}"')
+            self.end_headers()
+            return
+        self.answer(200, kind, data, {"ETag": f'"{tag}"'})
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        url = urllib.parse.urlsplit(self.path)
+        try:
+            if url.path != "/api/samples":
+                raise Refused(404, "Nothing here.")
+            # A web page from elsewhere must not send things through a guest's browser
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlsplit(origin).netloc != self.headers.get("Host"):
+                raise Refused(403, "Open the page on the Maschine+ itself.")
+            length = self.headers.get("Content-Length", "")
+            if not length.isdigit():
+                raise Refused(411, "The length is missing.")
+            if int(length) > MAX_BYTES:
+                raise Refused(413, "This file is too big.")
+            field = {name: values[0] for name, values in urllib.parse.parse_qs(url.query, max_num_fields=10).items()}
+            guest = self.client_address[0]
+            self.queue.reserve(guest)
+            try:
+                with self.uploads:
+                    data = self.receive(int(length))
+                    added = self.queue.add(guest, data, field.get("name"), field.get("from"), field.get("tags"))
+            finally:
+                self.queue.release(guest)
+            self.answer_json(201, added)
+        except Refused as refused:
+            self.close_connection = True
+            self.answer_json(refused.status, {"error": refused.text})
+        except (ConnectionError, TimeoutError, socket.timeout):
+            self.close_connection = True
+        except Exception as error:
+            self.close_connection = True
+            self.queue.log(f"error: {error!r}")
+            self.answer_json(500, {"error": "That didn't work. Try again."})
+
+    def receive(self, length):
+        """The body, within a minute: a slow phone must not hold one of the few places for uploads"""
+        data, until = bytearray(), time.monotonic() + 60
+        while len(data) < length:
+            part = self.rfile.read1(min(65536, length - len(data)))
+            if not part:
+                raise ConnectionError("cut off")
+            data += part
+            if time.monotonic() > until:
+                raise Refused(408, "That took too long. Move closer to the Wi-Fi and try again.")
+        return bytes(data)
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+    places = threading.BoundedSemaphore(MAX_AT_ONCE)
+
+    def process_request(self, request, address):
+        self.places.acquire()
+        try:
+            super().process_request(request, address)
+        except BaseException:
+            self.places.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.places.release()
+
+    def handle_error(self, request, address):
+        pass                            # a guest who went away
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+
+def step_back():
+    """Maschine's sound comes first: the lowest priority, and none of the files that Maschine has open"""
+    os.closerange(3, 4096)
+    for step in (lambda: os.sched_setscheduler(0, os.SCHED_OTHER, os.sched_param(0)), lambda: os.nice(19),
+                 lambda: os.setsid()):
+        try:
+            step()
+        except OSError:
+            pass
+
+
+def read_pages(folder):
+    pages = {}
+    for name in sorted(os.listdir(folder)):
+        kind = TYPES.get(os.path.splitext(name)[1])
+        if kind and not name.startswith("."):
+            with open(os.path.join(folder, name), "rb") as file:
+                data = file.read()
+            entry = (kind, data, hashlib.sha256(data).hexdigest()[:16])
+            pages["/" + name] = entry
+            if name in ("index.html", "cloud.html"):
+                pages["/" if name == "index.html" else "/cloud"] = entry
+    return pages
+
+
+def main():
+    if len(sys.argv) not in (4, 5):
+        sys.exit(__doc__)
+    web, samples, state = sys.argv[1:4]
+    port = int(sys.argv[4]) if len(sys.argv) == 5 else PORT
+    step_back()
+    os.makedirs(state, exist_ok=True)
+    Handler.pages = read_pages(web)
+    server = None
+    for _ in range(50):                 # an earlier server may still be on its way out
+        try:
+            server = Server(("", port), Handler)
+            break
+        except OSError as error:
+            problem = error
+            time.sleep(0.1)
+    if not server:
+        sys.exit(f"port {port}: {problem}")
+    for name in os.listdir(state):
+        if name.startswith(("cmd-", "answer-")):
+            os.remove(os.path.join(state, name))
+    queue = Handler.queue = Queue(samples, state)
+    write(os.path.join(state, "pid"), str(os.getpid()).encode())
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    running, looked = True, time.monotonic()
+    while running:
+        time.sleep(0.1)
+        if time.monotonic() - looked > 5:       # another network, or a cable
+            looked, address = time.monotonic(), get_address()
+            if address != queue.address:
+                queue.address = address
+                queue.changed()
+        try:
+            names = [name for name in os.listdir(state) if re.fullmatch(r"cmd-\d+", name)]
+        except OSError:
+            break                       # the state folder is gone
+        for name in sorted(names, key=lambda name: int(name[4:])):
+            path = os.path.join(state, name)
+            try:
+                with open(path, encoding="utf-8") as file:
+                    words = file.read().split()
+                os.remove(path)
+                running = running and (not words or queue.command(words))
+            except Exception as error:
+                queue.log(f"error in {name}: {error!r}")
+    queue.log("ended")
+    server.server_close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+import assert from "node:assert/strict";
+import { makeWav, prepare } from "../web/sound.js";
+import { weigh } from "../web/cloud.js";
+
+const rate = 48000, tone = (n, level) => Float32Array.from({ length: n }, (_, i) => level * Math.sin(i * 0.1));
+const pad = (data, before, after) => { const all = new Float32Array(before + data.length + after); all.set(data, before); return all; };
+let out = prepare([pad(tone(4800, 0.1), 48000, 48000)], rate, 30);
+assert(out.seconds > 0.1 && out.seconds < 0.16 && !out.cut);            // the silence is gone
+assert(Math.abs(Math.max(...out.channels[0]) - 0.8) < 0.01);            // and it is louder, by 18 dB at most
+out = prepare([tone(rate * 40, 0.5), tone(rate * 40, 0.4)], rate, 30);
+assert.equal(out.channels.length, 2); assert.equal(out.seconds, 30); assert(out.cut); assert(Math.abs(out.channels[0].at(-1)) < 0.01);
+assert.equal(prepare([tone(1000, 0.5), tone(1000, 0.5)], rate, 30).channels.length, 1);     // the same twice is mono
+assert.equal(prepare([new Float32Array(1000)], rate, 30), null);
+const wav = new DataView(makeWav({ channels: [Float32Array.of(0, 1, -1, 2)], rate }));
+assert.equal(wav.byteLength, 52); assert.deepEqual([44, 46, 48, 50].map((at) => wav.getInt16(at, true)), [0, 32767, -32767, 32767]);
+assert.equal(weigh(1, 1), 0.35); assert.equal(weigh(1, 9), 0); assert.equal(weigh(9, 9), 1);
+console.log("sound: all good");

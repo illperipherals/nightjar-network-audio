@@ -1,0 +1,752 @@
+-- SPDX-License-Identifier: Apache-2.0
+------------------------------------------------------------------------------------------------------------------------
+-- Nightjar Drop: the samples that people sent wait here, and go on a pad one at a time.
+--
+-- server.py receives them. A script has no sockets, so the two talk through files in STATE: the server writes
+-- queue.tsv, this page writes cmd-<number>. The page starts the server when the doors are opened for the first time.
+--
+-- The 4-D encoder or knob 1 picks a sample, knob 3 a tag, a pad is picked as always by playing it, and LOAD puts the sample
+-- there. A pad is never filled by its press alone: the pads can be played while the page is open.
+--
+-- What is on the pad stays apart from its sample: Nightjar Send and other effects. A pad with a Nightjar Receive or
+-- with an instrument other than the Sampler is left alone. As in the mixer, no object of Maschine is kept from one step to the next.
+------------------------------------------------------------------------------------------------------------------------
+
+require "Scripts/Shared/Pages/PageMaschine"
+require "Scripts/Shared/Components/ScreenMaschine"
+require "Scripts/Shared/Helpers/LedHelper"
+require "Scripts/Shared/Helpers/MaschineHelper"
+
+local class = require 'Scripts/Shared/Helpers/classy'
+NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
+
+NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
+NightjarDropPage.Showing = false
+
+local VERSION = "0.1"           -- as in server.py
+local PORT = 3030
+local CARD = "/run/media/mmcblk0p1/Native Instruments/"
+local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
+local SAMPLES = CARD.."Nightjar Drop"
+local STATE = "/tmp/nightjar-drop/"
+local START_LOG = "/tmp/nightjar-drop-start.txt"
+
+local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
+local START_STEPS = 80          -- of POLL_TICKS, for the server to come up
+local ZONE_STEPS = 30           -- for a sample to appear in the Sampler
+local ANSWER_STEPS = 250        -- for the way through the MCP server
+local MESSAGE_STEPS = 50
+local KNOB_STEP = 0.04          -- of a turn, for one sample or tag
+
+local ROWS = 6
+local ROW_HEIGHT = 38
+local HEAD_HEIGHT = 35          -- Maschine's row of buttons
+local ATTR_LOOK = NI.UTILS.Symbol("look")
+
+------------------------------------------------------------------------------------------------------------------------
+-- The server and its files
+------------------------------------------------------------------------------------------------------------------------
+
+local function readFile(Path)
+
+    local File = io.open(Path, "rb")
+    if not File then
+        return nil
+    end
+    local Text = File:read("a")
+    File:close()
+    return Text
+
+end
+
+-- Whether the server that wrote the state folder still runs. The folder outlives it when Maschine starts again
+local function isServerUp()
+
+    local Pid = string.match(readFile(STATE.."pid") or "", "^%d+")
+    local Command = Pid and readFile("/proc/"..Pid.."/cmdline")
+    return Command ~= nil and string.find(Command, "nightjar-drop/server.py", 1, true) ~= nil
+
+end
+
+local function startServer()
+
+    local Command = "python3 -I '"..MOD.."server.py' '"..MOD.."web' '"..SAMPLES.."' '"..STATE.."' "..PORT
+    os.execute(Command.." >"..START_LOG.." 2>&1 &")
+    NightjarDropPage.trace("drop starts the server")
+
+end
+
+local CommandCount = 0
+
+local function send(...)
+
+    CommandCount = CommandCount + 1
+    local Name = string.format("cmd-%d%05d", os.time(), CommandCount)
+    local File = io.open(STATE.."new-"..Name, "w")
+    if File then
+        File:write(table.concat({ ... }, " "))
+        File:close()
+        os.rename(STATE.."new-"..Name, STATE..Name)
+    end
+    NightjarDropPage.trace("drop: "..table.concat({ ... }, " "))
+
+end
+
+-- queue.tsv as a table, or nil while it is not whole
+local function parseQueue(Text)
+
+    if not string.find(Text, "\nend\n$") then
+        return nil
+    end
+    local Queue = { Items = {}, Tags = {} }
+    for Line in string.gmatch(Text, "([^\n]+)\n") do
+        local Fields = {}
+        for Field in string.gmatch(Line.."\t", "([^\t]*)\t") do
+            Fields[#Fields + 1] = Field
+        end
+        if Fields[1] == "drop" then
+            Queue.Version, Queue.Open, Queue.Address = Fields[2], Fields[4] == "open", Fields[5] or ""
+        elseif Fields[1] == "tag" then
+            Queue.Tags[#Queue.Tags + 1] = { Name = Fields[2], Count = tonumber(Fields[3]) or 0 }
+        elseif Fields[1] == "item" and #Fields >= 8 then
+            local Item = { Id = Fields[2], Seconds = Fields[4], Name = Fields[5], By = Fields[6], Tags = Fields[7],
+                           Path = Fields[8], Has = {} }
+            for Tag in string.gmatch(Item.Tags, "[^,]+") do
+                Item.Has[(string.gsub(Tag, "^ ", ""))] = true
+            end
+            Queue.Items[#Queue.Items + 1] = Item
+        end
+    end
+    return Queue
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The pad
+------------------------------------------------------------------------------------------------------------------------
+
+local function getPad()
+
+    local Group, Sound = NI.DATA.StateHelper.getFocusGroupIndex(App), NI.DATA.StateHelper.getFocusSoundIndex(App)
+    local Object = NI.DATA.StateHelper.getFocusSound(App)
+    if not Group or not Sound or Group == NPOS or Sound == NPOS or not Object then
+        return nil
+    end
+    return { Group = Group, Sound = Sound, Label = NI.DATA.Group.getLabel(Group).." : "..(Sound + 1),
+             Name = Object:getDisplayName() or "" }
+
+end
+
+-- What is in the focused sound: names in order, whether the first is a Sampler, and why nothing can be loaded there
+local function lookAtPad()
+
+    local Sound = NI.DATA.StateHelper.getFocusSound(App)
+    local Chain = Sound and Sound:getChain()
+    local Slots = Chain and Chain:getSlots()
+    local Names, HasSampler, Reason = {}, false, nil
+    for Index = 0, (Slots and Slots:size() or 0) - 1 do
+        local Slot = Slots:at(Index)
+        local Name = NI.DATA.SlotAlgorithms.getDisplayName(Slot) or "?"
+        local Key = string.gsub(string.lower(Name), "%A", "")
+        local Module = Slot:getModule()
+        local Info = Module and Module:getInfo()
+        Names[#Names + 1] = Name
+        if Key == "nightjarreceive" then
+            Reason = "This pad has a Nightjar Receive"
+        elseif Index == 0 and Info and Info:getId() == NI.DATA.ModuleInfo.ID_SAMPLER then
+            HasSampler = true
+        elseif Index == 0 and Key ~= "nightjarsend" then
+            Reason = Reason or "This pad holds "..Name
+        end
+    end
+    return Names, HasSampler, Slots and Reason or not Slots and "Pick a pad first" or nil
+
+end
+
+local function getZones()
+
+    local Sampler = NI.DATA.StateHelper.getFocusSampler(App, NI.DATA.StateHelper.getFocusSound(App))
+    return Sampler and Sampler:getZones(), Sampler
+
+end
+
+-- A path as Maschine's functions want it, or nil. NI documents no way to make one from a text, so this may not work
+local function makePath(Text)
+
+    local Ok, Path = pcall(function() return NI.UTILS.Path(Text) end)
+    if NightjarDropPage.PathWorks == nil then
+        NightjarDropPage.trace("drop: a path from a text: "..(Ok and "made, " or "no, ")..tostring(Path))
+        NightjarDropPage.PathWorks = Ok and Path ~= nil
+    end
+    return Ok and Path or nil
+
+end
+
+-- Whether Maschine's MCP server is on: then everyone on the network can control the device
+local function isMcpOn()
+
+    local Ok, Success, On = pcall(function() return NI.UTILS.NativeOSHelpers.isEnhancementEnabled(App, "mcp-server") end)
+    return Ok and Success and On == true
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The page
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:__init(Controller)
+
+    PageMaschine.__init(self, "NightjarDropPage", Controller)
+
+    self.PageLEDs = {}
+    self.Ticks = 0
+    self.Queue = nil            -- what the server said last, nil without a server
+    self.Selected = nil         -- the id of a sample
+    self.Position = 1           -- and where it was, for when it goes
+    self.Tag = nil              -- only samples with this tag
+    self.Turned = { 0, 0, 0 }
+    self.Buttons = {}
+
+    self:setupScreen()
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:setupScreen()
+
+    self.Screen = ScreenMaschine(self)
+    local Left, Right = self.Screen.ScreenLeft, self.Screen.ScreenRight
+    self.Fixed, self.Widgets, self.Shown = {}, {}, {}
+
+    local function insert(Screen, Name, Style, X, Y, Crop)
+        local Label = NI.GUI.insertLabel(Screen, "NightjarDrop"..Name)
+        Label:style("", "NightjarDrop"..Style)
+        Label:setNoAlign(true)
+        if Crop then
+            NI.GUI.enableCropModeForLabel(Label)
+        end
+        self.Widgets[Name] = Label
+        self.Fixed[#self.Fixed + 1] = { Label, X, Y }
+    end
+
+    for Side, Screen in ipairs({ Left, Right }) do
+        self.Screen:addScreenButtonBar(Screen, {"", "", "", ""}, "HeadButton")
+        insert(Screen, Side == 1 and "SkyLeft" or "SkyRight", "Sky", 0, 0)
+    end
+    for Row = 1, ROWS do
+        local Y = 5 + (Row - 1) * ROW_HEIGHT
+        insert(Left, "Row"..Row, "Row", 6, Y)
+        insert(Left, "Name"..Row, "Name", 14, Y, true)
+        insert(Left, "Info"..Row, "Info", 262, Y, true)
+    end
+    insert(Left, "Quiet", "Quiet", 20, 82)
+    insert(Left, "Hint", "Hint", 20, 114)
+    insert(Right, "Title", "Title", 16, 10, true)
+    insert(Right, "By", "Text", 16, 44, true)
+    insert(Right, "Tags", "Tags", 16, 68, true)
+    insert(Right, "Pad", "Pad", 16, 104, true)
+    insert(Right, "Message", "Text", 16, 134, true)
+    insert(Right, "Cloud", "Text", 16, 172, true)
+    insert(Right, "Address", "Address", 16, 202, true)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- Changes a widget only when what it shows changes. Without a text it is hidden
+function NightjarDropPage:show(Name, Text, Look)
+
+    local Label, Shown = self.Widgets[Name], self.Shown
+    if Shown[Name] ~= (Text or false) then
+        Shown[Name] = Text or false
+        Label:setText(Text or "")
+        Label:setVisible(Text ~= nil)
+    end
+    if Look and Shown[Name.."Look"] ~= Look then
+        Shown[Name.."Look"] = Look
+        Label:setAttribute(ATTR_LOOK, Look)
+    end
+
+end
+
+-- Runs Function unless an earlier call failed: an error must not repeat on every timer tick
+function NightjarDropPage:guarded(Function)
+
+    if self.Failed then
+        return
+    end
+    local Ok, Error = pcall(Function)
+    if not Ok then
+        self.Failed = true
+        NightjarDropPage.trace("drop stopped: "..tostring(Error))
+    end
+
+end
+
+function NightjarDropPage:say(Text)
+
+    self.Message, self.MessageSteps = Text, MESSAGE_STEPS
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:getItems()
+
+    local Items = {}
+    for _, Item in ipairs(self.Queue and self.Queue.Items or {}) do
+        if not self.Tag or Item.Has[self.Tag] then
+            Items[#Items + 1] = Item
+        end
+    end
+    return Items
+
+end
+
+-- The picked sample and where it is. When it is gone, the one that took its place
+function NightjarDropPage:getSelected(Items)
+
+    for Index, Item in ipairs(Items) do
+        if Item.Id == self.Selected then
+            self.Position = Index
+            return Item, Index
+        end
+    end
+    self.Position = math.max(1, math.min(#Items, self.Position))
+    local Item = Items[self.Position]
+    self.Selected = Item and Item.Id
+    return Item, self.Position
+
+end
+
+function NightjarDropPage:move(Steps)
+
+    local Items = self:getItems()
+    local _, Index = self:getSelected(Items)
+    local Item = Items[math.max(1, math.min(#Items, Index + Steps))]
+    self.Selected = Item and Item.Id
+
+end
+
+-- The tags of the samples that wait, most used first. The cloud also counts those that were loaded
+function NightjarDropPage:getWaitingTags()
+
+    local Tags, Counts = {}, {}
+    for _, Item in ipairs(self.Queue and self.Queue.Items or {}) do
+        for Tag in pairs(Item.Has) do
+            if not Counts[Tag] then
+                Tags[#Tags + 1] = Tag
+            end
+            Counts[Tag] = (Counts[Tag] or 0) + 1
+        end
+    end
+    table.sort(Tags, function(A, B)
+        if Counts[A] ~= Counts[B] then return Counts[A] > Counts[B] end
+        return A < B
+    end)
+    return Tags, Counts
+
+end
+
+function NightjarDropPage:moveTag(Steps)
+
+    local Tags = self:getWaitingTags()
+    local At = 0                    -- all of them
+    for Index, Tag in ipairs(Tags) do
+        if Tag == self.Tag then
+            At = Index
+        end
+    end
+    self.Tag = Tags[math.max(0, math.min(#Tags, At + Steps))]
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Loading, in steps of the timer
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:finishLoad(Text, Loaded)
+
+    local Load = self.Load
+    self.Load = nil
+    if Loaded then
+        send("loaded", Load.Item.Id)
+    end
+    self:say(Text)
+    NightjarDropPage.trace("  "..Text.."; the pad has "..table.concat((lookAtPad()), ", "))
+
+end
+
+function NightjarDropPage:pressLoad()
+
+    local Item, Pad = self:getSelected(self:getItems()), getPad()
+    if self.Load or not Item then
+        return
+    end
+    local Names, HasSampler, Reason = lookAtPad()
+    if not Pad or Reason then
+        self:say(Reason or "Pick a pad first")
+        return
+    end
+    self.Load = { Item = Item, Pad = Pad, Before = Names, Steps = 0 }
+    NightjarDropPage.trace("drop loads "..Item.Id.." on "..Pad.Label..", which has "..table.concat(Names, ", "))
+    local Path = makePath(Item.Path)
+    if not Path then
+        self:askMcp()
+        return
+    end
+    if HasSampler then
+        local Slots = NI.DATA.StateHelper.getFocusSound(App):getChain():getSlots()
+        NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(0), false)
+    end
+    local Zones = HasSampler and getZones()
+    self.Load.Zones = Zones and Zones:size() or 0
+    self.Load.Step = "zone"
+    local Ok, Error = pcall(function() NI.DATA.SamplerAccess.loadIntoNewZone(App, Path) end)
+    if not Ok then
+        NightjarDropPage.trace("  loadIntoNewZone: "..tostring(Error))
+        NightjarDropPage.PathWorks = false
+        self:askMcp()
+    end
+
+end
+
+-- The other way: the server asks Maschine's MCP server, which has to be on
+function NightjarDropPage:askMcp()
+
+    local Load = self.Load
+    if not isMcpOn() then
+        self:finishLoad("LOAD needs MCP Server on, see the guide")
+        return
+    end
+    os.remove(STATE.."answer-"..Load.Item.Id)
+    Load.Step, Load.Steps = "answer", 0
+    send("load", Load.Item.Id, Load.Pad.Group, Load.Pad.Sound)
+
+end
+
+-- Whether every Nightjar plug-in that was on the pad is still there
+local function hasKept(Before, After)
+
+    local Count = 0
+    for _, Name in ipairs(Before) do
+        Count = Count + (string.find(Name, "Nightjar", 1, true) and 1 or 0)
+    end
+    for _, Name in ipairs(After) do
+        Count = Count - (string.find(Name, "Nightjar", 1, true) and 1 or 0)
+    end
+    return Count <= 0
+
+end
+
+function NightjarDropPage:stepLoad()
+
+    local Load = self.Load
+    if not Load then
+        return
+    end
+    Load.Steps = Load.Steps + 1
+    local Pad = getPad()
+    local Here = Pad and Pad.Group == Load.Pad.Group and Pad.Sound == Load.Pad.Sound
+
+    if Load.Step == "zone" then
+        if not Here then            -- another pad was played: the sample is there, and what it replaced may be too
+            self:finishLoad("Check "..Load.Pad.Label..": another pad was picked", true)
+            return
+        end
+        local Zones, Sampler = getZones()
+        local Size = Zones and Zones:size() or 0
+        if Size <= Load.Zones and not Load.Trimming then
+            if Load.Steps > ZONE_STEPS then
+                NightjarDropPage.trace("  no new zone")
+                NightjarDropPage.PathWorks = false
+                self:askMcp()
+            end
+            return
+        end
+        -- The new zone has the focus. The older ones go, one a step
+        Load.Trimming = true
+        local Focus = Zones and Zones:getFocusObject()
+        local Keep = Focus and Zones:calcIndex(Focus)
+        if Size > 1 and Keep and Load.Zones > 0 then
+            Load.Zones = Load.Zones - 1
+            NI.DATA.SamplerAccess.removeZone(App, Sampler, Zones:at(Keep == 0 and 1 or 0))
+            return
+        end
+    else
+        local Answer = readFile(STATE.."answer-"..Load.Item.Id)
+        if not Answer then
+            if Load.Steps > ANSWER_STEPS then
+                self:finishLoad("Maschine did not answer")
+            end
+            return
+        end
+        os.remove(STATE.."answer-"..Load.Item.Id)
+        if string.sub(Answer, 1, 2) ~= "ok" then
+            NightjarDropPage.trace("  "..Answer)
+            self:finishLoad("Not loaded: "..string.gsub(string.gsub(Answer, "^error ", ""), "%s+$", ""))
+            return
+        end
+    end
+
+    if Here and not hasKept(Load.Before, (lookAtPad())) then
+        self:finishLoad("Loaded, but Nightjar is gone from the pad. Press UNDO", true)
+    else
+        self:finishLoad("Loaded on "..Load.Pad.Label, true)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The server from the page
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:poll()
+
+    local Up = isServerUp()
+    if not Up then
+        self.Queue, self.Text = nil, nil
+    else
+        local Text = readFile(STATE.."queue.tsv")
+        if Text and Text ~= self.Text then
+            local Queue = parseQueue(Text)
+            if Queue then
+                self.Queue, self.Text = Queue, Text
+            end
+        end
+        if self.Queue and self.Queue.Version ~= VERSION and not self.Quitting then
+            self.Quitting = true            -- left over from before an update
+            send("quit")
+        end
+    end
+    if self.Starting then
+        self.Starting = self.Starting + 1
+        if self.Queue and self.Queue.Version == VERSION then
+            self.Starting = nil
+            send("open")
+        elseif self.Starting > START_STEPS then
+            self.Starting = nil
+            self:say("The receiver did not start")
+            NightjarDropPage.trace("drop: no server: "..string.sub(readFile(START_LOG) or "no log", -600))
+        end
+    end
+    local Known = {}
+    for _, Tag in ipairs((self:getWaitingTags())) do
+        Known[Tag] = true
+    end
+    if self.Tag and not Known[self.Tag] then
+        self.Tag = nil
+    end
+
+end
+
+function NightjarDropPage:pressDoors()
+
+    if self.Starting then
+        return
+    end
+    if self.Queue then
+        send(self.Queue.Open and "close" or "open")
+    else
+        self.Starting, self.Quitting = 0, false
+        startServer()
+    end
+
+end
+
+function NightjarDropPage:pressListen()
+
+    local Item = self:getSelected(self:getItems())
+    local Path = Item and makePath(Item.Path)
+    if NI.DATA.SamplePrehearAccess.isFocusedZonePlaying(App) then
+        NI.DATA.SamplePrehearAccess.stop(App)
+    elseif Path then
+        NI.DATA.SamplePrehearAccess.playSample(App, Path, nil)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:refresh()
+
+    local Items = self:getItems()
+    local Item, Index = self:getSelected(Items)
+    local Queue, Pad = self.Queue, getPad()
+    local First = math.max(0, math.min(#Items - ROWS, Index - 3))
+
+    for Row = 1, ROWS do
+        local Entry = Items[First + Row]
+        local Look = Entry and Entry == Item and "on" or "off"
+        self:show("Row"..Row, Entry and "" or nil, Look)
+        self:show("Name"..Row, Entry and Entry.Name or nil, Look)
+        self:show("Info"..Row, Entry and (Entry.Tags ~= "" and Entry.Tags or Entry.By) or nil, Look)
+    end
+
+    local Open = Queue and Queue.Open
+    self:show("Quiet", not Item and (self.Starting and "Opening the doors..." or Open and "Waiting for sounds" or "The doors are closed") or nil)
+    self:show("Hint", not Item and (Open and "They show up here as people send them" or "Press OPEN to let people send sounds") or nil)
+
+    self:show("Title", Item and Item.Name or nil)
+    self:show("By", Item and (Item.By ~= "" and "from "..Item.By..", " or "")..Item.Seconds.." s" or nil)
+    self:show("Tags", Item and Item.Tags ~= "" and Item.Tags or nil)
+    local _, _, Reason = lookAtPad()
+    self:show("Pad", Item and Pad and "to "..Pad.Label.."  "..Pad.Name or nil, Reason and "off" or "on")
+    self:show("Message", self.Load and "Loading..." or self.Message or Item and Reason or nil)
+
+    local Top = {}
+    for _, Tag in ipairs(Queue and Queue.Tags or {}) do
+        Top[#Top + 1] = Tag
+    end
+    table.sort(Top, function(A, B)
+        if A.Count ~= B.Count then return A.Count > B.Count end
+        return A.Name < B.Name
+    end)
+    local Cloud = {}
+    for Place = 1, math.min(5, #Top) do
+        Cloud[Place] = Top[Place].Name.." "..Top[Place].Count
+    end
+    self:show("Cloud", #Cloud > 0 and table.concat(Cloud, "   ") or nil)
+    local Address = self.HostName ~= "" and self.HostName or Queue and Queue.Address or ""
+    local Number = Queue and Queue.Address ~= "" and Queue.Address ~= Address and "  or  "..Queue.Address..":"..PORT or ""
+    self:show("Address", Open and (isMcpOn() and "MCP Server is on: guests can control this device" or Address..":"..PORT..Number)
+        or nil, Open and isMcpOn() and "bad" or "good")
+
+    local Busy = self.Load ~= nil
+    self.Buttons = {
+        { Text = self.Starting and "OPENING" or Open and "CLOSE" or "OPEN", On = Open or false },
+        { Text = "", On = false },
+        { Text = self.Tag and string.upper(self.Tag) or #self:getWaitingTags() > 0 and "ALL TAGS" or "", On = self.Tag ~= nil },
+        { Text = "", On = false },
+        { Text = Item and NightjarDropPage.PathWorks and "LISTEN" or "", On = false },
+        { Text = Item and not Busy and "SKIP" or "", On = false },
+        { Text = "", On = false },
+        { Text = Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", On = Busy },
+    }
+    local Seen = ""
+    for _, Button in ipairs(self.Buttons) do
+        Seen = Seen..Button.Text..tostring(Button.On).."|"
+    end
+    if Seen ~= self.Seen then
+        self.Seen = Seen
+        self:updateScreenButtons()
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:onShow(Show)
+
+    NightjarDropPage.Showing = Show
+    if Show then
+        self.Failed, self.Seen = false, nil
+        NHLController:setEncoderMode(NI.HW.ENC_MODE_NONE)
+        if NI.HW.FEATURE.PADS then
+            NHLController:setPadMode(NI.HW.PAD_MODE_SOUND)      -- a borrowed page id has no pad mode of its own
+        end
+        self.Controller.CapacitiveList:assignParametersToCaps({})
+        self:guarded(function()
+            for _, Item in ipairs(self.Fixed) do
+                Item[1]:setPos(Item[2], HEAD_HEIGHT + Item[3])
+            end
+            self.HostName = NI.UTILS.NativeOSHelpers.mdnsHostName(App) or ""
+            makePath(SAMPLES)       -- finds out whether LISTEN can work
+            self:poll()
+            self:refresh()
+        end)
+    end
+    PageMaschine.onShow(self, Show)
+
+end
+
+function NightjarDropPage:updateParameters(ForceUpdate)
+
+    self:guarded(function() self:refresh() end)
+    PageMaschine.updateParameters(self, false)
+
+end
+
+function NightjarDropPage:updateScreenButtons(ForceUpdate)
+
+    -- not the base class: on a modifier page id it makes button 1 the pin button
+    for Index = 1, 8 do
+        local Button, State = self.Screen.ScreenButton[Index], self.Buttons[Index] or { Text = "", On = false }
+        Button:setText(State.Text)
+        Button:setVisible(State.Text ~= "")
+        Button:setEnabled(State.Text ~= "")
+        Button:setSelected(State.On)
+    end
+    self.Controller:updateScreenButtonLEDs(self.Screen.ScreenButton)
+
+end
+
+function NightjarDropPage:onControllerTimer()
+
+    self.Ticks = self.Ticks + 1
+    if self.Ticks % POLL_TICKS ~= 0 then
+        return
+    end
+    self:guarded(function()
+        self:poll()
+        self:stepLoad()
+        if self.Message then
+            self.MessageSteps = self.MessageSteps - 1
+            if self.MessageSteps <= 0 then
+                self.Message = nil
+            end
+        end
+        self:refresh()
+    end)
+
+end
+
+function NightjarDropPage:onScreenButton(Index, Pressed)
+
+    if not Pressed or (self.Buttons[Index] or { Text = "" }).Text == "" then
+        return
+    end
+    self:guarded(function()
+        if Index == 1 then
+            self:pressDoors()
+        elseif Index == 3 then
+            self.Tag = nil
+        elseif Index == 5 then
+            self:pressListen()
+        elseif Index == 6 then
+            send("skip", self.Selected)
+        elseif Index == 8 then
+            self:pressLoad()
+        end
+        self:refresh()
+    end)
+
+end
+
+function NightjarDropPage:onScreenEncoder(Index, EncoderInc)
+
+    if Index ~= 1 and Index ~= 3 then
+        return
+    end
+    self:guarded(function()
+        local Turned = self.Turned[Index] + EncoderInc
+        local Steps = Turned >= KNOB_STEP and math.floor(Turned / KNOB_STEP) or Turned <= -KNOB_STEP and math.ceil(Turned / KNOB_STEP) or 0
+        self.Turned[Index] = Turned - Steps * KNOB_STEP
+        if Steps ~= 0 then
+            if Index == 1 then self:move(Steps) else self:moveTag(Steps > 0 and 1 or -1) end
+            self:refresh()
+        end
+    end)
+
+end
+
+function NightjarDropPage:onWheel(Inc)
+
+    self:guarded(function()
+        self:move(Inc > 0 and 1 or -1)
+        self:refresh()
+    end)
+    return true
+
+end

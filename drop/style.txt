@@ -1,0 +1,115 @@
+// Nightjar Drop
+
+Label#NightjarDropSkyLeft { width: 480; height: 237; image: url("Maschine/HW/MH1071/Mods/nightjar-drop/sky-left.png"); }
+Label#NightjarDropSkyRight { width: 480; height: 237; image: url("Maschine/HW/MH1071/Mods/nightjar-drop/sky-right.png"); }
+
+Label.NightjarDropRow
+{
+    width: 468;
+    height: 36;
+    background-color: rgb(24, 21, 46);
+}
+Label.NightjarDropRow[look=on] { background-color: rgb(255, 184, 77); }
+
+Label.NightjarDropName
+{
+    width: 240;
+    height: 36;
+    font-name: $fontPragmatica;
+    font-size: 16;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(240, 234, 250);
+}
+Label.NightjarDropName[look=on] { foreground-color: $colorBlack; }
+
+Label.NightjarDropInfo
+{
+    width: 204;
+    height: 36;
+    font-name: $fontPragmatica;
+    font-size: 13;
+    horizontal-alignment: right;
+    vertical-alignment: center;
+    foreground-color: rgb(196, 190, 220);
+}
+Label.NightjarDropInfo[look=on] { foreground-color: $colorBlack; }
+
+Label.NightjarDropQuiet
+{
+    width: 440;
+    height: 30;
+    font-name: $fontPragmatica;
+    font-size: 20;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: rgb(255, 190, 76);
+}
+
+Label.NightjarDropHint
+{
+    width: 440;
+    height: 24;
+    font-name: $fontPragmatica;
+    font-size: 14;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: rgb(226, 214, 236);
+}
+
+Label.NightjarDropTitle
+{
+    width: 448;
+    height: 32;
+    font-name: $fontPragmatica;
+    font-size: 22;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(255, 190, 76);
+}
+
+Label.NightjarDropText
+{
+    width: 448;
+    height: 24;
+    font-name: $fontPragmatica;
+    font-size: 14;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(226, 214, 236);
+}
+
+Label.NightjarDropTags
+{
+    width: 448;
+    height: 24;
+    font-name: $fontPragmatica;
+    font-size: 15;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(150, 232, 255);
+}
+
+Label.NightjarDropPad
+{
+    width: 448;
+    height: 28;
+    font-name: $fontPragmatica;
+    font-size: 18;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(240, 234, 250);
+}
+Label.NightjarDropPad[look=off] { foreground-color: rgb(140, 134, 164); }
+
+Label.NightjarDropAddress
+{
+    width: 448;
+    height: 26;
+    font-name: $fontPragmatica;
+    font-size: 14;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(255, 255, 255);
+}
+Label.NightjarDropAddress[look=bad] { foreground-color: rgb(255, 127, 143); }

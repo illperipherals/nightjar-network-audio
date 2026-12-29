@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send a sound to the show</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="Nightjar">
+  <div>
+    <h1>Send a sound to the show</h1>
+    <p id="doors" class="doors" role="status">Connecting…</p>
+  </div>
+</header>
+<main>
+  <form id="form">
+    <input type="file" id="file" accept="audio/*,video/*" class="away">
+    <label for="file" id="pick" class="pick"><strong>Choose a sound</strong><span id="hint">Up to 30 seconds, from a file or a video</span></label>
+    <canvas id="wave" width="640" height="112" hidden></canvas>
+    <div id="heard" class="row" hidden>
+      <button type="button" id="play">Listen</button>
+      <span id="length" class="soft"></span>
+    </div>
+    <label for="name">What is it?</label>
+    <input id="name" autocomplete="off" placeholder="Door slam">
+    <label for="by">Your name <span class="soft">(optional)</span></label>
+    <input id="by" autocomplete="off">
+    <label for="tag">Tags <span class="soft">(up to 5)</span></label>
+    <div class="row">
+      <input id="tag" autocomplete="off" autocapitalize="none" placeholder="vocal" enterkeyhint="done">
+      <button type="button" id="add">Add</button>
+    </div>
+    <ul id="chosen" class="chosen" aria-label="Your tags"></ul>
+    <section aria-labelledby="cloud-title">
+      <h2 id="cloud-title">Tags in the room</h2>
+      <div id="cloud" class="cloud"></div>
+    </section>
+    <p id="message" class="message" role="status" hidden></p>
+    <button id="send" class="main" disabled>Send</button>
+    <p class="soft small">Send only sounds you made. They may be played and recorded tonight.</p>
+  </form>
+</main>
+</body>
+</html>

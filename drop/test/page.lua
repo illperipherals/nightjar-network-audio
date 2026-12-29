@@ -1,0 +1,95 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- The page against a stand-in for Maschine and the real server: lua page.lua <drop folder> <scratch folder>
+local DROP, SCRATCH = arg[1], arg[2]
+local W = {} W.__index = function(_, k) return rawget(W, k) or function() end end
+function W:setText(t) self.text = t end function W:setVisible(v) self.visible = v end
+function W:setSelected(v) self.selected = v end function W:setAttribute(_, v) self.look = v end
+local function w() return setmetatable({ visible = true }, W) end
+local N = {}
+local SAMPLER, HOST = 3, 7
+-- Reading what is not there is an error, and so is using what was removed
+local function object(o) return setmetatable(o, { __index = function(_, k) error("no "..tostring(k), 2) end }) end
+local function vector(list) return object{ size = function() return #list end, at = function(_, i) assert(i < #list) return list[i + 1] end,
+    getFocusObject = function() return list.focus end, calcIndex = function(_, x) for i, y in ipairs(list) do if x == y then return i - 1 end end end } end
+local function slot(name, id) return object{ name = name, getModule = function() return object{ getInfo = function() return object{ getId = function() return id end } end } end } end
+local function sound(name, slots, zones)
+    local s = { name = name, slots = slots, zones = zones or {} }
+    s.getChain = function() return object{ getSlots = function() return vector(s.slots) end } end
+    s.getDisplayName = function() return s.name end
+    return object(s)
+end
+local pads = { sound("Kick", { slot("Sampler", SAMPLER), slot("Nightjar Send", HOST) }, { "old 1", "old 2" }),
+               sound("Empty", {}), sound("Synth", { slot("Massive", HOST) }), sound("In", { slot("Nightjar Receive", HOST) }),
+               sound("Sent", { slot("Nightjar Send", HOST) }) }
+local focus, played, mcp, pathWorks = 0, nil, false, true
+NPOS = 4294967295 App = {}
+local function sampler(s) return s.slots[1] and s.slots[1].name == "Sampler" and object{ getZones = function() return vector(s.zones) end } or nil end
+NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1 },
+    UTILS = { Symbol = function(x) return x end, Path = function(t) if not pathWorks then error("no constructor") end return { text = t } end,
+        NativeOSHelpers = { mdnsHostName = function() return "maschine-plus.local" end, isEnhancementEnabled = function(_, id) assert(id == "mcp-server") return true, mcp end } },
+    GUI = { insertLabel = function(_, n) local l = w() N[n:gsub("NightjarDrop", "")] = l return l end, enableCropModeForLabel = function() end },
+    DATA = { ModuleInfo = { ID_SAMPLER = SAMPLER }, Group = { getLabel = function(i) return string.char(65 + i).."1" end },
+        SlotAlgorithms = { getDisplayName = function(s) return s.name end },
+        StateHelper = { getFocusGroupIndex = function() return 0 end, getFocusSoundIndex = function() return focus end,
+            getFocusSound = function() return pads[focus + 1] end, getFocusSampler = function(_, s) return sampler(s) end },
+        ChainAccess = { setFocusSlot = function() end },
+        SamplerAccess = { loadIntoNewZone = function(_, path) local s = pads[focus + 1] if not sampler(s) then table.insert(s.slots, 1, slot("Sampler", SAMPLER)) end s.zones[#s.zones + 1] = path.text s.zones.focus = path.text end,
+            removeZone = function(_, _, zone) local z = pads[focus + 1].zones for i, x in ipairs(z) do if x == zone then table.remove(z, i) return end end error("no such zone") end },
+        SamplePrehearAccess = { isFocusedZonePlaying = function() return false end, stop = function() end, playSample = function(_, p) played = p.text end } } }
+NHLController = { setEncoderMode = function() end, setPadMode = function() end }
+package.preload["Scripts/Shared/Helpers/classy"] = function() return function(_, base) local c = {} c.__index = c return setmetatable(c, { __index = base, __call = function(_, ...) local o = setmetatable({}, c) o:__init(...) return o end }) end end
+for _, m in ipairs{ "Pages/PageMaschine", "Components/ScreenMaschine", "Helpers/MaschineHelper", "Helpers/LedHelper" } do package.preload["Scripts/Shared/"..m] = function() return true end end
+PageMaschine = { __init = function(s, _, c) s.Controller = c end, onShow = function() end, updateParameters = function() end }
+ScreenMaschine = function() local s = { ScreenLeft = w(), ScreenRight = w(), ScreenButton = {}, addScreenButtonBar = function() end } for i = 1, 8 do s.ScreenButton[i] = w() end return s end
+
+-- The page's own text with this computer's folders
+local text = assert(io.open(DROP.."/NightjarDropPage.lua")):read("a")
+local function set(name, value) local n text, n = text:gsub("\nlocal "..name.." = [^\n]*", function() return "\nlocal "..name.." = "..value end) assert(n == 1, name) end
+set("MOD", string.format("%q", SCRATCH.."/nightjar-drop/")) set("SAMPLES", string.format("%q", SCRATCH.."/samples"))
+set("STATE", string.format("%q", SCRATCH.."/state/")) set("START_LOG", string.format("%q", SCRATCH.."/start.txt")) set("PORT", "3931")
+assert(load(text, "@NightjarDropPage.lua"))()
+local log = {} NightjarDropPage.trace = function(t) log[#log + 1] = t end
+local page = NightjarDropPage({ updateScreenButtonLEDs = function() end, CapacitiveList = { assignParametersToCaps = function() end } })
+local b = page.Screen.ScreenButton
+local function sleep(s) os.execute("sleep "..s) end
+local function tick(n) for _ = 1, (n or 1) * 5 do page:onControllerTimer() end assert(not page.Failed, table.concat(log, "\n")) end
+local function untilTrue(what, f) for _ = 1, 100 do tick() if f() then return end sleep(0.05) end error(what.."\n"..table.concat(log, "\n")) end
+local function press(i) page:onScreenButton(i, true) page:onScreenButton(i, false) tick() end
+local function post(name, tags) return assert(os.execute("curl -sf --noproxy '*' -o /dev/null --data-binary @"..SCRATCH.."/tone.wav 'http://127.0.0.1:3931/api/samples?name="..name.."&from=Ana&tags="..tags.."'")) end
+
+page:onShow(true) tick()
+assert(b[1].text == "OPEN" and b[8].text == "" and N.Quiet.text == "The doors are closed" and not N.Row1.visible and not N.Title.visible)
+press(1) assert(b[1].text == "OPENING")
+untilTrue("open", function() return b[1].text == "CLOSE" end) assert(b[1].selected and N.Address.text:find("^maschine%-plus.local:3931"))
+post("One", "vocal,loud") post("Two", "vocal") post("Three", "clap")
+untilTrue("three", function() return N.Name3.visible end)
+assert(N.Name1.text == "One" and N.Row1.look == "on" and N.Row2.look == "off" and N.Title.text == "One" and N.Tags.text == "vocal, loud" and N.By.text:find("from Ana, 0%.5 s"))
+assert(N.Cloud.text == "vocal 2   clap 1   loud 1" and N.Pad.text == "to A1 : 1  Kick" and b[8].text == "LOAD" and b[5].text == "LISTEN")
+press(5) assert(played:find("One.wav$"))
+-- picking: the wheel stops at both ends, the knob in small turns, tags filter
+page:onWheel(1) assert(N.Title.text == "Two") page:onWheel(-1) page:onWheel(-1) assert(N.Title.text == "One")
+for _ = 1, 5 do page:onScreenEncoder(1, 0.01) end assert(N.Title.text == "Two") page:onWheel(-1)
+page:onScreenEncoder(3, 0.05) assert(b[3].text == "VOCAL" and not N.Name3.visible) page:onScreenEncoder(3, 0.05) assert(b[3].text == "CLAP" and N.Title.text == "Three")
+press(3) assert(b[3].text == "ALL TAGS" and N.Name3.visible) page:onWheel(-1) page:onWheel(-1)
+-- a Sampler with two old zones and a Send: only the new zone stays, and the Send
+press(8) untilTrue("loaded", function() return N.Title.text ~= "One" end) assert(N.Message.text == "Loaded on A1 : 1")
+local kick = pads[1] assert(#kick.zones == 1 and kick.zones[1]:find("One.wav$") and #kick.slots == 2 and kick.slots[2].name == "Nightjar Send")
+-- pads that hold something else are left alone, playing them never loads
+focus = 2 tick(60) assert(b[8].text == "" and N.Message.text == "This pad holds Massive") page:pressLoad() assert(not page.Load)
+focus = 3 tick(60) assert(b[8].text == "" and N.Message.text == "This pad has a Nightjar Receive")
+-- a pad with only a Send, and one that is empty
+focus = 4 tick() press(8) untilTrue("second", function() return not N.Name2.visible end) assert(#pads[5].slots == 2 and #pads[5].zones == 1)
+-- SKIP takes it off the list; the file is kept apart
+press(6) untilTrue("skipped", function() return N.Quiet.visible end) assert(N.Quiet.text == "Waiting for sounds")
+assert(io.popen("ls "..SCRATCH.."/samples/*/Skipped"):read("a"):find("Three.wav")) assert(N.Cloud.text == "vocal 2   loud 1")
+-- without a way to make a path: it says what it needs, or asks the server, whose MCP server is not there
+pathWorks, NightjarDropPage.PathWorks = false, nil post("Four", "") focus = 1 untilTrue("four", function() return N.Title.text == "Four" end)
+page:pressLoad() tick() assert(N.Message.text:find("needs MCP Server") and N.Title.text == "Four" and b[5].text == "")
+tick(60) mcp = true tick() assert(N.Address.look == "bad") press(8) untilTrue("answer", function() return (N.Message.text or ""):find("MCP Server is off") end) assert(N.Title.text == "Four")
+-- the page after a RELOAD finds the server again; closed doors refuse
+local shown = N N = {} local again = NightjarDropPage(page.Controller) N = shown again:onShow(true) assert(again.Queue.Open and #again.Queue.Items == 1)
+press(1) untilTrue("closed", function() return b[1].text == "OPEN" end)
+assert(not os.execute("curl -sf --noproxy '*' -o /dev/null --data-binary @"..SCRATCH.."/tone.wav http://127.0.0.1:3931/api/samples"))
+io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close()
+untilTrue("ended", function() return page.Queue == nil end) assert(N.Quiet.text == "The doors are closed" and not N.Title.visible)
+print("page: all good")

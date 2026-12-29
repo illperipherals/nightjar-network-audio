@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+:root {
+  --night: #0f0f20; --dusk: #1b1838; --raised: #252148; --line: #3d3768;
+  --text: #ece9f7; --soft: #b7b1d6; --sun: #ffb84d; --rose: #ff7f8f; --blue: #5cc8f5; --good: #86e29b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--text); font: 17px/1.45 system-ui, sans-serif; }
+header, main { max-width: 560px; margin: 0 auto; padding: 0 20px; }
+header { display: flex; align-items: center; gap: 16px; padding-top: 18px; }
+header img { width: 92px; height: auto; }
+h1 { font-size: 23px; line-height: 1.2; margin: 0 0 4px; text-wrap: balance; }
+h2 { font-size: 17px; margin: 22px 0 6px; }
+.doors { margin: 0; color: var(--rose); }
+.doors.open { color: var(--good); }
+.soft { color: var(--soft); font-weight: 400; }
+.small { font-size: 14px; }
+form { padding: 18px 0 40px; }
+form > label:not(.pick) { display: block; font-weight: 600; margin: 16px 0 5px; }
+input:not([type=file]) { width: 100%; min-width: 0; font: inherit; color: var(--text); background: var(--dusk); border: 1px solid var(--line);
+  border-radius: 9px; padding: 11px 13px; }
+input::placeholder { color: #8982ab; }
+.away { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 20px; border: 2px dashed var(--line);
+  border-radius: 12px; background: var(--dusk); cursor: pointer; text-align: center; }
+.pick strong { color: var(--sun); font-size: 19px; }
+.pick span { color: var(--soft); font-size: 15px; }
+.away:focus-visible + .pick, :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+canvas { display: block; width: 100%; height: 56px; margin-top: 12px; }
+.row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+label + .row { margin-top: 0; }
+button { font: inherit; font-weight: 600; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 9px;
+  padding: 10px 17px; cursor: pointer; }
+.main { display: block; width: 100%; margin-top: 18px; padding: 14px; font-size: 19px; background: var(--sun); border-color: var(--sun); color: #21130a; }
+.main:disabled { background: var(--dusk); border-color: var(--line); color: #8982ab; cursor: default; }
+.chosen { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.chosen button { background: var(--sun); border-color: var(--sun); color: #21130a; padding: 7px 13px; }
+.message { background: var(--dusk); border-radius: 9px; padding: 11px 14px; margin: 18px 0 0; overflow-wrap: anywhere; }
+.message.good { background: #17352b; }
+.message.bad { background: #45202f; }
+.cloud { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; }
+.cloud p { margin: 6px 0; }
+/* A tag's weight goes from 0 to 1: its size, and its colour from the night's blue over purple to the sunset */
+.cloud > :not(p) { font-weight: 600; line-height: 1.25; border: 0; background: none; padding: 5px 3px; border-radius: 6px; overflow-wrap: anywhere;
+  font-size: calc(17px + 23px * var(--weight, 0)); color: color-mix(in oklch longer hue, var(--sun) calc(100% * var(--weight, 0)), var(--blue));
+  transition: font-size .6s, color .6s; }
+.cloud > [aria-pressed=true] { background: var(--sun); color: #21130a; padding: 5px 10px; transition: none; }
+.big { height: 100vh; display: flex; flex-direction: column; background: linear-gradient(#0f0f20 35%, #3b1c4d 80%, #96405f); }
+.big .cloud { flex: 1; align-content: center; gap: 1vh 3vw; padding: 4vh 5vw; overflow: hidden; }
+.big .cloud > :not(p) { font-size: calc(3.4vmin + 11vmin * var(--weight, 0)); }
+.big .cloud p { font-size: 5vmin; }
+.big footer { display: flex; justify-content: center; align-items: baseline; gap: 1.2vw; padding: 2.5vh; font-size: 4vmin; background: rgb(10 10 24 / .6); }
+.big .doors { color: var(--text); }
+.big strong { color: var(--sun); }
+@media (prefers-reduced-motion: reduce) { .cloud > * { transition: none !important; } }

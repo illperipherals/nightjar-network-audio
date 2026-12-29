@@ -1,0 +1,84 @@
+# Nightjar Drop
+
+People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
+
+> **Not tried on a Maschine+ yet.** The server, the web page and the queue are tested on a computer. Which way of loading a sample works on the device (see [What it needs](#what-it-needs)) is still open. Save your project before you try it.
+
+## What it needs
+
+- The [shared mod loader](https://github.com/illperipherals/maschine-mod-loader). Drop is one of its mods, like the network mixer.
+- A Wi-Fi network that the Maschine+ and the phones are both on. Use a router of your own rather than the venue's network, which often keeps phones from reaching other devices. It needs no internet.
+- A way to load the sample, which Drop picks itself:
+  1. **Directly**, by Maschine's own script. Nothing to set up.
+  2. **Through MCP Server**, if the first doesn't work. You switch it on under SETTINGS > SYSTEM > ADVANCED.
+
+> **MCP Server lets everyone on the network control your Maschine+**, without a password. Don't use the second way with an audience on the same network. The page shows a red line while it is on.
+
+## Install
+
+There is no download yet, and the web installer doesn't know Drop. By hand, into the folder `Native Instruments/Maschine Resources/Custom/3.7.3` on the card:
+
+1. Copy `mod.lua`, `NightjarDropPage.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
+2. Copy `style.txt` to `stylesheets/Maschine/HW/MaschineMH1071/Mods/nightjar-drop.txt`, and the pictures to `pictures/Maschine/HW/MH1071/Mods/nightjar-drop`.
+3. Add `"nightjar-drop",` to `Scripts/Mods/enabled.lua`, and the stylesheet to the list at the top of `ExpandYourSoundPage.txt`, like those of the other mods there.
+4. Press RELOAD on the Maschine+.
+
+The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't install Drop as it is.
+
+## On the Maschine+
+
+**SHIFT + SAMPLE** opens the page and closes it again. Uploads go on while it is closed.
+
+![Drawing of the page: five waiting sounds with their tags on the left; the picked one, its tags, the pad and the address on the right](images/drop-page.png)
+
+*A drawing, not a photo.*
+
+| Control | What it does |
+|---|---|
+| OPEN / CLOSE | Lets people send sounds, or stops them. Closed after every start |
+| 4-D encoder or knob 1 | Picks a sound |
+| Knob 3 | Shows only the sounds with one tag. The button above says which; press it for all tags |
+| Pads | Pick the pad, and play as always. A press never loads anything |
+| LISTEN | Plays the sound before you load it. It is heard wherever Maschine plays its browser previews, so check that this isn't the main output. Only with the first way of loading |
+| SKIP | Takes the sound off the list |
+| LOAD | Puts the sound on the pad, and the next one is picked |
+
+## With Nightjar Send and Receive
+
+- **Send stays.** LOAD changes only the Sampler of a pad. Its Nightjar Send and its effects stay, so a new sound goes straight on to Live on the same channel.
+- **Receive is left alone.** LOAD refuses a pad with a Nightjar Receive, and one with an instrument other than the Sampler.
+- **An older sample is replaced.** UNDO should bring it back.
+
+## For the audience
+
+The address is at the bottom of the page, such as `maschine-plus.local:3030`. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router and make a QR code of that one: `http://192.168.8.50:3030`, for example.
+
+<img src="images/drop-guest.png" width="300" alt="The web page on a phone: choose a sound, name it, add tags, and a tag cloud below">
+
+People choose a sound or a video, give it a name and up to five tags, and send it. The phone cuts silence off both ends, makes quiet sounds louder and keeps the first 30 seconds. The **tag cloud** shows what others used and updates itself every few seconds. Tapping a tag adds it.
+
+`/cloud` at the same address is the tag cloud for a big screen, with the address below it.
+
+**Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press OPEN or CLOSE. The names of sounds are not filtered, but only you see them.
+
+## Limits
+
+30 seconds and 12 MB a sound, 5 waiting sounds for each phone, 64 in all. Uploads stop when the card has less than 200 MB free.
+
+Every sound is saved on the card in `Native Instruments/Nightjar Drop/<date>`, skipped ones in `Skipped` below that. They stay there until you delete them, and a project that uses one needs it there. The list itself is empty after a restart.
+
+There is no password and no encryption: everyone on the network can send while it is open. Your audience needs to know that their sounds may be played and recorded; the page says so.
+
+## Send from a program
+
+The web page uses this address, and anything else can too:
+
+```sh
+curl --data-binary @door.wav "http://maschine-plus.local:3030/api/samples?name=Door&from=Ana&tags=door,loud"
+```
+
+The body is a WAV file: mono or stereo, 16 or 24 bit or 32 bit float, 8 to 96 kHz. `name`, `from` and `tags` are optional. The answer is JSON: `id`, `name`, `tags` and `seconds`, or `error` with a sentence that says why. `GET /api/state` tells whether uploads are open, how many sounds wait, and the tags with their counts.
+
+## If something isn't right
+
+`Scripts/Mods/loader-log.txt` on the card has lines that start with `drop`, among them which way of loading was used. The server's own log is lost when the device is switched off.
