@@ -3,7 +3,7 @@
 You are reading a self-contained description of a working C++20 project. Use it to understand the design before you read or change code. Where this brief and the code disagree, the code is right.
 
 - **Source:** https://github.com/illperipherals/nightjar-network-audio (public), version 0.8.0 (scripts; the plug-ins are still 0.7.0), a prototype, December 2026
-- **Licence:** plug-ins GPL-2.0-or-later (they contain Ableton Link); `panel/` Apache-2.0; logos excluded (`NOTICE.md`)
+- **Licence:** plug-ins GPL-2.0-or-later (they contain Ableton Link); `panel/`, `drop/`, `live/` and `installer/` Apache-2.0; logos excluded (`NOTICE.md`)
 
 Statements are marked **[code]** (read from the source), **[measured]** (seen on real hardware, one device and one network) or **[inferred]** where that matters.
 
@@ -62,6 +62,9 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 | `patches/link-5.0b4.patch` | Seven local fixes to Ableton Link; unit tests for six, a stress test for the other |
 | `patches/ni-examples.patch` | Adds both plug-ins to NI's example build, and `setNormalized()` |
 | `panel/` | Front panels for the displays: Lua page, pictures, overlay generator |
+| `panel/mixer/` | The network mixer, a mod for the shared mod loader (section 8) |
+| `drop/` | Nightjar Drop, another such mod: samples from phones to pads (section 8). Shares no code with the plug-ins |
+| `installer/` | Web installer: a static page that writes to the SD card, and `build.py`, which makes it for a release |
 | `probe/main.cpp` | Command-line Link Audio peer: list, send, record with timing statistics |
 | `scripts/`, `tests/mac/` | Fetch, build, test; headers that keep Mac tests away from real Link sessions |
 
@@ -176,6 +179,14 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 
 The network mixer in `panel/mixer/` is separate: a mod for the shared mod loader. Its `SendGroup.lua` puts a Send on every sound of a Group with `NI.DATA.PluginHelper.createPluginModule`, the call that Maschine's own plug-in page uses, one sound at a time from the controller timer, and picks Sound Name by turning it until the text fits. The exact name of the sound goes through a file, `Native Instruments/Nightjar Sound Name.txt`: the script writes it just before it adds a Send, the Send reads it in `initialize()` and shows it in place of one step of Sound Name (`SoundName.h`), and the script takes it away. The Send keeps the name after the parameters in its state. Its list of names must equal `kSoundNames`; `panel/test/sendgroup.lua` checks that.
 
+**Nightjar Drop** in `drop/` is such a mod too, and a pre-release (`docs/DROP.md`). It is no plug-in and uses no Link.
+
+- `NightjarDropPage.lua` is the page on the displays. It starts `server.py`, a separate Python process with only the standard library, on port 3030. The two talk through files in `/tmp`; the server never calls into Maschine, except through MCP Server as a second way to load.
+- The server takes WAV files, checks them, and saves them on the card. It answers HTTP and HTTPS at the same port, because browsers give a page the microphone only over HTTPS. It makes its own certificate, or uses the owner's.
+- `web/` is the page for phones. Recording, trimming and levelling happen there (`sound.js`), so the server gets a finished WAV.
+- LOAD hands the file to the pad's Sampler through Maschine's own file browser (`FindPath.lua`) and leaves the other modules of the sound alone.
+- Playing a file for a pre-listen through Maschine's scripts crashed it **[measured once]**, so there is no such button.
+
 `panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`NightjarPanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.
 
 - Panels are found by the plug-in's **display name** in lower case without spaces (`nightjarsend`, `nightjarreceive`). Renaming a plug-in breaks its panel.
@@ -200,6 +211,7 @@ Known and not fixed: joining sometimes takes about 5 seconds. Three or more peer
 - `scripts/setup.sh` fetches and patches the sources. `scripts/build.sh` cross-compiles in a Docker image made from NI's SDK and runs the VST3 validator (47 of 47 for each). Output: `dist/*.vst3`.
 - `scripts/test-mac.sh [playout catching counts watch names feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
 - `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
+- `drop/test/run.sh` tests Nightjar Drop: the server, the phone page's audio code, and the Lua page against the real server. `node installer/test/run.mjs <mod loader>` tests the installer. Both run on Linux with every pull request.
 - `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
 
 Both plug-ins log one line a second to stderr, which lands in the device's `maschine` journal. Useful fields: Send `committed`, `idle`, `resets`, `worst_us`; Receive `lost`, `late`, `reordered`, `recovered`, `missed`, `leftout_ms`, `rejected`, `dropouts`, `seeks`, `reconnects`, `peer_resets`, `minfill_ms`, `suggest`, `worst_us`.
@@ -232,7 +244,6 @@ Tested with one Maschine+ and Live 12 Lite 12.4.17 on one Mac, almost always ove
 ## 13. Open design questions
 
 - **One Link peer for all Receives** would mean fewer threads and devices. Recovery currently replaces the whole peer, so it would need a way that doesn't disturb the other Receives.
-- **An easy panel installer**, without publishing NI's files.
 - **The occasional 5-second join**, inside Link's own retry.
 
 ## 14. Suggested reading order

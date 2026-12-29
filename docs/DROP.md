@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **First tries only.** On one Maschine+, it received sounds from the network and loaded them on pads without MCP Server. It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.7.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -15,7 +15,7 @@ You don't need MCP Server. Drop finds the file through Maschine's own file brows
 
 ## Install
 
-The [web installer](https://illperipherals.github.io/nightjar-network-audio/) has Drop as a pre-release. Tick it there; it is never installed without that. Removing it leaves the sounds that people sent.
+The [web installer](https://illperipherals.github.io/nightjar-network-audio/) has Drop as a pre-release. Tick it there; it is never installed without that. Then press RELOAD on the Maschine+ (Settings > SYSTEM > ADVANCED > Custom Resources). The same page updates and removes it. Removing it leaves the sounds that people sent.
 
 By hand, into the folder `Native Instruments/Maschine Resources/Custom/3.7.3` on the card:
 
@@ -58,15 +58,17 @@ The address is at the bottom of the page, such as `maschine-plus.local:3030`. Ty
 
 The page is made for a dark, loud room: black, with big buttons, and everything that happens can be seen. People tap the sun to record with the microphone, or pick a sound file. Then they tap up to five tags and send. A name is optional. The phone trims both ends, brings the loudest point to -1 dB (by 18 dB at most) and keeps the first 30 seconds. It measures how loud the room is and trims to what stands out from it, so it also works where it is never silent. It says so under the waveform. Sounds sent from a program stay as they are. The **tag cloud** shows what others used and updates itself every few seconds.
 
-### Recording, and the phone's warning
+### The tag cloud
 
-Browsers give a page the microphone only over a secure connection (HTTPS), and nobody on the internet can vouch for a Maschine+ in a club. So the first tap on Record explains that the phone will warn that the connection is not private, and how to go on. Picking a file needs none of that. The connection is encrypted, but the phone can't check who is at the other end.
-
-**Without the warning:** you need a domain of your own. Get a certificate for a name in it, such as `drop.example.com`, and put it on the card in `Native Instruments/Nightjar Drop` as `certificate.pem` (with the whole chain) and `key.pem`. Let your router answer that name with the address of the Maschine+, and give people `https://drop.example.com:3030`. Never share `key.pem`. This has only been tried on a computer.
-
-`/cloud` at the same address is the tag cloud for a big screen, with the address below it.
+`/cloud` at the same address, such as `http://192.168.8.50:3030/cloud`, shows the cloud on a big screen, with the address below it.
 
 **Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press OPEN or CLOSE. The names of sounds are not filtered, but only you see them.
+
+### Recording, and the phone's warning
+
+Browsers give a page the microphone only over a secure connection (HTTPS), and nobody on the internet can vouch for a Maschine+ in a club. So the first tap on Record explains that the phone will warn that the connection is not private, and how to go on. Most phones ask only once. One phone has been past it so far. Picking a file needs none of that. The connection is encrypted, but the phone can't check who is at the other end.
+
+**Without the warning:** you need a domain of your own. Get a certificate for a name in it, such as `drop.example.com`, and put it on the card in `Native Instruments/Nightjar Drop` as `certificate.pem` (with the whole chain) and `key.pem`. Let your router answer that name with the address of the Maschine+, and give people `https://drop.example.com:3030`. Never share `key.pem`. This has only been tried on a computer.
 
 ## Limits
 
