@@ -37,13 +37,13 @@ NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, 
             removeZone = function(_, _, zone) local z = pads[focus + 1].zones for i, x in ipairs(z) do if x == zone then table.remove(z, i) return end end error("no such zone") end },
         SamplePrehearAccess = { isFocusedZonePlaying = function() return false end, stop = function() end, playSample = function(_, p) played = p.text end } } }
 -- Maschine's file browser, on this computer's files. A list that goes round, or one that stops at its ends
-local browser = { root = "/" }
+local browser = {}      -- without a root: "SD Card" alone, as on the device
 local function list(dir) local names = {} for name in io.popen("ls -Ap '"..dir.."' 2>/dev/null"):lines() do names[#names + 1] = name end browser.dir, browser.names, browser.at = dir, names, math.max(1, #names // 2) end
 function browser:setDirectoriesOnly(v) assert(v == false) end
-function browser:goToRoot() list(self.root) end
+function browser:goToRoot() if self.root then list(self.root) else self.dir, self.names, self.at = "", { "SD Card/" }, 1 end end
 function browser:canGoToSelectedItem() local n = self.names[self.at] return n ~= nil and n:sub(-1) == "/" end
 function browser:hasValidSelectedItem() local n = self.names[self.at] return n ~= nil and n:sub(-1) ~= "/" end
-function browser:goToSelectedItem() assert(self:canGoToSelectedItem()) list(self.dir..self.names[self.at]) end
+function browser:goToSelectedItem() assert(self:canGoToSelectedItem()) if self.dir == "" then list(SCRATCH.."/") else list(self.dir..self.names[self.at]) end end
 function browser:getSelectedItem() local n, dir = self.names[self.at], self.dir return object{ getName = function() return (n:gsub("/$", "")) end, getPath = function() return { text = dir..n } end } end
 function browser:selectPrevNextItem(next) assert(type(next) == "boolean") local at = self.at + (next and 1 or -1)
     if rounds then at = (at - 1) % #self.names + 1 end self.at = math.max(1, math.min(#self.names, at)) end
@@ -90,7 +90,7 @@ local kick = pads[1] assert(#kick.zones == 1 and kick.zones[1]:find("One.wav$") 
 focus = 2 tick(60) assert(b[8].text == "" and N.Message.text == "This pad holds Massive") page:pressLoad() assert(not page.Load)
 focus = 3 tick(60) assert(b[8].text == "" and N.Message.text == "This pad has a Nightjar Receive")
 -- a pad with only a Send, and one that is empty
-focus = 4 tick() rounds = true press(8) untilTrue("second", function() return not N.Name2.visible end) assert(#pads[5].slots == 2 and #pads[5].zones == 1)
+focus = 4 tick() rounds, browser.root = true, "/" press(8) untilTrue("second", function() return not N.Name2.visible end) assert(#pads[5].slots == 2 and #pads[5].zones == 1)
 -- SKIP takes it off the list; the file is kept apart
 press(6) untilTrue("skipped", function() return N.Quiet.visible end) assert(N.Quiet.text == "Waiting for sounds")
 assert(io.popen("ls "..SCRATCH.."/samples/*/Skipped"):read("a"):find("Three.wav")) assert(N.Cloud.text == "vocal 2   loud 1")
@@ -99,7 +99,7 @@ post("Four", "") focus = 1 untilTrue("four", function() return N.Title.text == "
 press(8) focus = 0 tick() assert(N.Message.text == "Not loaded: another pad was picked" and #pads[1].zones == 1 and N.Title.text == "Four") focus = 1
 -- a browser that doesn't show the card: it says so, or asks the server, whose MCP server is not there
 for _, goesRound in ipairs{ true, false } do rounds, browser.root = goesRound, DROP.."/" press(8)
-    untilTrue("no way", function() return (N.Message.text or ""):find("doesn't show the card") end) assert(N.Title.text == "Four" and #pads[2].zones == 0) tick(60) end
+    untilTrue("no way", function() return (N.Message.text or ""):find("^No the card in ") end) assert(N.Title.text == "Four" and #pads[2].zones == 0) tick(60) end
 browser.goToRoot = function() error("gone") end press(8) tick() assert(N.Message.text == "Maschine's browser can't be used")
 tick(60) mcp = true tick() assert(N.Address.look == "bad" and N.Address.text:find("^maschine%-plus.local:3931") and N.Message.text:find("guests can control")) press(8) untilTrue("answer", function() return (N.Message.text or ""):find("MCP Server is off") end) assert(N.Title.text == "Four")
 -- the page after a RELOAD finds the server again; closed doors refuse

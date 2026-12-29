@@ -9,6 +9,7 @@
 
 NightjarFindPath = { trace = function() end }
 
+local CARD = "SD Card"          -- the browser's root holds this one entry on a Maschine+, for the folder where the card is mounted
 local MOVES = 12                -- entries in one step
 local WAIT_STEPS = 10           -- for a folder to show its first entry
 local MAX_MOVES = 4000          -- in one folder
@@ -27,7 +28,7 @@ local function start(Controller, File)
 
     local Page = Controller:getPage(NI.HW.PAGE_FILE_BROWSER_DIALOG)
     local Browser = Page.ColumnFileBrowser
-    local Search = { Browser = Browser, Parts = {}, Seen = {} }
+    local Search = { Browser = Browser, Parts = {}, Seen = {}, Known = {} }
     for Part in string.gmatch(File, "[^/]+") do
         Search.Parts[#Search.Parts + 1] = Part
     end
@@ -37,8 +38,8 @@ local function start(Controller, File)
 
 end
 
--- The part that an entry stands for. The first folder may lie anywhere on the way: what the browser takes for its root
--- is not documented
+-- The part that an entry stands for. The first one may lie anywhere on the way: the browser shows the card by a name of
+-- its own, and not the folders above it
 local function match(Search, Name)
 
     local From, To = Search.At or 1, Search.At or #Search.Parts
@@ -54,8 +55,9 @@ end
 local function enter(Search, Index)
 
     Search.Browser:goToSelectedItem()
-    Search.At = Index + 1
-    Search.First, Search.Last, Search.Down, Search.Waited, Search.Moves, Search.Seen = nil, nil, nil, nil, nil, {}
+    Search.At = Index and Index + 1
+    Search.First, Search.Last, Search.Down, Search.Waited, Search.Moves = nil, nil, nil, nil, nil
+    Search.Seen, Search.Known = {}, {}
 
 end
 
@@ -63,7 +65,7 @@ local function fail(Search)
 
     local Where = Search.At and Search.Parts[Search.At] or "the card"
     NightjarFindPath.trace("  file browser: no "..Where.." among "..table.concat(Search.Seen, ", "))
-    return true, nil, "Maschine's browser doesn't show "..Where
+    return true, nil, "No "..Where.." in "..(#Search.Seen > 0 and table.concat(Search.Seen, ", ") or "an empty list")
 
 end
 
@@ -82,7 +84,8 @@ local function step(Search)
         local Index = match(Search, Name)
         if Index == #Search.Parts then
             return true, Browser:getSelectedItem():getPath()
-        elseif Index and Browser:canGoToSelectedItem() then
+        elseif (Index or Name == CARD and not Search.OnCard) and Browser:canGoToSelectedItem() then
+            Search.OnCard = true
             enter(Search, Index)
             return false
         end
@@ -94,7 +97,8 @@ local function step(Search)
             return fail(Search)
         else
             Search.First, Search.Last = Search.First or Name, Name
-            if #Search.Seen < 30 then
+            if #Search.Seen < 30 and not Search.Known[Name] then
+                Search.Known[Name] = true
                 Search.Seen[#Search.Seen + 1] = Name
             end
         end
