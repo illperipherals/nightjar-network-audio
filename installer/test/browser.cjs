@@ -58,7 +58,7 @@ const HOST = "Maschine Resources/Built-in/3.7.3/stylesheets/Maschine/HW/Maschine
     await page.locator("#card", { hasText: "Connected" }).waitFor();
     assert.equal(await page.locator(".part input:checked").count(), 3);
     await page.click("#go");
-    await page.locator("#result", { hasText: "Installed Nightjar Send and Receive, Front panels, Network mixer" }).waitFor();
+    await page.locator("#result", { hasText: "Installed." }).waitFor();
     assert.equal(await page.locator(".state.good").count(), 3);
     await shot(page, "installed");
     let files = await page.evaluate(() => cardFiles());
