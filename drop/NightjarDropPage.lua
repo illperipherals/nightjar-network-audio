@@ -24,7 +24,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.7"           -- as in server.py
+local VERSION = "0.7.1"         -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"

@@ -56,6 +56,7 @@ for name, path in {"nightjar-logo.png": "panel/nightjar-logo.png", "mixer.png": 
     (out / "images").mkdir(exist_ok=True)
     shutil.copy(source / path, out / "images" / name)
 shutil.copy(here.parent / "docs/images/drop-page.png", out / "images/drop.png")
+shutil.copy(here.parent / "drop/web/bird.png", out / "images/bird.png")
 (out / "data").mkdir()
 (out / "licences").mkdir()
 
