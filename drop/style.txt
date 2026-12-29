@@ -102,6 +102,19 @@ Label.NightjarDropPad
 }
 Label.NightjarDropPad[look=off] { foreground-color: rgb(140, 134, 164); }
 
+Label.NightjarDropChip
+{
+    width: 112;
+    height: 30;
+    font-name: $fontPragmatica;
+    font-size: 15;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    background-color: rgb(37, 33, 72);
+    foreground-color: rgb(150, 232, 255);
+}
+Label.NightjarDropChip[look=on] { background-color: rgb(255, 184, 77); foreground-color: $colorBlack; }
+
 Label.NightjarDropAddress
 {
     width: 448;

@@ -5,7 +5,7 @@
 -- server.py receives them. A script has no sockets, so the two talk through files in STATE: the server writes
 -- queue.tsv, this page writes cmd-<number>. The page starts the server when the doors are opened for the first time.
 --
--- The 4-D encoder or knob 1 picks a sample, knob 3 a tag, a pad is picked as always by playing it, and LOAD puts the sample
+-- The 4-D encoder or a knob on the left picks a sample, one on the right a tag, a pad is picked as always by playing it, and LOAD puts the sample
 -- there. A pad is never filled by its press alone: the pads can be played while the page is open.
 --
 -- What is on the pad stays apart from its sample: Nightjar Send and other effects. A pad with a Nightjar Receive or
@@ -24,7 +24,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.6.1"           -- as in server.py
+local VERSION = "0.7"           -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -43,6 +43,7 @@ local KNOB_STEP = 0.04          -- of a turn, for one sample or tag
 
 local ROWS = 6
 local ROW_HEIGHT = 38
+local CHIPS = 4                 -- tags on the right display, each above a knob
 local HEAD_HEIGHT = 35          -- Maschine's row of buttons
 local ATTR_LOOK = NI.UTILS.Symbol("look")
 
@@ -206,7 +207,8 @@ function NightjarDropPage:__init(Controller)
     self.Selected = nil         -- the id of a sample
     self.Position = 1           -- and where it was, for when it goes
     self.Tag = nil              -- only samples with this tag
-    self.Turned = { 0, 0, 0 }
+    self.Turned = { 0, 0 }      -- what the knobs on the left and on the right have turned since the last step
+    self.FirstTag = 0           -- the tag on the first chip, 0 for all of them
     self.Buttons = {}
 
     self:setupScreen()
@@ -249,7 +251,9 @@ function NightjarDropPage:setupScreen()
     insert(Right, "Tags", "Tags", 16, 68, true)
     insert(Right, "Pad", "Pad", 16, 104, true)
     insert(Right, "Message", "Text", 16, 134, true)
-    insert(Right, "Cloud", "Text", 16, 172, true)
+    for Chip = 1, CHIPS do
+        insert(Right, "Chip"..Chip, "Chip", (Chip - 1) * 120 + 4, 167, true)
+    end
     insert(Right, "Address", "Address", 16, 202, true)
 
 end
@@ -335,7 +339,7 @@ function NightjarDropPage:move(Steps)
 
 end
 
--- The tags of the samples that wait, most used first. The cloud also counts those that were loaded
+-- The tags of the samples that wait, most used first. The guests' cloud also counts those that were loaded
 function NightjarDropPage:getWaitingTags()
 
     local Tags, Counts = {}, {}
@@ -358,13 +362,36 @@ end
 function NightjarDropPage:moveTag(Steps)
 
     local Tags = self:getWaitingTags()
-    local At = 0                    -- all of them
+    self.Tag = Tags[math.max(0, math.min(#Tags, self:getTagIndex(Tags) + Steps))]
+
+end
+
+-- Where the picked tag is, 0 for all of them
+function NightjarDropPage:getTagIndex(Tags)
+
     for Index, Tag in ipairs(Tags) do
         if Tag == self.Tag then
-            At = Index
+            return Index
         end
     end
-    self.Tag = Tags[math.max(0, math.min(#Tags, At + Steps))]
+    return 0
+
+end
+
+-- The strip of tags. It scrolls so that the next tag is on it before it is picked
+function NightjarDropPage:refreshTags()
+
+    local Tags, Counts = self:getWaitingTags()
+    local At = self:getTagIndex(Tags)
+    local First = math.max(At - CHIPS + 2, math.min(At - 1, self.FirstTag))
+    First = math.max(0, math.min(#Tags - CHIPS + 1, First))
+    self.FirstTag = First
+    for Chip = 1, CHIPS do
+        local Index = First + Chip - 1
+        local Tag = Tags[Index]
+        local Text = Tag and Tag.." "..Counts[Tag] or Index == 0 and #Tags > 0 and "all "..#self.Queue.Items or nil
+        self:show("Chip"..Chip, Text, Index == At and "on" or "off")
+    end
 
 end
 
@@ -640,19 +667,7 @@ function NightjarDropPage:refresh()
     self:show("Message", self.Load and "Loading..." or self.Message or Item and Reason
         or Exposed and "MCP Server is on: guests can control this device" or nil)
 
-    local Top = {}
-    for _, Tag in ipairs(Queue and Queue.Tags or {}) do
-        Top[#Top + 1] = Tag
-    end
-    table.sort(Top, function(A, B)
-        if A.Count ~= B.Count then return A.Count > B.Count end
-        return A.Name < B.Name
-    end)
-    local Cloud = {}
-    for Place = 1, math.min(5, #Top) do
-        Cloud[Place] = Top[Place].Name.." "..Top[Place].Count
-    end
-    self:show("Cloud", #Cloud > 0 and table.concat(Cloud, "   ") or nil)
+    self:refreshTags()
     local Address = self.HostName ~= "" and self.HostName or Queue and Queue.Address or ""
     local Number = Queue and Queue.Address ~= "" and Queue.Address ~= Address and "  or  "..Queue.Address..":"..PORT or ""
     self:show("Address", Open and Address..":"..PORT..Number or nil, Exposed and "bad" or "good")
@@ -661,9 +676,9 @@ function NightjarDropPage:refresh()
     self.Buttons = {
         { Text = self.Starting and "OPENING" or Open and "CLOSE" or "OPEN", On = Open or false },
         { Text = "", On = false },
-        { Text = self.Tag and string.upper(self.Tag) or #self:getWaitingTags() > 0 and "ALL TAGS" or "", On = self.Tag ~= nil },
         { Text = "", On = false },
         { Text = "", On = false },
+        { Text = self.Tag and "ALL TAGS" or "", On = false },
         { Text = Item and not Busy and "SKIP" or "", On = false },
         { Text = "", On = false },
         { Text = Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", On = Busy },
@@ -753,7 +768,7 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
     self:guarded(function()
         if Index == 1 then
             self:pressDoors()
-        elseif Index == 3 then
+        elseif Index == 5 then
             self.Tag = nil
         elseif Index == 6 then
             send("skip", self.Selected)
@@ -767,15 +782,13 @@ end
 
 function NightjarDropPage:onScreenEncoder(Index, EncoderInc)
 
-    if Index ~= 1 and Index ~= 3 then
-        return
-    end
+    local Side = Index <= 4 and 1 or 2
     self:guarded(function()
-        local Turned = self.Turned[Index] + EncoderInc
+        local Turned = self.Turned[Side] + EncoderInc
         local Steps = Turned >= KNOB_STEP and math.floor(Turned / KNOB_STEP) or Turned <= -KNOB_STEP and math.ceil(Turned / KNOB_STEP) or 0
-        self.Turned[Index] = Turned - Steps * KNOB_STEP
+        self.Turned[Side] = Turned - Steps * KNOB_STEP
         if Steps ~= 0 then
-            if Index == 1 then self:move(Steps) else self:moveTag(Steps > 0 and 1 or -1) end
+            if Side == 1 then self:move(Steps) else self:moveTag(Steps) end
             self:refresh()
         end
     end)
