@@ -12,7 +12,7 @@ People in the room send sounds from their phones, and you put them on your pads.
   1. **Directly**, by Maschine's own script. Nothing to set up.
   2. **Through MCP Server**, if the first doesn't work. You switch it on under SETTINGS > SYSTEM > ADVANCED.
 
-> **MCP Server lets everyone on the network control your Maschine+**, without a password. Don't use the second way with an audience on the same network. The page shows a red line while it is on.
+> **MCP Server lets everyone on the network control your Maschine+**, without a password. Don't use the second way with an audience on the same network. While it is on, the page says so and shows the address in red.
 
 ## Install
 
@@ -51,7 +51,7 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 ## For the audience
 
-The address is at the bottom of the page, such as `maschine-plus.local:3030`. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router and make a QR code of that one: `http://192.168.8.50:3030`, for example.
+The address is at the bottom of the page, such as `maschine-plus.local:3030`. Type `http://` in front of it. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router and make a QR code of that one: `http://192.168.8.50:3030`, for example.
 
 <img src="images/drop-guest.png" width="300" alt="The web page on a phone: choose a sound, name it, add tags, and a tag cloud below">
 

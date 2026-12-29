@@ -593,7 +593,9 @@ function NightjarDropPage:refresh()
     self:show("Tags", Item and Item.Tags ~= "" and Item.Tags or nil)
     local _, _, Reason = lookAtPad()
     self:show("Pad", Item and Pad and "to "..Pad.Label.."  "..Pad.Name or nil, Reason and "off" or "on")
-    self:show("Message", self.Load and "Loading..." or self.Message or Item and Reason or nil)
+    local Exposed = Queue and Queue.Open and isMcpOn()
+    self:show("Message", self.Load and "Loading..." or self.Message or Item and Reason
+        or Exposed and "MCP Server is on: guests can control this device" or nil)
 
     local Top = {}
     for _, Tag in ipairs(Queue and Queue.Tags or {}) do
@@ -610,8 +612,7 @@ function NightjarDropPage:refresh()
     self:show("Cloud", #Cloud > 0 and table.concat(Cloud, "   ") or nil)
     local Address = self.HostName ~= "" and self.HostName or Queue and Queue.Address or ""
     local Number = Queue and Queue.Address ~= "" and Queue.Address ~= Address and "  or  "..Queue.Address..":"..PORT or ""
-    self:show("Address", Open and (isMcpOn() and "MCP Server is on: guests can control this device" or Address..":"..PORT..Number)
-        or nil, Open and isMcpOn() and "bad" or "good")
+    self:show("Address", Open and Address..":"..PORT..Number or nil, Exposed and "bad" or "good")
 
     local Busy = self.Load ~= nil
     self.Buttons = {

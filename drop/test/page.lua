@@ -85,7 +85,7 @@ assert(io.popen("ls "..SCRATCH.."/samples/*/Skipped"):read("a"):find("Three.wav"
 -- without a way to make a path: it says what it needs, or asks the server, whose MCP server is not there
 pathWorks, NightjarDropPage.PathWorks = false, nil post("Four", "") focus = 1 untilTrue("four", function() return N.Title.text == "Four" end)
 page:pressLoad() tick() assert(N.Message.text:find("needs MCP Server") and N.Title.text == "Four" and b[5].text == "")
-tick(60) mcp = true tick() assert(N.Address.look == "bad") press(8) untilTrue("answer", function() return (N.Message.text or ""):find("MCP Server is off") end) assert(N.Title.text == "Four")
+tick(60) mcp = true tick() assert(N.Address.look == "bad" and N.Address.text:find("^maschine%-plus.local:3931") and N.Message.text:find("guests can control")) press(8) untilTrue("answer", function() return (N.Message.text or ""):find("MCP Server is off") end) assert(N.Title.text == "Four")
 -- the page after a RELOAD finds the server again; closed doors refuse
 local shown = N N = {} local again = NightjarDropPage(page.Controller) N = shown again:onShow(true) assert(again.Queue.Open and #again.Queue.Items == 1)
 press(1) untilTrue("closed", function() return b[1].text == "OPEN" end)
