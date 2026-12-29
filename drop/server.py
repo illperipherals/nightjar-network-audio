@@ -12,6 +12,7 @@ Python's standard library only. Everything a guest sends is untrusted: names and
 PCM and written again as a new WAV file under a name made here.
 """
 import array
+import base64
 import collections
 import hashlib
 import http.client
@@ -20,6 +21,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shutil
 import socket
 import struct
@@ -29,7 +31,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.5"                     # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.6"                     # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -136,6 +138,7 @@ class Queue:
         self.address = get_address()
         self.items = []                 # oldest first; their status is "waiting" or "loaded"
         self.open = False
+        self.secure, self.secure_name = False, ""       # HTTPS, for the microphone of the phones
         self.number = 0
         self.revision = 0
         self.coming = collections.Counter()     # uploads that are being received, by guest
@@ -186,6 +189,7 @@ class Queue:
         with self.lock:
             return {"open": self.open, "waiting": len(self.waiting()), "sent": self.number,
                     "tags": [{"tag": tag, "count": count} for tag, count in self.cloud()],
+                    "secure": self.secure, "secure_name": self.secure_name,
                     "limits": {"seconds": MAX_SECONDS, "tags": MAX_TAGS, "tag": MAX_TAG, "name": MAX_NAME}}
 
     def reserve(self, guest):
@@ -365,6 +369,105 @@ class Mcp:
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# The secure connection. Browsers give a page the microphone only over HTTPS. Without a certificate from the performer, one
+# is made here: phones warn about it once, because nobody vouches for it. Python can't make certificates, so this does, with
+# the curve P-256. The key stays on the card.
+
+P = 2**256 - 2**224 + 2**192 + 2**96 - 1
+N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+G = (0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296,
+     0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5)
+
+
+def times(k, point=G):
+    """k times a point of the curve"""
+    def add(a, b):
+        if a is None or b is None:
+            return a or b
+        if a[0] == b[0]:
+            if (a[1] + b[1]) % P == 0:
+                return None
+            slope = 3 * (a[0] * a[0] - 1) * pow(2 * a[1], -1, P)
+        else:
+            slope = (b[1] - a[1]) * pow(b[0] - a[0], -1, P)
+        x = (slope * slope - a[0] - b[0]) % P
+        return x, (slope * (a[0] - x) - a[1]) % P
+    result = None
+    while k:
+        if k & 1:
+            result = add(result, point)
+        point, k = add(point, point), k >> 1
+    return result
+
+
+def make_certificate(names, addresses):
+    """A certificate for a year that signs itself, and its key, as PEM"""
+    def der(kind, *parts):
+        data = b"".join(parts)
+        size = len(data)
+        length = bytes([size]) if size < 128 else bytes([0x80 | (size.bit_length() + 7) // 8]) + size.to_bytes((size.bit_length() + 7) // 8, "big")
+        return bytes([kind]) + length + data
+
+    def number(value):
+        return der(2, value.to_bytes(value.bit_length() // 8 + 1, "big"))
+
+    def pem(kind, data):
+        return f"-----BEGIN {kind}-----\n{base64.encodebytes(data).decode()}-----END {kind}-----\n"
+
+    def when(seconds):
+        return der(0x17, time.strftime("%y%m%d%H%M%SZ", time.gmtime(seconds)).encode())
+
+    def extension(oid, value, critical=False):
+        return der(0x30, der(6, oid), der(1, b"\xff") if critical else b"", der(4, value))
+
+    curve = der(6, bytes.fromhex("2a8648ce3d030107"))
+    signed_with = der(0x30, der(6, bytes.fromhex("2a8648ce3d040302")))
+    key = secrets.randbelow(N - 1) + 1
+    public = der(3, b"\0\4" + b"".join(v.to_bytes(32, "big") for v in times(key)))
+    who = der(0x30, der(0x31, der(0x30, der(6, b"\x55\4\3"), der(0x0C, b"Nightjar Drop"))))
+    others = [der(0x82, name.encode("idna")) for name in names] + [der(0x87, socket.inet_aton(address)) for address in addresses]
+    body = der(0x30, der(0xA0, number(2)), number(secrets.randbits(120) + 1), signed_with, who,
+               der(0x30, when(time.time() - 86400), when(time.time() + 365 * 86400)), who,
+               der(0x30, der(0x30, der(6, bytes.fromhex("2a8648ce3d0201")), curve), public),
+               der(0xA3, der(0x30, extension(b"\x55\x1d\x13", der(0x30), True), extension(b"\x55\x1d\x11", der(0x30, *others)),
+                             extension(b"\x55\x1d\x25", der(0x30, der(6, bytes.fromhex("2b06010505070301")))))))
+    digest, r, s = int.from_bytes(hashlib.sha256(body).digest(), "big"), 0, 0
+    while not r or not s:
+        once = secrets.randbelow(N - 1) + 1
+        r = times(once)[0] % N
+        s = pow(once, -1, N) * (digest + r * key) % N
+    return (pem("EC PRIVATE KEY", der(0x30, number(1), der(4, key.to_bytes(32, "big")), der(0xA0, curve), der(0xA1, public)))
+            + pem("CERTIFICATE", der(0x30, body, signed_with, der(3, b"\0", der(0x30, number(r), number(s))))))
+
+
+def make_secure(samples, address, log):
+    """What wraps a connection, and the name in the performer's own certificate, if there is one. (None, "") without HTTPS"""
+    try:
+        import ssl
+        own, key = (os.path.join(samples, name) for name in ("certificate.pem", "key.pem"))
+        if os.path.exists(own):
+            try:
+                context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                context.load_cert_chain(own, key)
+                names = [name for kind, name in ssl._ssl._test_decode_cert(own).get("subjectAltName", ()) if kind == "DNS" and "*" not in name]
+                log(f"secure with certificate.pem, {names}")
+                return context, names[0] if names else ""
+            except Exception as error:
+                log(f"certificate.pem or key.pem doesn't work: {error!r}")
+        path = os.path.join(samples, "Made for phones.pem")
+        if not os.path.exists(path) or not -86400 < time.time() - os.path.getmtime(path) < 300 * 86400:
+            host = re.sub(r"[^a-z0-9-]", "", socket.gethostname().split(".")[0].lower()) or "maschine-plus"
+            write(path, make_certificate([host + ".local"], [address] if address else []).encode())
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(path)
+        log("secure with a certificate made here")
+        return context, ""
+    except Exception as error:
+        log(f"no secure connection: {error!r}")
+        return None, ""
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # The web
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -464,6 +567,7 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 64
     places = threading.BoundedSemaphore(MAX_AT_ONCE)
+    secure = None                       # both kinds come in at one port
 
     def process_request(self, request, address):
         self.places.acquire()
@@ -475,7 +579,13 @@ class Server(http.server.ThreadingHTTPServer):
 
     def process_request_thread(self, request, address):
         try:
+            if self.secure:
+                request.settimeout(10)
+                if request.recv(1, socket.MSG_PEEK) == b"\x16":        # how HTTPS starts
+                    request = self.secure.wrap_socket(request, server_side=True)
             super().process_request_thread(request, address)
+        except OSError:                 # also a phone that doesn't trust the certificate yet
+            self.shutdown_request(request)
         finally:
             self.places.release()
 
@@ -532,6 +642,9 @@ def main():
         if name.startswith(("cmd-", "answer-")):
             os.remove(os.path.join(state, name))
     queue = Handler.queue = Queue(samples, state)
+    os.makedirs(samples, exist_ok=True)
+    server.secure, queue.secure_name = make_secure(samples, queue.address, queue.log)
+    queue.secure = server.secure is not None
     write(os.path.join(state, "pid"), str(os.getpid()).encode())
     threading.Thread(target=server.serve_forever, daemon=True).start()
     running, looked = True, time.monotonic()

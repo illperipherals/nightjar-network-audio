@@ -3,7 +3,7 @@
 
 // How big a tag is, from 0 to 1, by how often it was used. By the root, so that one favourite doesn't flatten the rest
 export function weigh(count, most) {
-  return most <= 1 ? 0.35 : Math.sqrt((count - 1) / (most - 1));
+  return most <= 1 ? 0.35 : Math.sqrt(Math.max(0, count - 1) / (most - 1));
 }
 
 // Draws the tags into an element and keeps those that stay, so that they grow in place. onTag makes them buttons
@@ -24,7 +24,7 @@ export function drawCloud(element, tags, { onTag, chosen = [], empty = "" } = {}
       }
     }
     item.style.setProperty("--weight", weigh(count, most).toFixed(3));
-    item.title = count === 1 ? "1 sound" : `${count} sounds`;
+    if (count) item.title = count === 1 ? "1 sound" : `${count} sounds`;
     if (onTag) item.setAttribute("aria-pressed", String(chosen.includes(tag)));
     if (item === place) place = place.nextSibling;
     else element.insertBefore(item, place);

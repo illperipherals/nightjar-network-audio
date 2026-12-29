@@ -15,7 +15,9 @@ You don't need MCP Server. Drop finds the file through Maschine's own file brows
 
 ## Install
 
-There is no download yet, and the web installer doesn't know Drop. By hand, into the folder `Native Instruments/Maschine Resources/Custom/3.7.3` on the card:
+The [web installer](https://illperipherals.github.io/nightjar-network-audio/) has Drop as a pre-release. Tick it there; it is never installed without that. Removing it leaves the sounds that people sent.
+
+By hand, into the folder `Native Instruments/Maschine Resources/Custom/3.7.3` on the card:
 
 1. Copy `mod.lua`, `NightjarDropPage.lua`, `FindPath.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
 2. Copy `style.txt` to `stylesheets/Maschine/HW/MaschineMH1071/Mods/nightjar-drop.txt`, and the pictures to `pictures/Maschine/HW/MH1071/Mods/nightjar-drop`.
@@ -51,9 +53,15 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 The address is at the bottom of the page, such as `maschine-plus.local:3030`. Type `http://` in front of it. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router and make a QR code of that one: `http://192.168.8.50:3030`, for example.
 
-<img src="images/drop-guest.png" width="300" alt="The web page on a phone: choose a sound, name it, add tags, and a tag cloud below">
+![The page on a phone: a big sun to record, the recording with a glow, the sound with tags to tap, "Sent!", and the note about the phone's warning](images/drop-guest.png)
 
-People choose a sound or a video, give it a name and up to five tags, and send it. The phone cuts silence off both ends, makes quiet sounds louder and keeps the first 30 seconds. The **tag cloud** shows what others used and updates itself every few seconds. Tapping a tag adds it.
+The page is made for a dark, loud room: black, with big buttons, and everything that happens can be seen. People tap the sun to record with the microphone, or pick a sound file. Then they tap up to five tags and send. A name is optional. The phone cuts silence off both ends, makes quiet sounds louder and keeps the first 30 seconds. The **tag cloud** shows what others used and updates itself every few seconds.
+
+### Recording, and the phone's warning
+
+Browsers give a page the microphone only over a secure connection (HTTPS), and nobody on the internet can vouch for a Maschine+ in a club. So the first tap on Record explains that the phone will warn that the connection is not private, and how to go on. Picking a file needs none of that. The connection is encrypted, but the phone can't check who is at the other end.
+
+**Without the warning:** you need a domain of your own. Get a certificate for a name in it, such as `drop.example.com`, and put it on the card in `Native Instruments/Nightjar Drop` as `certificate.pem` (with the whole chain) and `key.pem`. Let your router answer that name with the address of the Maschine+, and give people `https://drop.example.com:3030`. Never share `key.pem`. This has only been tried on a computer.
 
 `/cloud` at the same address is the tag cloud for a big screen, with the address below it.
 
@@ -65,7 +73,7 @@ People choose a sound or a video, give it a name and up to five tags, and send i
 
 Every sound is saved on the card in `Native Instruments/Nightjar Drop/<date>`, skipped ones in `Skipped` below that. They stay there until you delete them, and a project that uses one needs it there. The list itself is empty after a restart.
 
-There is no password and no encryption: everyone on the network can send while it is open. Your audience needs to know that their sounds may be played and recorded; the page says so.
+There is no password: everyone on the network can send while it is open. Your audience needs to know that their sounds may be played and recorded; the page says so.
 
 ## Send from a program
 

@@ -4,6 +4,9 @@ import http.client
 import http.server
 import importlib.util
 import json
+import re
+import socket
+import ssl
 import os
 import struct
 import subprocess
@@ -134,6 +137,36 @@ class Running(unittest.TestCase):
             status, data, answer = self.ask("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(self.ask("GET", path, headers={"If-None-Match": answer.getheader("ETag")})[0], 304)
+
+    def test_secure(self):
+        """HTTPS at the same port, with a certificate made here and then with the performer's own"""
+        def ask(trusted, name=None):
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.load_verify_locations(trusted)
+            with socket.create_connection(("127.0.0.1", PORT), 10) as plain, context.wrap_socket(plain, server_hostname=name) as secure:
+                secure.sendall(b"GET /api/state HTTP/1.0\r\n\r\n")
+                return json.loads(b"".join(iter(lambda: secure.recv(9999), b"")).split(b"\r\n\r\n")[1])
+        made = self.samples / "Made for phones.pem"
+        host = socket.gethostname().split(".")[0].lower()
+        state = ask(made, host + ".local")
+        self.assertEqual((state["secure"], state["secure_name"]), (True, ""))
+        self.assertEqual(self.ask("GET", "/api/state")[1], state)               # and without it, still
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            ask(made, "elsewhere.example")
+        before = made.read_text()
+        for kind in ("key", "certificate"):
+            (self.samples / f"{kind}.pem").write_text("nonsense")
+        for own in (False, True):
+            if own:
+                key, certificate = re.findall(r"-----BEGIN.*?-----END[^\n]*\n", drop.make_certificate(["drop.example"], ["10.0.0.7"]), re.S)
+                (self.samples / "key.pem").write_text(key)
+                (self.samples / "certificate.pem").write_text(certificate)
+            self.server.kill()
+            self.server.wait()
+            self.start()
+            state = ask(self.samples / "certificate.pem", "drop.example") if own else ask(made, host + ".local")
+            self.assertEqual(state["secure_name"], "drop.example" if own else "")
+        self.assertEqual(made.read_text(), before)              # phones that know it aren't asked again
 
     def test_many_and_a_new_server(self):
         self.tell("open")

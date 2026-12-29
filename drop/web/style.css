@@ -7,40 +7,83 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--night); color: var(--text); font: 17px/1.45 system-ui, sans-serif; }
-header, main { max-width: 560px; margin: 0 auto; padding: 0 20px; }
-header { display: flex; align-items: center; gap: 16px; padding-top: 18px; }
-header img { width: 92px; height: auto; }
-h1 { font-size: 23px; line-height: 1.2; margin: 0 0 4px; text-wrap: balance; }
-h2 { font-size: 17px; margin: 22px 0 6px; }
-.doors { margin: 0; color: var(--rose); }
-.doors.open { color: var(--good); }
-.soft { color: var(--soft); font-weight: 400; }
-.small { font-size: 14px; }
-form { padding: 18px 0 40px; }
-form > label:not(.pick) { display: block; font-weight: 600; margin: 16px 0 5px; }
-input:not([type=file]) { width: 100%; min-width: 0; font: inherit; color: var(--text); background: var(--dusk); border: 1px solid var(--line);
-  border-radius: 9px; padding: 11px 13px; }
-input::placeholder { color: #8982ab; }
-.away { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 20px; border: 2px dashed var(--line);
-  border-radius: 12px; background: var(--dusk); cursor: pointer; text-align: center; }
-.pick strong { color: var(--sun); font-size: 19px; }
-.pick span { color: var(--soft); font-size: 15px; }
-.away:focus-visible + .pick, :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-canvas { display: block; width: 100%; height: 56px; margin-top: 12px; }
-.row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-label + .row { margin-top: 0; }
-button { font: inherit; font-weight: 600; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 9px;
-  padding: 10px 17px; cursor: pointer; }
-.main { display: block; width: 100%; margin-top: 18px; padding: 14px; font-size: 19px; background: var(--sun); border-color: var(--sun); color: #21130a; }
-.main:disabled { background: var(--dusk); border-color: var(--line); color: #8982ab; cursor: default; }
-.chosen { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
-.chosen button { background: var(--sun); border-color: var(--sun); color: #21130a; padding: 7px 13px; }
-.message { background: var(--dusk); border-radius: 9px; padding: 11px 14px; margin: 18px 0 0; overflow-wrap: anywhere; }
-.message.good { background: #17352b; }
-.message.bad { background: #45202f; }
+.soft { color: var(--soft); }
+.small { font-size: 15px; }
+.doors { margin: 0; }
 .cloud { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; }
 .cloud p { margin: 6px 0; }
+
+/* The guests' page is for a dark and loud room: black, so that the screen doesn't light up faces, little to read, big things
+   to touch, and every answer is something to see */
+.guest { --night: #000; --dusk: #15132b; font-size: 19px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
+.guest header, .guest main { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 20px; }
+.guest header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 14px; }
+.guest header img { width: 74px; height: auto; }
+.guest .doors { font-weight: 700; padding: 6px 15px; border-radius: 99px; background: #3a1720; color: #ffb3bc; }
+.guest .doors.open { background: #12331f; color: #a5f3b8; }
+.guest main { flex: 1; display: flex; flex-direction: column; }
+.guest section { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 8px 0 20px; }
+.guest section p { margin: 0; text-wrap: balance; }
+h1 { font-size: 32px; font-weight: 800; line-height: 1.1; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 18px 0 10px; }
+h1:focus, h2:focus { outline: 0; }
+.away { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* The sun of the logo is the button to record. Its stripes are gaps, so the black shows through */
+.sun { position: relative; display: grid; place-items: center; width: min(66vw, 36vh, 270px); aspect-ratio: 1; border-radius: 50%; cursor: pointer;
+  animation: breathe 3.2s ease-in-out infinite; }
+.sun::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(#ffc24d 20%, #ff9160 55%, #ff5f8a);
+  mask: linear-gradient(#000 0 62%, #0000 0 64%, #000 0 71%, #0000 0 74%, #000 0 80%, #0000 0 84%, #000 0 89%, #0000 0 94%, #000 0);
+  -webkit-mask: linear-gradient(#000 0 62%, #0000 0 64%, #000 0 71%, #0000 0 74%, #000 0 80%, #0000 0 84%, #000 0 89%, #0000 0 94%, #000 0); }
+button.sun, button.sun:active { background: none; border: 0; padding: 0; }
+.sun strong { position: relative; color: #1a0d05; font-size: 38px; font-weight: 800; letter-spacing: -.01em; margin-top: -12%; }
+.sun:active { transform: scale(.95); }
+/* While it records, the glow follows how loud it is: --level goes from 0 to 1 */
+.recording .sun { animation: none; box-shadow: 0 0 calc(20px + 90px * var(--level, 0)) calc(50px * var(--level, 0)) rgb(255 90 120 / .75); }
+.recording #hint { color: var(--text); font-size: 26px; font-weight: 800; }
+.recording #start :is(.wide, .small) { visibility: hidden; }
+#trust ul { list-style: none; margin: 8px 0; padding: 0; text-align: left; width: 100%; }
+#trust li { background: var(--dusk); border-radius: 16px; padding: 14px 18px; margin-bottom: 10px; }
+@keyframes breathe { 50% { box-shadow: 0 0 60px 6px rgb(255 112 120 / .5); } }
+.closed #start .sun { filter: grayscale(.7) brightness(.55); animation: none; }
+
+.away:focus-visible + label, :focus-visible { outline: 4px solid var(--blue); outline-offset: 3px; }
+button, .wide { font: inherit; font-weight: 700; color: var(--text); background: var(--raised); border: 2px solid #5b528f; border-radius: 16px;
+  min-height: 60px; padding: 10px 22px; cursor: pointer; touch-action: manipulation; }
+button:active, .wide:active { background: #3a3370; }
+.wide { display: grid; place-items: center; width: 100%; font-size: 23px; min-height: 72px; margin: 8px 0; }
+.plain { background: none; border-color: transparent; color: var(--soft); width: 100%; margin-top: 4px; }
+input:not([type=file]) { width: 100%; min-width: 0; min-height: 60px; font: inherit; color: var(--text); background: var(--dusk); border: 2px solid #5b528f;
+  border-radius: 16px; padding: 10px 16px; }
+input::placeholder { color: #a9a2cc; opacity: 1; }
+form { padding: 14px 0 8px; flex: 1; }
+.row { display: flex; gap: 10px; margin-top: 16px; }
+summary { cursor: pointer; padding: 16px 4px; font-weight: 700; color: var(--soft); }
+details label { display: block; font-weight: 700; margin: 4px 0 6px; }
+details input { margin-bottom: 14px; }
+.wave { position: relative; display: block; width: 100%; padding: 14px; background: var(--dusk); }
+.wave canvas { display: block; width: 100%; height: 118px; }
+.wave span { display: block; text-align: left; margin-top: 8px; }
+.guest .cloud { gap: 10px; justify-content: flex-start; }
+
+/* Send stays under the thumb, whatever the page above it does */
+.bar { position: sticky; bottom: 0; z-index: 1; padding: 10px 0 max(16px, env(safe-area-inset-bottom)); background: linear-gradient(#0000, #000 10px); }
+.bar:not(:has(> :not([hidden]))) { padding: 0; background: none; }
+.message { font-weight: 700; background: var(--raised); border-radius: 16px; padding: 14px 18px; margin: 0 0 10px; overflow-wrap: anywhere; }
+.message.bad { background: #5a1a2a; }
+.main { position: relative; overflow: hidden; display: block; width: 100%; min-height: 84px; font-size: 30px; font-weight: 800; border: 0; border-radius: 22px;
+  color: #1a0d05; background: linear-gradient(100deg, #ffc24d, #ff9160 60%, #ff7f8f); }
+.main span { position: relative; }
+.main:active { background: #ffb84d; }
+.main:disabled { background: var(--raised); color: #c9c3e6; cursor: default; }
+/* How much has arrived, from 0 to 1 */
+.main.busy::before { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--sent, 0)); background: #a8475f; transition: transform .2s; }
+.main.busy { color: #fff; }
+#sent h1 { font-size: 72px; margin: 6px 0 0; }
+#sent p { font-size: 23px; overflow-wrap: anywhere; }
+#sent .sun { width: min(46vw, 26vh, 200px); cursor: default; animation: rise .7s cubic-bezier(.2, .8, .3, 1), breathe 3.2s .7s ease-in-out infinite; }
+@keyframes rise { from { transform: translateY(60%); opacity: 0; } }
+
 /* A tag's weight goes from 0 to 1: its size, and its colour from the night's blue over purple to the sunset */
 .cloud > :not(p) { font-weight: 600; line-height: 1.25; border: 0; background: none; padding: 5px 3px; border-radius: 6px; overflow-wrap: anywhere;
   font-size: calc(17px + 23px * var(--weight, 0)); color: color-mix(in oklch longer hue, var(--sun) calc(100% * var(--weight, 0)), var(--blue));
@@ -53,4 +96,8 @@ button { font: inherit; font-weight: 600; color: var(--text); background: var(--
 .big footer { display: flex; justify-content: center; align-items: baseline; gap: 1.2vw; padding: 2.5vh; font-size: 4vmin; background: rgb(10 10 24 / .6); }
 .big .doors { color: var(--text); }
 .big strong { color: var(--sun); }
-@media (prefers-reduced-motion: reduce) { .cloud > * { transition: none !important; } }
+/* On the phones the tags are buttons, big enough for a thumb */
+.guest .cloud > button { min-height: 54px; padding: 6px 17px; border: 2px solid; border-radius: 99px; font-weight: 700;
+  font-size: calc(19px + 13px * var(--weight, 0)); }
+.guest .cloud > [aria-pressed=true] { padding: 6px 17px; border-color: var(--sun); }
+@media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; animation: none !important; } }

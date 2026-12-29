@@ -57,13 +57,24 @@ const HOST = "Maschine Resources/Built-in/3.7.3/stylesheets/Maschine/HW/Maschine
     await page.click("#pick");
     await page.locator("#card", { hasText: "Connected" }).waitFor();
     assert.equal(await page.locator(".part input:checked").count(), 3);
+    assert.ok(!await page.locator("#part-nightjar-drop").isChecked());      // a pre-release is a choice
+    await shot(page, "choose");
     await page.click("#go");
     await page.locator("#result", { hasText: "Installed." }).waitFor();
     assert.equal(await page.locator(".state.good").count(), 3);
     await shot(page, "installed");
     let files = await page.evaluate(() => cardFiles());
+    assert.ok(!files.some((f) => f.includes("nightjar-drop")));
+    assert.equal(await page.locator(".part input:checked").count(), 0);
+    await page.check("#part-nightjar-drop");
+    await page.click("#go");
+    await page.locator("#next", { hasText: "SHIFT + SAMPLE" }).waitFor();
+    assert.equal(await page.locator(".state.good").count(), 4);
+    await shot(page, "installed-drop");
+    files = await page.evaluate(() => cardFiles());
+    assert.ok(files.includes("Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/server.py"));
     assert.ok(files.includes("VST/NightjarSend.vst3/Contents/x86_64-linux/NightjarSend.so") && files.includes("Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-mixer/mod.lua"));
-    for (const name of ["Front panels", "Network mixer", "Nightjar Send and Receive"]) {
+    for (const name of ["Front panels", "Network mixer", "Nightjar Drop", "Nightjar Send and Receive"]) {
         const row = page.locator(".part", { hasText: name }).filter({ has: page.locator("label", { hasText: name }) });
         await row.locator("button").click();
         await row.locator("button").click();
@@ -78,7 +89,7 @@ const HOST = "Maschine Resources/Built-in/3.7.3/stylesheets/Maschine/HW/Maschine
     await page.click("#pick");
     await page.locator("#notes", { hasText: "EXPORT" }).waitFor();
     assert.equal(await page.locator(".part input:checked").count(), 1);
-    assert.equal(await page.locator(".part input:disabled").count(), 2);
+    assert.equal(await page.locator(".part input:disabled").count(), 3);
     console.log("ok  a card without an export");
 
     page = await open({ name: "Music" });
