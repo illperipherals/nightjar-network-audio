@@ -7,11 +7,11 @@ const $ = (id) => document.getElementById(id);
 const TOP = "Native Instruments";
 const PARTS = [
     { id: "plugins", name: "Nightjar Send and Receive", image: "plugin.png", alt: "Nightjar Send on the Maschine+",
-      text: "The two plug-ins. Everything else needs them." },
+      text: "The two plug-ins. The rest needs them." },
     { id: "nightjar-panel", name: "Front panels", image: "panel.png", alt: "The front panel of Nightjar Send",
-      text: "Screens of their own for both plug-ins, opened with the PANEL button." },
+      text: "Opens with the PANEL button." },
     { id: "nightjar-mixer", name: "Network mixer", image: "mixer.png", alt: "The network mixer with eight strips",
-      text: "Every Send and Receive of the project on one page. SHIFT + MIXER opens it." },
+      text: "All Sends and Receives on one page. Opens with SHIFT + MIXER." },
 ];
 
 let catalog, tree = null, writable = false, card = null;
@@ -74,10 +74,10 @@ function describe(id) {
     return {
         new: ["Not on the card", ""],
         current: ["Up to date", "good"],
-        older: [`On the card:${known}. This is ${offered}`, "due"],
-        newer: [`On the card:${known}, newer than this page`, ""],
-        other: [`On the card:${known || " unknown version"}, with other files`, "due"],
-        off: ["On the card, but switched off", "due"],
+        older: [`Update${known} to ${offered}`, "due"],
+        newer: [`Newer on the card:${known}`, ""],
+        other: ["Files differ from this version", "due"],
+        off: ["Switched off", "due"],
     }[state];
 }
 
@@ -97,10 +97,10 @@ function draw() {
         return row;
     }));
     const notes = [];
-    if (card.entryTaken) notes.push("A mod on this card uses Maschine's start script (Controllers.lua) without the shared mod loader. The front panels and the mixer can't run beside it. The plug-ins can.");
-    else if (!card.exported) notes.push("The front panels and the mixer need Maschine's own files on the card. On the Maschine+, press EXPORT in Settings > SYSTEM > ADVANCED > Custom Resources, then choose the folder again.");
-    if (card.oldPanel) notes.push("An older version of the front panels is on this card. Installing them here replaces it, and leaves other people's changes in the same files alone.");
-    if (card.otherMods.length) notes.push(`Other mods on this card stay as they are: ${card.otherMods.join(", ")}.`);
+    if (card.entryTaken) notes.push("Another mod on this card blocks the front panels and the mixer (it uses Controllers.lua without the mod loader). The plug-ins still work.");
+    else if (!card.exported) notes.push("For the front panels and the mixer, press EXPORT on the Maschine+ (Settings > SYSTEM > ADVANCED > Custom Resources), then choose the folder again.");
+    if (card.oldPanel) notes.push("Installing the front panels replaces the old ones. Other mods' changes stay.");
+    if (card.otherMods.length) notes.push(`Other mods stay as they are: ${card.otherMods.join(", ")}.`);
     $("notes").replaceChildren(...notes.map((text) => Object.assign(document.createElement("p"), { className: "notice", textContent: text })));
     ready();
 }
@@ -111,7 +111,7 @@ function removeButton(part) {
     button.addEventListener("click", () => {
         if (!sure) {
             sure = true;
-            button.textContent = part.id === "plugins" ? "Remove now? Take them out of your projects first" : "Remove now?";
+            button.textContent = part.id === "plugins" ? "Remove? Take them out of your projects first" : "Really remove?";
             return;
         }
         working("result", async () => {
@@ -127,7 +127,7 @@ function removeButton(part) {
 
 function ready() {
     $("go").disabled = !chosen.size;
-    $("go").textContent = writable ? "Install on the card" : "Make the ZIP";
+    $("go").textContent = writable ? "Install" : "Make the ZIP";
 }
 
 async function look() {
@@ -145,8 +145,8 @@ async function connect(newTree, canWrite, looksRight) {
     say("result", "");
     $("after").hidden = true;
     await look();
-    if (looksRight) say("card", canWrite ? "Connected." : "Folder read. Nothing on it will be changed.", "good");
-    else say("card", "This folder has no Maschine Resources or VST in it. Is it the one on the SD card? The Mac or PC has a folder of the same name.", "bad");
+    if (looksRight) say("card", canWrite ? "Connected." : "Folder read.", "good");
+    else say("card", "Is this the SD card? Your computer has a folder with the same name.", "bad");
 }
 
 function run(steps) {
@@ -157,14 +157,12 @@ function run(steps) {
 }
 
 function finish(text, backup, { plugins, mods }, removed = false) {
-    say("result", text + (backup ? ` The files from before are in ${TOP}/${backup}.` : ""), "good");
-    const steps = writable ? [] : ["Unzip the download. Copy what is inside its folder Native Instruments into the same folders on the card. On a Mac choose Merge, never Replace: that would delete your other files."];
-    steps.push("Eject the drive on this computer first. Then press DISCONNECT on the Maschine+.");
-    if (plugins) steps.push("In Settings > SYSTEM > ADVANCED > VST, switch Custom VSTs on and press RESCAN.");
-    if (mods.length) steps.push("In Settings > SYSTEM > ADVANCED > Custom Resources, switch it on and press RELOAD.");
-    if (!removed) steps.push(plugins ? "Add Nightjar Send after the instrument of a sound, or Nightjar Receive to an empty sound." : "Select a sound with a Nightjar plug-in.");
-    if (!removed && mods.includes("nightjar-panel")) steps.push("Press PANEL (button 4 above the displays) on the plug-in's page for its front panel.");
-    if (!removed && mods.includes("nightjar-mixer")) steps.push("Press SHIFT + MIXER for the network mixer.");
+    say("result", text + (backup ? ` Backup: ${TOP}/${backup}` : ""), "good");
+    const steps = writable ? [] : ["Unzip, and copy the contents of Native Instruments into the same folder on the card. On a Mac choose Merge. Replace would delete your other files."];
+    steps.push("Eject the card on this computer, then press DISCONNECT on the Maschine+.");
+    const where = "In Settings > SYSTEM > ADVANCED, switch on ", vst = "Custom VSTs and press RESCAN", custom = "Custom Resources and press RELOAD";
+    if (plugins || mods.length) steps.push(where + [plugins && vst, mods.length && custom].filter(Boolean).join(", then ") + ".");
+    if (!removed) steps.push("Add Nightjar Send after a sound's instrument, or Nightjar Receive to an empty sound.");
     $("next").replaceChildren(...steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
     $("after").hidden = false;
 }
@@ -199,16 +197,16 @@ $("go").addEventListener("click", () => working("result", async () => {
     const want = { plugins: chosen.has("plugins"), mods: MOD_IDS.filter((id) => chosen.has(id)) };
     const names = PARTS.filter(({ id }) => chosen.has(id)).map(({ name }) => name).join(", ");
     const steps = await planInstall(tree, catalog, load, want);
-    if (!steps.length) { finish("Everything was already there. Nothing was changed.", null, want); return; }
+    if (!steps.length) { finish("Already up to date.", null, want); return; }
     if (writable) {
         const backup = await run(steps);
         await look();
-        finish(`Installed ${names} (${catalog.version}), and checked every file.`, backup, want);
+        finish(`Installed ${names}.`, backup, want);
     } else {
         // A file can come twice; the last one counts. A ZIP can't delete old files, and nothing uses those.
         const last = new Map(steps.map(({ path, data }) => [`${TOP}/${path}`, data]));
         download(zip([...last].filter(([, data]) => data)), `nightjar-card-${catalog.version}.zip`);
-        finish("Your ZIP is ready. It fits this card only, because it holds the list of its mods.", null, want);
+        finish("Your ZIP is ready. Use it for this card only.", null, want);
     }
 }));
 
@@ -221,7 +219,7 @@ $("live").addEventListener("click", () => working("liveResult", async () => {
         await library.write(file.path, data);
         if (await sha256(await library.read(file.path)) !== file.sha256) throw new Error("The script was not written correctly. Try again.");
     }
-    say("liveResult", "Installed. Quit Live and open it again, then choose Nightjar under Control Surface in Live's settings for MIDI. Leave its input and output on None. On the Maschine+, open the mixer for a few seconds.", "good");
+    say("liveResult", "Installed. Restart Live, then choose Nightjar as a Control Surface in its MIDI settings, with input and output on None.", "good");
 }));
 
 if (typeof showDirectoryPicker !== "function") {
@@ -234,7 +232,7 @@ await working("card", async () => {
     catalog = await answer.json();
     $("version").textContent = catalog.version;
     const link = (href, text) => Object.assign(document.createElement("a"), { href, textContent: text });
-    $("legal").append("The source of exactly these files: ",
+    $("legal").append("Source: ",
         link(`https://github.com/illperipherals/nightjar-network-audio/tree/${catalog.commit}`, `Nightjar ${catalog.version}`), " and ",
         link(`https://github.com/illperipherals/maschine-mod-loader/tree/${catalog.loaderCommit}`, "the mod loader"), ".");
 });
