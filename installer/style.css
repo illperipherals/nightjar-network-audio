@@ -40,6 +40,7 @@ button:disabled, button.main:disabled { background: var(--dusk); border-color: v
 .part p { margin: 2px 0 0; color: var(--soft); }
 .part img { width: 120px; height: auto; border: 1px solid var(--line); border-radius: 5px; }
 .part button { font-size: 14px; font-weight: 400; padding: 1px 9px; }
+.badge { font-size: 12px; color: var(--sun); border: 1px solid; border-radius: 99px; padding: 1px 8px; margin-right: 10px; }
 .state { font-size: 14px; margin-right: 10px; }
 .state.good { color: var(--good); }
 .state.due { color: var(--sun); }

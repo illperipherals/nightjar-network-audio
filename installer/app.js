@@ -7,11 +7,15 @@ const $ = (id) => document.getElementById(id);
 const TOP = "Native Instruments";
 const PARTS = [
     { id: "plugins", name: "Nightjar Send and Receive", image: "plugin.png", alt: "Nightjar Send on the Maschine+",
-      text: "The two plug-ins. The rest needs them." },
+      text: "The panels and the mixer need them." },
     { id: "nightjar-panel", name: "Front panels", image: "panel.png", alt: "The front panel of Nightjar Send",
       text: "Opens with the PANEL button." },
     { id: "nightjar-mixer", name: "Network mixer", image: "mixer.png", alt: "The network mixer with eight strips",
       text: "All on one page. Opens with SHIFT + MIXER." },
+    // Only installed when somebody ticks it
+    { id: "nightjar-drop", name: "Nightjar Drop", image: "drop.png", alt: "The list of sounds that people sent", test: true,
+      text: "Sounds from phones to your pads. SHIFT + SAMPLE. ",
+      guide: "https://github.com/illperipherals/nightjar-network-audio/blob/main/docs/DROP.md" },
 ];
 
 let catalog, tree = null, writable = false, card = null;
@@ -91,15 +95,18 @@ function draw() {
         const text = Object.assign(document.createElement("p"), { textContent: part.text });
         const [words, kind] = blocked(part.id) ? [blocked(part.id), "due"] : describe(part.id);
         const state = Object.assign(document.createElement("span"), { className: `state ${kind}`, textContent: words });
-        body.append(label, state);
+        if (part.guide) text.append(Object.assign(document.createElement("a"), { href: part.guide, target: "_blank", textContent: "Guide" }));
+        body.append(label);
+        if (part.test) body.append(Object.assign(document.createElement("span"), { className: "badge", textContent: "Pre-release" }));
+        body.append(state);
         if (writable && stateOf(part.id).state !== "new") body.append(removeButton(part));
         body.append(text);
         row.append(box, body, Object.assign(document.createElement("img"), { src: `images/${part.image}`, alt: part.alt }));
         return row;
     }));
     const notes = [];
-    if (card.entryTaken) notes.push("Another mod on this card blocks the front panels and the mixer (it uses Controllers.lua without the mod loader). The plug-ins still work.");
-    else if (!card.exported) notes.push("For the front panels and the mixer, press EXPORT on the Maschine+ (Settings > SYSTEM > ADVANCED > Custom Resources), then choose the folder again.");
+    if (card.entryTaken) notes.push("Another mod on this card blocks everything but the plug-ins (it uses Controllers.lua without the mod loader).");
+    else if (!card.exported) notes.push("For everything but the plug-ins, press EXPORT on the Maschine+ (Settings > SYSTEM > ADVANCED > Custom Resources), then choose the folder again.");
     if (card.oldPanel) notes.push("Installing the front panels replaces the old ones. Other mods' changes stay.");
     if (card.otherMods.length) notes.push(`Other mods stay as they are: ${card.otherMods.join(", ")}.`);
     $("notes").replaceChildren(...notes.map((text) => Object.assign(document.createElement("p"), { className: "notice", textContent: text })));
@@ -134,8 +141,11 @@ function ready() {
 async function look() {
     card = await inspect(tree, catalog, sha256);
     chosen.clear();
-    const fresh = PARTS.every(({ id }) => stateOf(id).state === "new");
-    for (const { id } of PARTS) if (!blocked(id) && (fresh || ["older", "other", "off"].includes(stateOf(id).state))) chosen.add(id);
+    const usual = PARTS.filter((part) => !part.test), fresh = usual.every(({ id }) => stateOf(id).state === "new");
+    for (const { id, test } of PARTS) {
+        const due = test ? ["older", "other"] : ["older", "other", "off", fresh && "new"];
+        if (!blocked(id) && due.includes(stateOf(id).state)) chosen.add(id);
+    }
     draw();
     $("choose").hidden = false;
 }
@@ -163,7 +173,9 @@ function finish(text, backup, { plugins, mods }, removed = false) {
     steps.push("Eject the card, then press DISCONNECT on the Maschine+.");
     const where = "In Settings > SYSTEM > ADVANCED, switch on ", vst = "Custom VSTs and press RESCAN", custom = "Custom Resources and press RELOAD";
     if (plugins || mods.length) steps.push(where + [plugins && vst, mods.length && custom].filter(Boolean).join(", then ") + ".");
-    if (!removed) steps.push("Add Nightjar Send after a sound's instrument, or Nightjar Receive to an empty sound.");
+    const drop = mods.includes("nightjar-drop");
+    if (!removed && (plugins || mods.length > drop)) steps.push("Add Nightjar Send after a sound's instrument, or Nightjar Receive to an empty sound.");
+    if (!removed && drop) steps.push("For Nightjar Drop, save your project, press SHIFT + SAMPLE and then OPEN. The address for the phones is on the screen.");
     $("next").replaceChildren(...steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
     $("after").hidden = false;
     $("after").scrollIntoView({ block: "nearest" });
@@ -234,6 +246,7 @@ await working("card", async () => {
     $("version").textContent = catalog.version;
     const link = (href, text) => Object.assign(document.createElement("a"), { href, textContent: text });
     $("legal").append("Source: ",
-        link(`https://github.com/illperipherals/nightjar-network-audio/tree/${catalog.commit}`, `Nightjar ${catalog.version}`), " and ",
+        link(`https://github.com/illperipherals/nightjar-network-audio/tree/${catalog.commit}`, `Nightjar ${catalog.version}`), ", ",
+        link(`https://github.com/illperipherals/nightjar-network-audio/tree/${catalog.mods["nightjar-drop"].commit}/drop`, `Drop ${catalog.mods["nightjar-drop"].version}`), " and ",
         link(`https://github.com/illperipherals/maschine-mod-loader/tree/${catalog.loaderCommit}`, "the mod loader"), ".");
 });

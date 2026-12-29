@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The installer on made-up cards, without any of Maschine's files. It needs Node 20 or later and Python 3:
 //   node installer/test/run.mjs <maschine-mod-loader>
-// The mods must end up exactly as the mod loader's own modtool.py installs them.
+// The mods must end up exactly as the mod loader's own modtool.py installs them. It leaves out Drop's server and web pages.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -104,6 +104,9 @@ const tests = {
 
         const other = card();
         modtool(other, "install", ...MOD_IDS);
+        const leftOut = catalog.mods["nightjar-drop"].files.filter((f) => f.path === "server.py" || f.path.startsWith("web/"));
+        assert.ok(leftOut.length > 5);
+        for (const file of leftOut) await other.write(`${C}Scripts/Mods/nightjar-drop/${file.path}`, await load(file));
         const ours = Object.fromEntries(Object.entries(contents(tree)).filter(([name]) => !name.startsWith("VST/")));
         assert.deepEqual(ours, contents(other));
 
@@ -111,12 +114,12 @@ const tests = {
         modtool(other, "remove", "nightjar-panel");
         assert.deepEqual(Object.fromEntries(Object.entries(contents(tree)).filter(([name]) => !name.startsWith("VST/"))), contents(other));
 
-        await remove(tree, { plugins: true, mods: ["nightjar-mixer"] });
+        await remove(tree, { plugins: true, mods: ["nightjar-mixer", "nightjar-drop"] });
         const left = contents(tree);
         assert.ok(!Object.keys(left).some((name) => /nightjar/i.test(name)));
         assert.equal(left[C + HOST], "Factory { }\n");
         for (const name of Object.keys(before)) assert.equal(left[name], before[name]);
-        assert.equal(foldersOf(everything).length, 6);
+        assert.equal(foldersOf(everything).length, 8);
     },
 
     async "next to other mods"() {
@@ -128,7 +131,7 @@ const tests = {
         const { backup } = await install(tree);
         const after = contents(tree);
         assert.deepEqual(after[C + "Scripts/Mods/enabled.lua"].match(/"[^"]+"/g),
-            ['"a-first"', '"nightjar-panel"', '"nightjar-mixer"', '"kosheqi-panels"']);
+            ['"a-first"', '"nightjar-panel"', '"nightjar-mixer"', '"nightjar-drop"', '"kosheqi-panels"']);
         assert.match(after[C + HOST], /a-first\.txt[^]*nightjar-panel\.txt[^]*nightjar-mixer\.txt[^]*END\n\nChanged \{ \}\n$/);
         for (const name of [C + PAGE, "VST/Other.vst3/x.so", C + "Scripts/Mods/a-first/mod.lua"]) assert.equal(after[name], theirs[name]);
         // The backup is a good ZIP and holds what was replaced
@@ -154,6 +157,24 @@ print("\\n".join(z.namelist())); print(z.read("Native Instruments/" + sys.argv[2
         assert.equal((await inspect(tree, catalog, sha)).plugins.state, "newer");
         assert.throws(() => execFileSync("python3", [path.join(repo, "installer/build.py"), "9.8.6", release, repo, loader,
             path.join(temp, "never")], { stdio: "pipe" }), /is newer than 9\.8\.6/);
+    },
+
+    async "Nightjar Drop, from this checkout"() {
+        const drop = catalog.mods["nightjar-drop"], names = drop.files.map((f) => f.path);
+        assert.equal(drop.version, /version = "([\d.]+)"/.exec(fs.readFileSync(path.join(repo, "drop/mod.lua"), "utf8"))[1]);
+        for (const name of ["server.py", "web/index.html", "FindPath.lua", "style.txt"]) assert.ok(names.includes(name), name);
+        assert.ok(!names.some((name) => name.startsWith("test/")));
+        // Alone, on a card with nothing else of Nightjar
+        const tree = card(), before = contents(tree);
+        await install(tree, { plugins: false, mods: ["nightjar-drop"] });
+        const now = await inspect(tree, catalog, sha);
+        assert.deepEqual([now.mods["nightjar-drop"].state, now.mods["nightjar-mixer"].state, now.plugins.state], ["current", "new", "new"]);
+        // The sounds that people sent stay
+        await tree.write("Nightjar Drop/2026-12-29/a.wav", new Uint8Array(4));
+        await remove(tree, { plugins: false, mods: ["nightjar-drop"] });
+        const left = contents(tree);
+        assert.ok("Nightjar Drop/2026-12-29/a.wav" in left && !Object.keys(left).some((name) => name.includes("nightjar-drop")));
+        for (const name of Object.keys(before)) assert.equal(left[name], before[name]);
     },
 
     async "an update"() {

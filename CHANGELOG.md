@@ -1,5 +1,8 @@
 # Changelog
 
+## Not released yet
+- **[Nightjar Drop](docs/DROP.md)** (`drop/`, a mod for the shared mod loader): people on the same network send samples from their phones, with tags and a live tag cloud. They wait in a list on the Maschine+, and LOAD puts one on a pad. A Nightjar Send on the pad stays. Tried only briefly on a Maschine+. The web installer has it as a pre-release, not ticked.
+
 ## 0.8.0 (December 2026)
 - **The plug-ins have no changes.** They stay at 0.7.0, so there is nothing to replace on the card if you have them. New are the scripts: network mixer, front panels and Live.
 - **[Web installer](https://illperipherals.github.io/nightjar-network-audio/)** (`installer/`): a page that puts the plug-ins, the front panels and the network mixer on the SD card from Chrome or Edge, with a backup first, and the script for Live in the User Library. Tried once with a real card, in Chrome on a Mac: it updated the front panels, and every file arrived intact.
