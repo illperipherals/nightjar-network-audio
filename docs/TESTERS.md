@@ -55,6 +55,7 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 - **Recording on a phone**, iPhone and Android: does the phone let you past its warning, does the recording arrive, and is it trimmed well with music in the room?
 - **Several phones at once** while you play: does anything stutter?
 - **LOAD** on a pad that already has a sample: is the old one gone, and does UNDO bring it back?
+- **"That's you!":** does the phone light up when its sound plays, from the pad and from a pattern, and also with another group in focus?
 - **The knobs:** 1 to 4 pick a sound, 5 to 8 scroll through the tags.
 
 If LOAD fails or Maschine crashes, send us the two files named at the end of [its guide](DROP.md#if-something-isnt-right). They can hold the names and tags of sounds, so look through them first.

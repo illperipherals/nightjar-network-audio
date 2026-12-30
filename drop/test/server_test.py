@@ -120,6 +120,46 @@ class Running(unittest.TestCase):
         self.tell("close")
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 403)
 
+    def test_playing(self):
+        """A sound that plays reaches those who listen at once, over both kinds of connection, and they hold no place"""
+        self.tell("open")
+        said = self.ask("POST", "/api/samples?name=Secret&from=Ana&tags=clap", wav())[1]
+        lines = [self.listen(secure) for secure in [False] * (drop.MAX_AT_ONCE + 6) + [True] * 3]
+        for line in lines:
+            self.assertIn(b"text/event-stream", self.read(line, b"retry: 3000\n\n"))
+        self.tell("played", 1)                      # not on a pad yet
+        self.assertEqual(self.ask("GET", "/api/state")[1]["pads"], {})
+        self.tell("loaded", 1)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["pads"], {"1": False})
+        lines.pop().close()                         # someone leaves
+        self.tell("played", 1, 7)
+        for line in lines:
+            event = json.loads(self.read(line, b"}\n\n").split(b"data: ")[1])
+            self.assertEqual(event, {"run": said["run"], "ids": [1], "tags": ["clap"]})
+        state = self.ask("GET", "/api/state")[1]
+        self.assertEqual((state["run"], state["pads"]), (said["run"], {"1": True}))
+        self.tell("off", 1)
+        state = self.ask("GET", "/api/state")[1]
+        self.assertEqual((state["pads"], len(state["tags"])), ({}, 1))
+        for line in lines: line.close()
+        self.tell("played", 1)
+        self.assertEqual(self.ask("GET", "/api/state")[0], 200)
+
+    def listen(self, secure):
+        line = socket.create_connection(("127.0.0.1", PORT), 5)
+        if secure:
+            line = ssl._create_unverified_context().wrap_socket(line)
+        line.sendall(b"GET /api/live HTTP/1.1\r\nHost: x\r\n\r\n")
+        return line
+
+    def read(self, line, until):
+        data = b""
+        while until not in data:
+            part = line.recv(4096)
+            self.assertTrue(part)
+            data += part
+        return data
+
     def test_refusals(self):
         self.tell("open")
         self.assertEqual(self.ask("POST", "/api/samples", b"MP3!" * 20)[0], 415)
@@ -133,7 +173,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 429)
 
     def test_pages(self):
-        for path in ("/", "/cloud", "/app.js", "/style.css", "/bird.png"):
+        for path in ("/", "/cloud", "/app.js", "/live.js", "/style.css", "/bird.png"):
             status, data, answer = self.ask("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(self.ask("GET", path, headers={"If-None-Match": answer.getheader("ETag")})[0], 304)

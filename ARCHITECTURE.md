@@ -185,6 +185,7 @@ The network mixer in `panel/mixer/` is separate: a mod for the shared mod loader
 - The server takes WAV files, checks them, and saves them on the card. It answers HTTP and HTTPS at the same port, because browsers give a page the microphone only over HTTPS. It makes its own certificate, or uses the owner's.
 - `web/` is the page for phones. Recording, trimming and levelling happen there (`sound.js`), so the server gets a finished WAV.
 - LOAD hands the file to the pad's Sampler through Maschine's own file browser (`FindPath.lua`) and leaves the other modules of the sound alone.
+- `Pads.lua` finds out when a sent sound plays. Scripts are told neither about the notes of a pattern nor about pads outside the focused group, so it reads the level at the sound's output 25 times a second, from the controller's timer. The server passes a start on to the browsers as a server-sent event. Those connections have no thread each: the main loop writes to all of them, and drops one that doesn't take its data at once.
 - Playing a file for a pre-listen through Maschine's scripts crashed it **[measured once]**, so there is no such button.
 
 `panel/make_overlay.py` takes an export of Maschine's own UI files from the user's device and writes a *Custom Resources* overlay: a new Lua page (`NightjarPanelPage.lua`), a stylesheet, pictures, and changed copies of three NI files. It shows both plug-ins' parameters as drawn panels.

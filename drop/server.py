@@ -31,13 +31,14 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.7.1"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.8"                     # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
 MAX_WAITING = 64
 MAX_WAITING_PER_GUEST = 5
 MAX_AT_ONCE = 24                    # connections; the others wait in the system's own queue
+MAX_LIVE = 250                      # phones and screens that hear at once when a sound plays
 MAX_UPLOADS = 3                     # that are read and written at the same time
 MIN_FREE = 200 * 1024 * 1024        # on the card
 MAX_TAGS = 5
@@ -136,10 +137,12 @@ class Queue:
         self.samples, self.state = samples, state
         self.lock = threading.RLock()
         self.address = get_address()
-        self.items = []                 # oldest first; their status is "waiting" or "loaded"
+        self.items = []                 # oldest first; "waiting", "loaded", or "off" when it left its pad
         self.open = False
         self.secure, self.secure_name = False, ""       # HTTPS, for the microphone of the phones
         self.number = 0
+        self.run = secrets.token_hex(4)         # the numbers start anew with every server
+        self.live = Live()
         self.revision = 0
         self.coming = collections.Counter()     # uploads that are being received, by guest
         self.night = os.path.join(samples, time.strftime("%Y-%m-%d"))
@@ -189,6 +192,7 @@ class Queue:
         with self.lock:
             return {"open": self.open, "waiting": len(self.waiting()), "sent": self.number,
                     "tags": [{"tag": tag, "count": count} for tag, count in self.cloud()],
+                    "run": self.run, "pads": {item["id"]: item["played"] for item in self.items if item["status"] == "loaded"},
                     "secure": self.secure, "secure_name": self.secure_name,
                     "limits": {"seconds": MAX_SECONDS, "tags": MAX_TAGS, "tag": MAX_TAG, "name": MAX_NAME}}
 
@@ -226,14 +230,17 @@ class Queue:
                 os.remove(path)
                 raise Refused(403, "Uploads are closed right now.")
             self.items.append({"id": number, "status": "waiting", "seconds": seconds, "name": name, "by": by, "tags": tags,
-                               "path": path, "guest": guest})
+                               "path": path, "guest": guest, "played": False})
             self.changed()
         self.log(f"sample {number}: {seconds:.1f} s, {rate} Hz, {channels} channels")
-        return {"id": number, "name": name, "tags": tags, "seconds": round(seconds, 2)}
+        return {"id": number, "run": self.run, "name": name, "tags": tags, "seconds": round(seconds, 2)}
 
     def command(self, words):
         """A command of Maschine's page. False ends the server"""
         verb, rest = words[0], words[1:]
+        if verb == "played":            # often, so without a log or a new queue.tsv
+            self.play(rest)
+            return True
         with self.lock:
             item = next((item for item in self.items if rest and str(item["id"]) == rest[0]), None)
             if verb in ("open", "close"):
@@ -241,6 +248,8 @@ class Queue:
                 self.hidden = self.read_hidden()
             elif verb == "loaded" and item:
                 item["status"] = "loaded"
+            elif verb == "off" and item:
+                item["status"] = "off"
             elif verb == "skip" and item:
                 self.items.remove(item)
                 skipped = os.path.join(self.night, "Skipped")
@@ -257,6 +266,16 @@ class Queue:
             threading.Thread(target=self.load, args=(item, *map(int, rest[1:3])), daemon=True).start()
         return True
 
+    def play(self, numbers):
+        """Tells the phones and the big screen what has started. No names: everyone hears it"""
+        with self.lock:
+            items = [item for item in self.items if str(item["id"]) in numbers and item["status"] == "loaded"]
+            for item in items:
+                item["played"] = True
+            tags = sorted({tag for item in items for tag in item["tags"]})
+        if items:
+            self.live.tell({"run": self.run, "ids": [item["id"] for item in items], "tags": tags})
+
     def load(self, item, group, sound):
         """Loads a sample through Maschine's MCP server, and leaves the answer in answer-<id>"""
         try:
@@ -266,6 +285,43 @@ class Queue:
             answer = "error " + clean_text(error, 200)
         self.log(f"load {item['id']}: {answer}")
         write(os.path.join(self.state, f"answer-{item['id']}"), answer.encode() + b"\n")
+
+
+class Live:
+    """Connections that stay open to hear at once when a sound plays (server-sent events). None of them has a thread: the
+    main loop writes to all, and one that doesn't take it at once is dropped. The browser then comes back by itself"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.sockets = []
+
+    def is_full(self):
+        with self.lock:
+            return len(self.sockets) >= MAX_LIVE
+
+    def add(self, connection):
+        with self.lock:
+            connection.settimeout(0)
+            self.sockets.append(connection)
+
+    def has(self, connection):
+        with self.lock:
+            return any(connection is other for other in self.sockets)
+
+    def tell(self, value=None):
+        """An event, or without a value a sign of life, which finds those that are gone"""
+        data = b":\n\n" if value is None else b"data: " + json.dumps(value).encode() + b"\n\n"
+        with self.lock:
+            sockets = list(self.sockets)
+        for connection in sockets:
+            try:
+                if connection.send(data) == len(data):
+                    continue
+            except OSError:             # also the ones of a secure connection
+                pass
+            with self.lock:
+                self.sockets = [other for other in self.sockets if other is not connection]
+            connection.close()
 
 
 def get_address():
@@ -499,6 +555,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/live" and self.command == "GET":
+            self.go_live()
+            return
         if path == "/api/state":
             data = json.dumps(self.queue.public()).encode()
             kind, tag = "application/json", hashlib.sha256(data).hexdigest()[:16]
@@ -515,6 +574,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.answer(200, kind, data, {"ETag": f'"{tag}"'})
 
     do_HEAD = do_GET
+
+    def go_live(self):
+        """Hands the connection to Live, and this thread and its place are free again"""
+        if self.queue.live.is_full():
+            self.answer_json(503, {"error": "Too many are listening."})
+            return
+        self.close_connection = True
+        self.send_response(200)
+        for name, value in (("Content-Type", "text/event-stream"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")):
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(b"retry: 3000\n\n")
+        self.queue.live.add(self.connection)
 
     def do_POST(self):
         url = urllib.parse.urlsplit(self.path)
@@ -589,6 +661,10 @@ class Server(http.server.ThreadingHTTPServer):
         finally:
             self.places.release()
 
+    def shutdown_request(self, request):
+        if not (Handler.queue and Handler.queue.live.has(request)):
+            super().shutdown_request(request)
+
     def handle_error(self, request, address):
         pass                            # a guest who went away
 
@@ -639,7 +715,7 @@ def main():
     if not server:
         sys.exit(f"port {port}: {problem}")
     for name in os.listdir(state):
-        if name.startswith(("cmd-", "answer-")):
+        if name.startswith(("cmd-", "answer-", "pads.tsv")):
             os.remove(os.path.join(state, name))
     queue = Handler.queue = Queue(samples, state)
     os.makedirs(samples, exist_ok=True)
@@ -647,9 +723,12 @@ def main():
     queue.secure = server.secure is not None
     write(os.path.join(state, "pid"), str(os.getpid()).encode())
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    running, looked = True, time.monotonic()
+    running, looked, alive = True, time.monotonic(), time.monotonic()
     while running:
-        time.sleep(0.1)
+        time.sleep(0.04)                # a phone should light up with its sound, not after it
+        if time.monotonic() - alive > 15:
+            alive = time.monotonic()
+            queue.live.tell()
         if time.monotonic() - looked > 5:       # another network, or a cable
             looked, address = time.monotonic(), get_address()
             if address != queue.address:

@@ -17,6 +17,7 @@ require "Scripts/Shared/Components/ScreenMaschine"
 require "Scripts/Shared/Helpers/LedHelper"
 require "Scripts/Shared/Helpers/MaschineHelper"
 require "Scripts/Mods/nightjar-drop/FindPath"
+require "Scripts/Mods/nightjar-drop/Pads"
 
 local class = require 'Scripts/Shared/Helpers/classy'
 NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
@@ -24,7 +25,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.7.1"         -- as in server.py
+local VERSION = "0.8"         -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -76,13 +77,14 @@ local function startServer()
 
     local Command = "python3 -I '"..MOD.."server.py' '"..MOD.."web' '"..SAMPLES.."' '"..STATE.."' "..PORT
     os.execute(Command.." >"..START_LOG.." 2>&1 &")
+    NightjarDropPads.clear()
     NightjarDropPage.trace("drop starts the server")
 
 end
 
 local CommandCount = 0
 
-local function send(...)
+local function sendQuietly(...)
 
     CommandCount = CommandCount + 1
     local Name = string.format("cmd-%d%05d", os.time(), CommandCount)
@@ -92,6 +94,12 @@ local function send(...)
         File:close()
         os.rename(STATE.."new-"..Name, STATE..Name)
     end
+
+end
+
+local function send(...)
+
+    sendQuietly(...)
     NightjarDropPage.trace("drop: "..table.concat({ ... }, " "))
 
 end
@@ -210,6 +218,7 @@ function NightjarDropPage:__init(Controller)
     self.Turned = { 0, 0 }      -- what the knobs on the left and on the right have turned since the last step
     self.FirstTag = 0           -- the tag on the first chip, 0 for all of them
     self.Buttons = {}
+    NightjarDropPads.start(STATE.."pads.tsv", sendQuietly)
 
     self:setupScreen()
 
@@ -405,6 +414,7 @@ function NightjarDropPage:finishLoad(Text, Loaded)
     self.Load = nil
     if Loaded then
         send("loaded", Load.Item.Id)
+        NightjarDropPads.add(Load.Item.Id, Load.Pad.Group, Load.Pad.Sound)
     end
     self:say(Text)
     note(Text)

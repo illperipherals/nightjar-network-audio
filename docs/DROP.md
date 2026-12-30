@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.7.1.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.8.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -19,7 +19,7 @@ The [web installer](https://illperipherals.github.io/nightjar-network-audio/) ha
 
 By hand, into the folder `Native Instruments/Maschine Resources/Custom/3.7.3` on the card:
 
-1. Copy `mod.lua`, `NightjarDropPage.lua`, `FindPath.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
+1. Copy `mod.lua`, `NightjarDropPage.lua`, `FindPath.lua`, `Pads.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
 2. Copy `style.txt` to `stylesheets/Maschine/HW/MaschineMH1071/Mods/nightjar-drop.txt`, and the pictures to `pictures/Maschine/HW/MH1071/Mods/nightjar-drop`.
 3. Add `"nightjar-drop",` to `Scripts/Mods/enabled.lua`, and the stylesheet to the list at the top of `ExpandYourSoundPage.txt`, like those of the other mods there.
 4. Press RELOAD on the Maschine+.
@@ -64,6 +64,18 @@ The page is made for a dark, loud room: black, with big buttons, and everything 
 
 **Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press OPEN or CLOSE. The names of sounds are not filtered, but only you see them.
 
+### "That's you!"
+
+When a sound plays, the phone that sent it lights up, and its tags light up on the big screen.
+
+![A phone that says the sound is on a pad, the same phone lit up with "That's you!", and the big screen with the tags clap and shout lit](images/drop-you.png)
+
+- **It listens to the pad's output**, on every page of the Maschine+ and in every group. So it should work for pads, patterns and scenes alike. A sound that is muted or very quiet lights nothing.
+- **It is one calm glow** of about 1.6 seconds, never a strobe, however fast you play.
+- **The page has to be open on the phone.** Over HTTPS the page also keeps the screen on, for 20 minutes after the last sound that was sent or played. Over plain HTTP the phone locks as always. A phone that was locked shows afterwards that its sound is in the show.
+- **It stops** when you load another sample on the pad, move the pad to another place, or open another project.
+- **No names go out.** Everyone's page hears only the number and the tags of a sound that plays.
+
 ### Recording, and the phone's warning
 
 Browsers give a page the microphone only over a secure connection (HTTPS), and nobody on the internet can vouch for a Maschine+ in a club. So the first tap on Record explains that the phone will warn that the connection is not private, and how to go on. Most phones ask only once. One phone has been past it so far. Picking a file needs none of that. The connection is encrypted, but the phone can't check who is at the other end.
@@ -86,7 +98,7 @@ The web page uses this address, and anything else can too:
 curl --data-binary @door.wav "http://maschine-plus.local:3030/api/samples?name=Door&from=Ana&tags=door,loud"
 ```
 
-The body is a WAV file: mono or stereo, 16 or 24 bit or 32 bit float, 8 to 96 kHz. `name`, `from` and `tags` are optional. The answer is JSON: `id`, `name`, `tags` and `seconds`, or `error` with a sentence that says why. `GET /api/state` tells whether uploads are open, how many sounds wait, and the tags with their counts.
+The body is a WAV file: mono or stereo, 16 or 24 bit or 32 bit float, 8 to 96 kHz. `name`, `from` and `tags` are optional. The answer is JSON: `id`, `name`, `tags` and `seconds`, or `error` with a sentence that says why. `GET /api/state` tells whether uploads are open, how many sounds wait, and the tags with their counts. `GET /api/live` stays open and sends an event whenever a sound starts (server-sent events): `run`, `ids` and `tags`. `run` changes when the server starts again, and the numbers then begin at 1.
 
 ## If something isn't right
 

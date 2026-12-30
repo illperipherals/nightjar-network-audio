@@ -1,7 +1,7 @@
 # Changelog
 
 ## Not released yet
-- **[Nightjar Drop](docs/DROP.md)** (`drop/`, a mod for the shared mod loader): people on the same network send samples from their phones, with tags and a live tag cloud. They record with the phone's microphone or pick a file, on a page made for dark rooms. Recordings are trimmed and brought to an even level. The sounds wait in a list on the Maschine+, where knobs scroll through sounds and tags, and LOAD puts one on a pad. A Nightjar Send on the pad stays. Tried only briefly on a Maschine+: see [Testing](docs/TESTING.md). The web installer has it as a pre-release, not ticked.
+- **[Nightjar Drop](docs/DROP.md)** (`drop/`, a mod for the shared mod loader): people on the same network send samples from their phones, with tags and a live tag cloud. They record with the phone's microphone or pick a file, on a page made for dark rooms. Recordings are trimmed and brought to an even level. The sounds wait in a list on the Maschine+, where knobs scroll through sounds and tags, and LOAD puts one on a pad. When it plays, the phone that sent it and its tags on the big screen light up. A Nightjar Send on the pad stays. Tried only briefly on a Maschine+: see [Testing](docs/TESTING.md). The web installer has it as a pre-release, not ticked.
 
 ## 0.8.0 (December 2026)
 - **The plug-ins have no changes.** They stay at 0.7.0, so there is nothing to replace on the card if you have them. New are the scripts: network mixer, front panels and Live.

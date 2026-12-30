@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page of the guests, one thing at a time: get a sound, tap tags and send, done
 import { drawCloud, watch } from "./cloud.js";
+import { glow, listenLive } from "./live.js";
 import { makeWav, prepare } from "./sound.js";
 
 const RATE = 48000;
@@ -76,6 +77,54 @@ function drawWave(played = 1) {
   }
   at("length").textContent = `${playing ? "■ Stop" : "▶ Listen"} · ${sound.seconds.toFixed(1)} s${sound.cut ? " · cut to fit" : sound.trimmed >= 0.1 ? " · trimmed" : ""}${sound.gain > 1.1 ? " · louder" : ""}`;
   at("play").setAttribute("aria-label", playing ? "Stop" : "Listen");
+}
+
+// What this phone has sent, by number, so that it knows its own sounds when they play. It stays here: the server tells
+// everyone only the number and the tags of a sound that plays
+let mine = { run: "", names: {} }, live = false, wake = null, awake = 0;
+try { mine = JSON.parse(localStorage.getItem("mine")) ?? mine; } catch { /* a private window: this page only */ }
+
+function remember({ run, id, name }) {
+  if (mine.run !== run) mine = { run, names: {} };
+  mine.names[id] = name;
+  try { localStorage.setItem("mine", JSON.stringify(mine)); } catch { /* as above */ }
+  follow();
+}
+
+function follow() {
+  if (!live) listenLive(onPlay);
+  live = true;
+  awake = Date.now() + 20 * 60000;
+  stayAwake();
+}
+
+// The screen stays on for 20 minutes after the last sound was sent or played. Phones allow it only over HTTPS
+async function stayAwake() {
+  if (wake || document.hidden || Date.now() > awake) return;
+  try {
+    wake = await navigator.wakeLock?.request("screen") ?? null;
+    wake?.addEventListener("release", () => { wake = null; });
+  } catch { wake = null; }
+}
+document.addEventListener("visibilitychange", stayAwake);
+setInterval(() => { if (Date.now() > awake) wake?.release(); }, 30000);
+
+function onPlay({ run, ids }) {
+  const id = run === mine.run && ids.findLast((id) => id in mine.names);
+  if (!id) return;
+  at("you-name").textContent = mine.names[id];
+  if (!recording && !at("you").classList.contains("playing")) buzz(200);     // a microphone would hear it
+  glow(at("you"));
+  awake = Date.now() + 20 * 60000;
+  stayAwake();
+}
+
+// Where the newest of this phone's sounds is that made it to a pad
+function showMine() {
+  const id = state.run === mine.run && Object.keys(mine.names).reverse().find((id) => id in state.pads);
+  const text = !id ? "" : state.pads[id] ? `“${mine.names[id]}” is in the show` : `“${mine.names[id]}” is on a pad. Listen for it!`;
+  if (at("mine").textContent !== text) at("mine").textContent = text;
+  at("mine").hidden = !text;
 }
 
 function startOver() {
@@ -236,6 +285,7 @@ at("form").addEventListener("submit", async (event) => {
     const said = await upload(new URLSearchParams({ name, from: at("by").value, tags: chosen.join(",") }), makeWav(sound));
     busy = false;
     startOver();
+    remember(said);
     at("sent-text").textContent = `“${said.name}” is in the queue.`;
     show("sent");
     buzz(80, 60, 160);
@@ -256,6 +306,8 @@ function doors(text) {
 }
 watch((news) => {
   state = news;
+  showMine();
+  if (!live && state.run === mine.run) follow();         // opened again
   at("name").maxLength = at("by").maxLength = state.limits.name;
   doors(!state.open ? "Closed right now" : state.waiting ? `Open · ${state.waiting} waiting` : "Open");
 }, () => {
