@@ -6,6 +6,7 @@ function W:setText(t) self.text = t end function W:setVisible(v) self.visible = 
 function W:setSelected(v) self.selected = v end function W:setAttribute(_, v) self.look = v end
 local function w() return setmetatable({ visible = true }, W) end
 local N = {}
+function string:getName() return self end    -- a zone is only its name here
 local SAMPLER, HOST = 3, 7
 -- Reading what is not there is an error, and so is using what was removed
 local function object(o) return setmetatable(o, { __index = function(_, k) error("no "..tostring(k), 2) end }) end
@@ -16,6 +17,7 @@ local function sound(name, slots, zones)
     local s = { name = name, slots = slots, zones = zones or {} }
     s.getChain = function() return object{ getSlots = function() return vector(s.slots) end } end
     s.getDisplayName = function() return s.name end
+    s.level = 0 s.getLevel = function(_, channel) return channel == 0 and s.level or 0 end
     return object(s)
 end
 local pads = { sound("Kick", { slot("Sampler", SAMPLER), slot("Nightjar Send", HOST) }, { "old 1", "old 2" }),
@@ -31,6 +33,7 @@ NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, 
     DATA = { ModuleInfo = { ID_SAMPLER = SAMPLER }, Group = { getLabel = function(i) return string.char(65 + i).."1" end },
         SlotAlgorithms = { getDisplayName = function(s) return s.name end },
         StateHelper = { getFocusGroupIndex = function() return 0 end, getFocusSoundIndex = function() return focus end,
+            getFocusSong = function() return object{ getGroups = function() return vector{ object{ getSounds = function() return vector(pads) end } } end } end,
             getFocusSound = function() return pads[focus + 1] end, getFocusSampler = function(_, s) return sampler(s) end },
         ChainAccess = { setFocusSlot = function() end },
         SamplerAccess = { loadIntoNewZone = function(_, path) local s = pads[focus + 1] if not sampler(s) then table.insert(s.slots, 1, slot("Sampler", SAMPLER)) end s.zones[#s.zones + 1] = path.text s.zones.focus = path.text end,
@@ -55,6 +58,7 @@ PageMaschine = { __init = function(s, _, c) s.Controller = c end, onShow = funct
 ScreenMaschine = function() local s = { ScreenLeft = w(), ScreenRight = w(), ScreenButton = {}, addScreenButtonBar = function() end } for i = 1, 8 do s.ScreenButton[i] = w() end return s end
 
 -- The page's own text with this computer's folders
+package.preload["Scripts/Mods/nightjar-drop/Pads"] = function() return dofile(DROP.."/Pads.lua") end
 package.preload["Scripts/Mods/nightjar-drop/FindPath"] = function() return dofile(DROP.."/FindPath.lua") end
 local text = assert(io.open(DROP.."/NightjarDropPage.lua")):read("a")
 local function set(name, value) local n text, n = text:gsub("\nlocal "..name.." = [^\n]*", function() return "\nlocal "..name.." = "..value end) assert(n == 1, name) end
@@ -95,6 +99,17 @@ page.Queue, page.Tag, page.Selected = queue, nil, "1" page:refresh() page:onWhee
 press(8) untilTrue("loaded", function() return N.Title.text ~= "One" end) assert(N.Message.text == "Loaded on A1 : 1")
 local kick = pads[1] assert(#kick.zones == 1 and kick.zones[1]:find("One.wav$") and #kick.slots == 2 and kick.slots[2].name == "Nightjar Send")
 local last = assert(io.open(SCRATCH.."/samples/Last load.txt")):read("a") assert(last:find("into SD Card.*into samples.*path of .*One.*focus on a zone\nremove one of 2 zones\nfocus on a zone\nremove one of 1 zones\nloadIntoNewZone, zones before: 0\nLoaded on A1"), last)
+-- "That's you!": what plays is told, on any pad and with another in focus, but not twice in half a second
+local function state() return io.popen("curl -s --noproxy '*' http://127.0.0.1:3931/api/state"):read("a") end
+local told = {} local tell = NightjarDropPads.send NightjarDropPads.send = function(...) told[#told + 1] = table.concat({ ... }, " ") tell(...) end
+local function hear(...) for _, level in ipairs{ ... } do kick.level = level NightjarDropPads.tick() NightjarDropPads.tick() end local all = table.concat(told, ",") told = {} return all end
+focus = 1 assert(hear(0, 0.005, 0) == "") assert(hear(0.4, 0.5, 0.3, 0.2) == "played 1") assert(hear(0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1) == "")
+assert(hear(0.4) == "played 1") untilTrue("played", function() return state():find('"pads": {"1": true}', 1, true) end)
+-- after a RELOAD it is still known
+NightjarDropPads.start(NightjarDropPads.File, NightjarDropPads.send) assert(#NightjarDropPads.Places == 1 and hear(0, 0.4) == "played 1")
+-- another sample on the pad is somebody else's, also when it came without Drop
+local zone = kick.zones.focus kick.zones.focus = "other" for _ = 1, 15 do hear(0) end assert(hear(0.4) == "off 1" and #NightjarDropPads.Places == 0 and hear(0, 0.4) == "")
+kick.zones.focus = zone kick.level = 0
 -- pads that hold something else are left alone, playing them never loads
 focus = 2 tick(60) assert(b[8].text == "" and N.Message.text == "This pad holds Massive") page:pressLoad() assert(not page.Load)
 focus = 3 tick(60) assert(b[8].text == "" and N.Message.text == "This pad has a Nightjar Receive")
@@ -115,6 +130,15 @@ browser.goToRoot = function() error("gone") end press(8) tick() assert(N.Message
 tick(60) mcp = true tick() assert(N.Address.look == "bad" and N.Address.text:find("^maschine%-plus.local:3931") and N.Message.text:find("guests can control")) press(8) untilTrue("answer", function() return (N.Message.text or ""):find("MCP Server is off") end) assert(N.Title.text == "Four")
 -- the page after a RELOAD finds the server again; closed doors refuse
 local shown = N N = {} local again = NightjarDropPage(page.Controller) N = shown again:onShow(true) assert(again.Queue.Open and #again.Queue.Items == 1)
+-- a crowd call: picked from the list or the performer's file, on for everyone, called off, and picked once it is a sound
+press(2) assert(b[2].text == "BACK" and b[8].text == "GO" and N.Name1.text == "Everybody clap!" and N.Row1.look == "on" and b[1].text == "") press(2) assert(b[2].text == "CALL" and N.Title.text == "Four")
+local file = io.open(SCRATCH.."/samples/Crowd calls.txt", "w") file:write("\239\187\191First one\r\n\r\n  Say it's on!  \r\n") file:close()
+press(2) assert(N.Name1.text == "First one" and N.Name2.text == "Say it's on!" and not N.Name3.visible) page:onWheel(1) page:onWheel(1) assert(N.Row2.look == "on")
+press(8) untilTrue("call", function() return b[2].text == "CANCEL" end) assert(N.Title.text == "Say it's on!" and N.Quiet.text:find("^In %d+ seconds") and N.Hint.text == "0 phones are in" and b[8].text == "")
+press(2) untilTrue("cancelled", function() return b[2].text == "CALL" end) assert(N.Title.text == "Four")
+local before = page.Queue page.Queue = { Open = true, Address = "", Items = { before.Items[1], { Id = "9", Name = "Crowd", By = "37 phones", Tags = "crowd", Seconds = "2", Has = { crowd = true } } }, Call = { Phase = "mix", Id = "9", Left = -9, Joined = 40, Takes = 37, Text = "Clap" } }
+page:followCall() page:refresh() assert(N.Quiet.text == "Mixing the crowd" and b[2].text == "") page.Queue.Call.Phase = "done" page:followCall() page:refresh() assert(N.Title.text == "Crowd" and N.Message.text == "37 phones made this sound" and b[8].text == "LOAD")
+page.Queue, page.Selected = before, nil page:refresh()
 press(1) untilTrue("closed", function() return b[1].text == "OPEN" end)
 assert(not os.execute("curl -sf --noproxy '*' -o /dev/null --data-binary @"..SCRATCH.."/tone.wav http://127.0.0.1:3931/api/samples"))
 io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close()

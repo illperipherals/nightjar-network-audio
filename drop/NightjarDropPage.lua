@@ -17,6 +17,7 @@ require "Scripts/Shared/Components/ScreenMaschine"
 require "Scripts/Shared/Helpers/LedHelper"
 require "Scripts/Shared/Helpers/MaschineHelper"
 require "Scripts/Mods/nightjar-drop/FindPath"
+require "Scripts/Mods/nightjar-drop/Pads"
 
 local class = require 'Scripts/Shared/Helpers/classy'
 NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
@@ -24,13 +25,14 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.7.1"         -- as in server.py
+local VERSION = "0.8"         -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
 local SAMPLES = CARD.."Nightjar Drop"
 local STATE = "/tmp/nightjar-drop/"
 local START_LOG = "/tmp/nightjar-drop-start.txt"
+local CALLS_FILE = SAMPLES.."/Crowd calls.txt"
 local LAST_LOAD = SAMPLES.."/Last load.txt"
 
 local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
@@ -45,6 +47,10 @@ local ROWS = 6
 local ROW_HEIGHT = 38
 local CHIPS = 4                 -- tags on the right display, each above a knob
 local HEAD_HEIGHT = 35          -- Maschine's row of buttons
+
+-- What the performer can ask the crowd for, without a file of their own
+local CALLS = { "Everybody clap!", "Say the city's name!", "Everybody shout HEY!", "Stomp your feet!", "Make some noise!", "Sing one long note!" }
+
 local ATTR_LOOK = NI.UTILS.Symbol("look")
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -76,13 +82,14 @@ local function startServer()
 
     local Command = "python3 -I '"..MOD.."server.py' '"..MOD.."web' '"..SAMPLES.."' '"..STATE.."' "..PORT
     os.execute(Command.." >"..START_LOG.." 2>&1 &")
+    NightjarDropPads.clear()
     NightjarDropPage.trace("drop starts the server")
 
 end
 
 local CommandCount = 0
 
-local function send(...)
+local function sendQuietly(...)
 
     CommandCount = CommandCount + 1
     local Name = string.format("cmd-%d%05d", os.time(), CommandCount)
@@ -92,6 +99,12 @@ local function send(...)
         File:close()
         os.rename(STATE.."new-"..Name, STATE..Name)
     end
+
+end
+
+local function send(...)
+
+    sendQuietly(...)
     NightjarDropPage.trace("drop: "..table.concat({ ... }, " "))
 
 end
@@ -110,6 +123,9 @@ local function parseQueue(Text)
         end
         if Fields[1] == "drop" then
             Queue.Version, Queue.Open, Queue.Address = Fields[2], Fields[4] == "open", Fields[5] or ""
+        elseif Fields[1] == "call" and #Fields >= 7 then
+            Queue.Call = { Phase = Fields[2], Id = Fields[3], Left = tonumber(Fields[4]) or 0, Joined = tonumber(Fields[5]) or 0,
+                           Takes = tonumber(Fields[6]) or 0, Text = Fields[7] }
         elseif Fields[1] == "tag" then
             Queue.Tags[#Queue.Tags + 1] = { Name = Fields[2], Count = tonumber(Fields[3]) or 0 }
         elseif Fields[1] == "item" and #Fields >= 8 then
@@ -122,6 +138,24 @@ local function parseQueue(Text)
         end
     end
     return Queue
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Crowd calls
+------------------------------------------------------------------------------------------------------------------------
+
+-- One a line in the performer's own file, or the ones above
+local function readCalls()
+
+    local Calls = {}
+    for Line in string.gmatch(string.gsub(readFile(CALLS_FILE) or "", "^\239\187\191", ""), "[^\r\n]+") do
+        local Text = string.match(Line, "^%s*(.-)%s*$")
+        if Text ~= "" then
+            Calls[#Calls + 1] = Text
+        end
+    end
+    return #Calls > 0 and Calls or CALLS
 
 end
 
@@ -210,6 +244,7 @@ function NightjarDropPage:__init(Controller)
     self.Turned = { 0, 0 }      -- what the knobs on the left and on the right have turned since the last step
     self.FirstTag = 0           -- the tag on the first chip, 0 for all of them
     self.Buttons = {}
+    NightjarDropPads.start(STATE.."pads.tsv", sendQuietly)
 
     self:setupScreen()
 
@@ -332,6 +367,10 @@ end
 
 function NightjarDropPage:move(Steps)
 
+    if self.Calls then
+        self.CallIndex = math.max(1, math.min(#self.Calls, self.CallIndex + Steps))
+        return
+    end
     local Items = self:getItems()
     local _, Index = self:getSelected(Items)
     local Item = Items[math.max(1, math.min(#Items, Index + Steps))]
@@ -405,6 +444,7 @@ function NightjarDropPage:finishLoad(Text, Loaded)
     self.Load = nil
     if Loaded then
         send("loaded", Load.Item.Id)
+        NightjarDropPads.add(Load.Item.Id, Load.Pad.Group, Load.Pad.Sound)
     end
     self:say(Text)
     note(Text)
@@ -602,6 +642,7 @@ function NightjarDropPage:poll()
             send("quit")
         end
     end
+    self:followCall()
     if self.Starting then
         self.Starting = self.Starting + 1
         if self.Queue and self.Queue.Version == VERSION then
@@ -623,6 +664,104 @@ function NightjarDropPage:poll()
 
 end
 
+-- The crowd call that is on, or nil
+function NightjarDropPage:getCall()
+
+    local Call = self.Queue and self.Queue.Call
+    return Call and (Call.Phase == "call" or Call.Phase == "mix") and Call or nil
+
+end
+
+-- When a call has ended, its sound is picked, ready for LOAD
+function NightjarDropPage:followCall()
+
+    local Call = self.Queue and self.Queue.Call
+    if self:getCall() then
+        self.CallOn = Call.Id
+    elseif self.CallOn then
+        if Call and Call.Id == self.CallOn and Call.Phase == "done" then
+            self.Tag, self.Selected = nil, Call.Id
+            self:say(Call.Takes == 1 and "1 phone made this sound" or Call.Takes.." phones made this sound")
+        elseif Call and Call.Phase == "none" and not self.Cancelled then
+            self:say("No phone sent anything")
+        end
+        self.CallOn, self.Cancelled = nil, nil
+    end
+
+end
+
+function NightjarDropPage:pressCall()
+
+    local Call = self:getCall()
+    if Call then
+        if Call.Phase == "call" and Call.Left > 0 then
+            self.Cancelled = true
+            send("cancel")
+        end
+    elseif self.Calls then
+        self.Calls = nil
+    elseif self.Queue then
+        self.Calls = readCalls()
+        self.CallIndex = math.max(1, math.min(#self.Calls, self.CallIndex or 1))
+    end
+
+end
+
+function NightjarDropPage:startCall()
+
+    send("call", self.Calls[self.CallIndex])
+    self.Calls = nil
+
+end
+
+-- The page while a call is picked or on
+function NightjarDropPage:refreshCall()
+
+    local Call, Calls = self:getCall(), self.Calls
+    local First = Calls and math.max(0, math.min(#Calls - ROWS, self.CallIndex - 3)) or 0
+    for Row = 1, ROWS do
+        local Text = Calls and not Call and Calls[First + Row]
+        local Look = Text and First + Row == self.CallIndex and "on" or "off"
+        self:show("Row"..Row, Text and "" or nil, Look)
+        self:show("Name"..Row, Text or nil, Look)
+        self:show("Info"..Row, nil)
+    end
+    local Joined = Call and (Call.Joined == 1 and "1 phone is in" or Call.Joined.." phones are in")
+    self:show("Quiet", Call and (Call.Phase == "mix" and "Mixing the crowd" or Call.Left > 0 and "In "..Call.Left.." seconds"
+        or Call.Left > -4 and "NOW!" or Call.Takes.." of "..Call.Joined.." arrived") or nil)
+    self:show("Hint", Joined or nil)
+    self:show("Title", Call and Call.Text or Calls[self.CallIndex])
+    self:show("By", not Call and "The phones count down 20 seconds, then record 4" or "All takes become one sound in the list")
+    self:show("Tags", "Turn the music down for the moment itself")
+    self:show("Pad", nil)
+    self:show("Message", self.Message)
+    self:refreshTags()
+    if not Call then
+        self:setButtons({ [2] = { "BACK", true }, [8] = { "GO" } })
+    else
+        self:setButtons({ [2] = { Call.Phase == "call" and Call.Left > 0 and "CANCEL" or "" } })
+    end
+
+end
+
+function NightjarDropPage:setButtons(List)
+
+    self.Buttons = {}
+    local Seen = ""
+    for Index = 1, 8 do
+        local Entry = List[Index] or { "" }
+        self.Buttons[Index] = { Text = Entry[1], On = Entry[2] or false }
+        Seen = Seen..Entry[1]..tostring(Entry[2] or false).."|"
+    end
+    if Seen ~= self.Seen then
+        self.Seen = Seen
+        self:updateScreenButtons()
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
 function NightjarDropPage:pressDoors()
 
     if self.Starting then
@@ -641,6 +780,13 @@ end
 
 function NightjarDropPage:refresh()
 
+    if not self.Queue then
+        self.Calls = nil
+    end
+    if self.Calls or self:getCall() and not self.Load then
+        self:refreshCall()
+        return
+    end
     local Items = self:getItems()
     local Item, Index = self:getSelected(Items)
     local Queue, Pad = self.Queue, getPad()
@@ -673,24 +819,13 @@ function NightjarDropPage:refresh()
     self:show("Address", Open and Address..":"..PORT..Number or nil, Exposed and "bad" or "good")
 
     local Busy = self.Load ~= nil
-    self.Buttons = {
-        { Text = self.Starting and "OPENING" or Open and "CLOSE" or "OPEN", On = Open or false },
-        { Text = "", On = false },
-        { Text = "", On = false },
-        { Text = "", On = false },
-        { Text = self.Tag and "ALL TAGS" or "", On = false },
-        { Text = Item and not Busy and "SKIP" or "", On = false },
-        { Text = "", On = false },
-        { Text = Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", On = Busy },
-    }
-    local Seen = ""
-    for _, Button in ipairs(self.Buttons) do
-        Seen = Seen..Button.Text..tostring(Button.On).."|"
-    end
-    if Seen ~= self.Seen then
-        self.Seen = Seen
-        self:updateScreenButtons()
-    end
+    self:setButtons({
+        { self.Starting and "OPENING" or Open and "CLOSE" or "OPEN", Open },
+        { Queue and not Busy and "CALL" or "" },
+        [5] = { self.Tag and "ALL TAGS" or "" },
+        [6] = { Item and not Busy and "SKIP" or "" },
+        [8] = { Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", Busy },
+    })
 
 end
 
@@ -768,6 +903,10 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
     self:guarded(function()
         if Index == 1 then
             self:pressDoors()
+        elseif Index == 2 then
+            self:pressCall()
+        elseif Index == 8 and self.Calls then
+            self:startCall()
         elseif Index == 5 then
             self.Tag = nil
         elseif Index == 6 then

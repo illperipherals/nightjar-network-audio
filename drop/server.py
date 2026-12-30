@@ -19,6 +19,7 @@ import http.client
 import http.server
 import json
 import math
+import operator
 import os
 import re
 import secrets
@@ -31,19 +32,25 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.7.1"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.8"                     # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
 MAX_WAITING = 64
 MAX_WAITING_PER_GUEST = 5
 MAX_AT_ONCE = 24                    # connections; the others wait in the system's own queue
+MAX_LIVE = 400                      # phones and screens that hear at once when a sound plays
 MAX_UPLOADS = 3                     # that are read and written at the same time
 MIN_FREE = 200 * 1024 * 1024        # on the card
 MAX_TAGS = 5
 MAX_TAG = 20
 MAX_NAME = 40
 CLOUD_SIZE = 40
+CALL_LEAD = 20                      # seconds of countdown before everyone does it
+CALL_SECONDS = 4                    # that the phones then record
+CALL_WAIT = 25                      # for the takes of slow phones
+MAX_TAKES = 150
+MAX_JOINS_PER_GUEST = 4             # a page that was loaded again joins again
 
 
 class Refused(Exception):
@@ -127,6 +134,104 @@ def make_wav(channels, rate, bits, pcm):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# Crowd calls: everyone does the same thing at once, their phones record it, and all takes become one sound
+
+def levels(samples, hop):
+    """How loud it is, hop by hop"""
+    return [math.sqrt(sum(map(operator.mul, part, part)) / len(part))
+            for part in (samples[at:at + hop] for at in range(0, len(samples), hop))]
+
+
+class Crowd:
+    """The sum of all takes. Each is lined up with those before it as it comes, and is then forgotten"""
+    RATE = 48000
+    HOP = RATE // 100
+    MOST_SHIFT = 90                     # hops that a phone may have started early or late
+    LENGTH = (CALL_SECONDS + 4) * 100   # hops
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.takes = 0
+        self.sides = [array.array("q", bytes(8 * self.LENGTH * self.HOP)) for _ in range(2)]
+        self.shape = [0.0] * self.LENGTH
+
+    def add(self, data):
+        channels, rate, bits, pcm, _ = read_wav(data)
+        if (channels, rate, bits) != (1, self.RATE, 16):
+            raise Refused(415, "A take has to be mono, 48 kHz and 16 bit.")
+        samples = array.array("h", pcm[:2 * self.HOP * (self.LENGTH - 2 * self.MOST_SHIFT)])
+        loud = levels(samples, self.HOP)
+        top = max(loud)
+        if top < 30:                    # -60 dB: a microphone that heard nothing
+            return False
+        middle = sum(loud) / len(loud)
+        shape = [(x - middle) / top for x in loud]
+        with self.lock:
+            start = self.MOST_SHIFT + (self.find_shift(shape) if self.takes else 0)
+            for at, x in enumerate(shape, start):
+                self.shape[at] += x
+            # Every phone counts the same, but one that heard next to nothing isn't brought up all the way
+            gain = 4000 / max(top, 400)
+            place = 0.15 + 0.7 * (self.takes * 0.618034 % 1)        # spread from left to right
+            for side, part in zip(self.sides, (math.cos(place * math.pi / 2), math.sin(place * math.pi / 2))):
+                first, factor = start * self.HOP, max(1, round(64 * gain * part))
+                side[first:first + len(samples)] = array.array("q", map(operator.add, side[first:first + len(samples)],
+                                                                        map(factor.__mul__, samples)))
+            self.takes += 1
+        return True
+
+    def find_shift(self, shape):
+        """The shift in hops at which a take looks most like the crowd so far, or 0 when it looks like none of it"""
+        own = math.sqrt(sum(map(operator.mul, shape, shape))) or 1
+        best, found = 0.3, 0
+        for shift in sorted(range(-self.MOST_SHIFT, self.MOST_SHIFT + 1), key=abs):
+            there = self.shape[self.MOST_SHIFT + shift:self.MOST_SHIFT + shift + len(shape)]
+            size = own * math.sqrt(sum(map(operator.mul, there, there)))
+            alike = sum(map(operator.mul, shape, there)) / size if size else 0
+            if alike > best + 0.001:
+                best, found = alike, shift
+        return found
+
+    def finish(self):
+        """The crowd as a WAV without what is around it, at -1 dB, and its length in seconds"""
+        with self.lock:
+            loud = levels(array.array("d", map(operator.add, *self.sides)), self.HOP)
+            room = sorted(x for x in loud if x)[len([x for x in loud if x]) // 10]
+            enough = room + 0.12 * (max(loud) - room)
+            heard = [at for at, x in enumerate(loud) if x >= enough]
+            first, last = max(0, heard[0] - 2) * self.HOP, min(self.LENGTH, heard[-1] + 25) * self.HOP
+            left, right = (side[first:last] for side in self.sides)
+        factor = 0.89 * 32767 / max(1, max(map(abs, left)), max(map(abs, right)))
+        size, ring = len(left), 20 * self.HOP
+        pcm = array.array("h", bytes(4 * size))
+        for channel, side in enumerate((left, right)):
+            tail = size - ring
+            pcm[channel::2] = array.array("h", [int(x * factor * (1 if at < tail else (size - at) / ring)) for at, x in enumerate(side)])
+        return make_wav(2, self.RATE, 16, pcm.tobytes()), size / self.RATE
+
+
+class Call:
+    """One crowd call, from the countdown to the sound"""
+
+    def __init__(self, number, text):
+        self.number, self.text = number, text
+        self.start = time.monotonic() + CALL_LEAD
+        self.crowd = Crowd()
+        self.guests = collections.Counter()
+        self.tokens = set()             # of phones that joined and have not sent their take
+        self.joined, self.coming = 0, 0
+        self.phase = "call"             # then "mix", and at the end "done" or "none"
+
+    def left(self):
+        return self.start - time.monotonic()
+
+    def is_over(self):
+        """Nothing more will come"""
+        late = -self.left() - CALL_SECONDS
+        return late > 0 and not self.coming and (late > CALL_WAIT or late > 1 and not self.tokens)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # The queue
 
 class Queue:
@@ -136,10 +241,14 @@ class Queue:
         self.samples, self.state = samples, state
         self.lock = threading.RLock()
         self.address = get_address()
-        self.items = []                 # oldest first; their status is "waiting" or "loaded"
+        self.items = []                 # oldest first; "waiting", "loaded", or "off" when it left its pad
         self.open = False
         self.secure, self.secure_name = False, ""       # HTTPS, for the microphone of the phones
         self.number = 0
+        self.run = secrets.token_hex(4)         # the numbers start anew with every server
+        self.live = Live()
+        self.call = None                        # the crowd call that is on, or the last one
+        self.told = 0
         self.revision = 0
         self.coming = collections.Counter()     # uploads that are being received, by guest
         self.night = os.path.join(samples, time.strftime("%Y-%m-%d"))
@@ -181,6 +290,10 @@ class Queue:
             lines += ["\t".join(["tag", tag, str(count)]) for tag, count in self.cloud()]
             lines += ["\t".join(["item", str(item["id"]), item["status"], f"{item['seconds']:.1f}", item["name"], item["by"],
                                  ", ".join(item["tags"]), item["path"]]) for item in self.waiting()]
+            if self.call:
+                call = self.call
+                lines.append("\t".join(["call", call.phase, str(call.number), str(math.ceil(call.left())), str(call.joined),
+                                        str(call.crowd.takes), call.text]))
             lines.append("end")
             write(os.path.join(self.state, "queue.tsv"), "\n".join(lines).encode() + b"\n")
 
@@ -189,6 +302,8 @@ class Queue:
         with self.lock:
             return {"open": self.open, "waiting": len(self.waiting()), "sent": self.number,
                     "tags": [{"tag": tag, "count": count} for tag, count in self.cloud()],
+                    "run": self.run, "pads": {item["id"]: item["played"] for item in self.items if item["status"] == "loaded"},
+                    "call": self.public_call(),
                     "secure": self.secure, "secure_name": self.secure_name,
                     "limits": {"seconds": MAX_SECONDS, "tags": MAX_TAGS, "tag": MAX_TAG, "name": MAX_NAME}}
 
@@ -226,21 +341,32 @@ class Queue:
                 os.remove(path)
                 raise Refused(403, "Uploads are closed right now.")
             self.items.append({"id": number, "status": "waiting", "seconds": seconds, "name": name, "by": by, "tags": tags,
-                               "path": path, "guest": guest})
+                               "path": path, "guest": guest, "played": False})
             self.changed()
         self.log(f"sample {number}: {seconds:.1f} s, {rate} Hz, {channels} channels")
-        return {"id": number, "name": name, "tags": tags, "seconds": round(seconds, 2)}
+        return {"id": number, "run": self.run, "name": name, "tags": tags, "seconds": round(seconds, 2)}
 
     def command(self, words):
         """A command of Maschine's page. False ends the server"""
         verb, rest = words[0], words[1:]
+        if verb == "played":            # often, so without a log or a new queue.tsv
+            self.play(rest)
+            return True
         with self.lock:
             item = next((item for item in self.items if rest and str(item["id"]) == rest[0]), None)
-            if verb in ("open", "close"):
+            if verb == "call":
+                self.start_call(" ".join(rest))
+            elif verb == "cancel":
+                if self.call and self.call.phase == "call":
+                    self.call.phase = "none"
+                    self.tell_call()
+            elif verb in ("open", "close"):
                 self.open = verb == "open"
                 self.hidden = self.read_hidden()
             elif verb == "loaded" and item:
                 item["status"] = "loaded"
+            elif verb == "off" and item:
+                item["status"] = "off"
             elif verb == "skip" and item:
                 self.items.remove(item)
                 skipped = os.path.join(self.night, "Skipped")
@@ -257,6 +383,98 @@ class Queue:
             threading.Thread(target=self.load, args=(item, *map(int, rest[1:3])), daemon=True).start()
         return True
 
+    def public_call(self):
+        with self.lock:
+            call = self.call
+            if not call or call.phase not in ("call", "mix"):
+                return None
+            return {"id": call.number, "text": call.text, "in": round(call.left() * 1000), "seconds": CALL_SECONDS,
+                    "joined": call.joined}
+
+    def tell_call(self):
+        self.told = time.monotonic()
+        self.changed()
+        self.live.tell({"run": self.run, "call": self.public_call()})
+
+    def start_call(self, text):
+        with self.lock:
+            if self.public_call():
+                return
+            self.number += 1            # the sound's number, so that phones know it before it exists
+            self.call = Call(self.number, clean_text(text, 60) or "Make some noise")
+            self.tell_call()
+
+    def tick(self):
+        """Every now and then from the main loop"""
+        with self.lock:
+            call = self.call
+            if not call or call.phase != "call":
+                return
+            if call.is_over():
+                call.phase = "mix"
+                self.tell_call()
+                threading.Thread(target=self.finish_call, args=(call,), daemon=True).start()
+            elif time.monotonic() - self.told > 1:
+                self.tell_call()
+
+    def finish_call(self, call):
+        phase = "none"
+        try:
+            if call.crowd.takes:
+                data, seconds = call.crowd.finish()
+                os.makedirs(self.night, exist_ok=True)
+                path = os.path.join(self.night, f"{time.strftime('%H%M%S')}-{call.number:03d} {file_name('Crowd ' + call.text)}.wav")
+                write(path, data)
+                with self.lock:
+                    people = "1 phone" if call.crowd.takes == 1 else f"{call.crowd.takes} phones"
+                    self.items.append({"id": call.number, "status": "waiting", "seconds": seconds, "name": call.text[:MAX_NAME].strip(),
+                                       "by": people, "tags": ["crowd"], "path": path, "guest": "", "played": False})
+                phase = "done"
+        except Exception as error:
+            self.log(f"crowd: {error!r}")
+        with self.lock:
+            call.phase = phase
+            self.tell_call()
+        self.log(f"crowd call {call.number}: {call.joined} joined, {call.crowd.takes} takes, {phase}")
+
+    def join(self, guest):
+        with self.lock:
+            call = self.call
+            if not call or call.phase != "call" or call.left() < 0.3:
+                raise Refused(409, "Too late for this one.")
+            if call.joined >= MAX_TAKES or call.guests[guest] >= MAX_JOINS_PER_GUEST:
+                raise Refused(429, "This one is full.")
+            call.guests[guest] += 1
+            call.joined += 1
+            token = secrets.token_hex(8)
+            call.tokens.add(token)
+            return {"id": call.number, "run": self.run, "token": token, "in": round(call.left() * 1000), "seconds": CALL_SECONDS}
+
+    def begin_take(self, token):
+        with self.lock:
+            call = self.call
+            if not call or call.phase != "call" or token not in call.tokens or call.left() > 0:
+                raise Refused(409, "Too late for this one.")
+            call.tokens.remove(token)
+            call.coming += 1
+            return call
+
+    def end_take(self, call, token, arrived):
+        with self.lock:
+            call.coming -= 1
+            if not arrived:             # it may try again
+                call.tokens.add(token)
+
+    def play(self, numbers):
+        """Tells the phones and the big screen what has started. No names: everyone hears it"""
+        with self.lock:
+            items = [item for item in self.items if str(item["id"]) in numbers and item["status"] == "loaded"]
+            for item in items:
+                item["played"] = True
+            tags = sorted({tag for item in items for tag in item["tags"]})
+        if items:
+            self.live.tell({"run": self.run, "ids": [item["id"] for item in items], "tags": tags})
+
     def load(self, item, group, sound):
         """Loads a sample through Maschine's MCP server, and leaves the answer in answer-<id>"""
         try:
@@ -266,6 +484,43 @@ class Queue:
             answer = "error " + clean_text(error, 200)
         self.log(f"load {item['id']}: {answer}")
         write(os.path.join(self.state, f"answer-{item['id']}"), answer.encode() + b"\n")
+
+
+class Live:
+    """Connections that stay open to hear at once when a sound plays (server-sent events). None of them has a thread: the
+    main loop writes to all, and one that doesn't take it at once is dropped. The browser then comes back by itself"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.sockets = []
+
+    def is_full(self):
+        with self.lock:
+            return len(self.sockets) >= MAX_LIVE
+
+    def add(self, connection):
+        with self.lock:
+            connection.settimeout(0)
+            self.sockets.append(connection)
+
+    def has(self, connection):
+        with self.lock:
+            return any(connection is other for other in self.sockets)
+
+    def tell(self, value=None):
+        """An event, or without a value a sign of life, which finds those that are gone"""
+        data = b":\n\n" if value is None else b"data: " + json.dumps(value).encode() + b"\n\n"
+        with self.lock:
+            sockets = list(self.sockets)
+        for connection in sockets:
+            try:
+                if connection.send(data) == len(data):
+                    continue
+            except OSError:             # also the ones of a secure connection
+                pass
+            with self.lock:
+                self.sockets = [other for other in self.sockets if other is not connection]
+            connection.close()
 
 
 def get_address():
@@ -499,6 +754,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/live" and self.command == "GET":
+            self.go_live()
+            return
         if path == "/api/state":
             data = json.dumps(self.queue.public()).encode()
             kind, tag = "application/json", hashlib.sha256(data).hexdigest()[:16]
@@ -516,10 +774,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def go_live(self):
+        """Hands the connection to Live, and this thread and its place are free again"""
+        if self.queue.live.is_full():
+            self.answer_json(503, {"error": "Too many are listening."})
+            return
+        self.close_connection = True
+        self.send_response(200)
+        for name, value in (("Content-Type", "text/event-stream"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")):
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(b"retry: 3000\n\n")
+        self.queue.live.add(self.connection)
+
     def do_POST(self):
         url = urllib.parse.urlsplit(self.path)
         try:
-            if url.path != "/api/samples":
+            if url.path not in ("/api/samples", "/api/call/join", "/api/call/take"):
                 raise Refused(404, "Nothing here.")
             # A web page from elsewhere must not send things through a guest's browser
             origin = self.headers.get("Origin")
@@ -532,6 +803,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 raise Refused(413, "This file is too big.")
             field = {name: values[0] for name, values in urllib.parse.parse_qs(url.query, max_num_fields=10).items()}
             guest = self.client_address[0]
+            if url.path == "/api/call/join":
+                self.receive(min(int(length), 1000))
+                self.answer_json(201, self.queue.join(guest))
+                return
+            if url.path == "/api/call/take":
+                self.take(field.get("token"), int(length))
+                return
             self.queue.reserve(guest)
             try:
                 with self.uploads:
@@ -549,6 +827,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             self.queue.log(f"error: {error!r}")
             self.answer_json(500, {"error": "That didn't work. Try again."})
+
+    def take(self, token, length):
+        if length > 2_000_000:
+            raise Refused(413, "This take is too big.")
+        call, arrived = self.queue.begin_take(token), False
+        try:
+            with self.uploads:
+                data = self.receive(length)
+                arrived = True
+                call.crowd.add(data)
+        finally:
+            self.queue.end_take(call, token, arrived)
+        self.answer_json(201, {"id": call.number, "run": self.queue.run, "name": call.text})
 
     def receive(self, length):
         """The body, within a minute: a slow phone must not hold one of the few places for uploads"""
@@ -588,6 +879,10 @@ class Server(http.server.ThreadingHTTPServer):
             self.shutdown_request(request)
         finally:
             self.places.release()
+
+    def shutdown_request(self, request):
+        if not (Handler.queue and Handler.queue.live.has(request)):
+            super().shutdown_request(request)
 
     def handle_error(self, request, address):
         pass                            # a guest who went away
@@ -639,7 +934,7 @@ def main():
     if not server:
         sys.exit(f"port {port}: {problem}")
     for name in os.listdir(state):
-        if name.startswith(("cmd-", "answer-")):
+        if name.startswith(("cmd-", "answer-", "pads.tsv")):
             os.remove(os.path.join(state, name))
     queue = Handler.queue = Queue(samples, state)
     os.makedirs(samples, exist_ok=True)
@@ -647,9 +942,13 @@ def main():
     queue.secure = server.secure is not None
     write(os.path.join(state, "pid"), str(os.getpid()).encode())
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    running, looked = True, time.monotonic()
+    running, looked, alive = True, time.monotonic(), time.monotonic()
     while running:
-        time.sleep(0.1)
+        time.sleep(0.04)                # a phone should light up with its sound, not after it
+        if time.monotonic() - alive > 15:
+            alive = time.monotonic()
+            queue.live.tell()
+        queue.tick()
         if time.monotonic() - looked > 5:       # another network, or a cable
             looked, address = time.monotonic(), get_address()
             if address != queue.address:

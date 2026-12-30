@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.7.1.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.8.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -19,7 +19,7 @@ The [web installer](https://illperipherals.github.io/nightjar-network-audio/) ha
 
 By hand, into the folder `Native Instruments/Maschine Resources/Custom/3.7.3` on the card:
 
-1. Copy `mod.lua`, `NightjarDropPage.lua`, `FindPath.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
+1. Copy `mod.lua`, `NightjarDropPage.lua`, `FindPath.lua`, `Pads.lua`, `server.py` and the folder `web` from `drop/` to `Scripts/Mods/nightjar-drop`.
 2. Copy `style.txt` to `stylesheets/Maschine/HW/MaschineMH1071/Mods/nightjar-drop.txt`, and the pictures to `pictures/Maschine/HW/MH1071/Mods/nightjar-drop`.
 3. Add `"nightjar-drop",` to `Scripts/Mods/enabled.lua`, and the stylesheet to the list at the top of `ExpandYourSoundPage.txt`, like those of the other mods there.
 4. Press RELOAD on the Maschine+.
@@ -32,11 +32,12 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 ![Drawing of the page: the waiting sounds with the tag vocal on the left; the picked one, its tags, the pad, the strip of tags with vocal picked, and the address on the right](images/drop-page.png)
 
-*A drawing, not a photo.*
+*A drawing, not a photo. The CALL button, second from the left, is newer.*
 
 | Control | What it does |
 |---|---|
 | OPEN / CLOSE | Lets people send sounds, or stops them. Closed after every start |
+| CALL | Asks the whole crowd for one sound: see [Crowd calls](#crowd-calls) |
 | 4-D encoder or knobs 1 to 4 | Pick a sound |
 | Knobs 5 to 8 | Scroll through the tags above them. The list shows only the sounds with the picked tag |
 | ALL TAGS | Shows all sounds again |
@@ -64,6 +65,35 @@ The page is made for a dark, loud room: black, with big buttons, and everything 
 
 **Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press OPEN or CLOSE. The names of sounds are not filtered, but only you see them.
 
+### Crowd calls
+
+You ask, everyone does it at the same moment, and all phones together make one big sound for a pad.
+
+![A phone with "Everybody clap!" and a countdown, the same phone after "I'm in", at the moment itself with "NOW!", and after it; below, the big screen with the countdown and with "NOW!"](images/drop-call.png)
+
+1. Press **CALL**, pick what to ask for with the encoder, and press **GO**. It works with the doors open or closed.
+2. Every phone that has the page open, and the big screen, count down from 20. People tap **I'm in** and allow the microphone. Your page shows how many are in, and CANCEL calls it off.
+3. **Turn the music down for the moment itself.** The phones hear everything in the room.
+4. At zero everything says NOW!, and the phones record 4 seconds by themselves and send them.
+5. Drop lines the takes up, spreads them from left to right and mixes them. The sound is then picked in your list, with the tag `crowd`. LOAD puts it on a pad, and when it plays, every phone that took part lights up.
+
+- **Your own calls:** write them in a text file named `Crowd calls.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It replaces the built-in list, and is read each time you press CALL.
+- **Ask people to open the page and record something early in the night.** The first time, a phone shows its warning about the connection, and 20 seconds are short for that.
+- Up to 150 phones can join one call. Only the mix is saved, not the single takes.
+- A phone that is slow to send holds the mix up for 25 seconds, or up to a minute more if it has begun to send.
+
+### "That's you!"
+
+When a sound plays, the phone that sent it lights up, and its tags light up on the big screen.
+
+![A phone that says the sound is on a pad, the same phone lit up with "That's you!", and the big screen with the tags clap and shout lit](images/drop-you.png)
+
+- **It listens to the pad's output**, on every page of the Maschine+ and in every group. So it should work for pads, patterns and scenes alike. A sound that is muted or very quiet lights nothing.
+- **It is one calm glow** of about 1.6 seconds, never a strobe, however fast you play.
+- **The page has to be open on the phone.** Over HTTPS the page also keeps the screen on, for 20 minutes after the last sound that was sent or played. Over plain HTTP the phone locks as always. A phone that was locked shows afterwards that its sound is in the show.
+- **It stops** when you load another sample on the pad, move the pad to another place, or open another project.
+- **No names go out.** Everyone's page hears only the number and the tags of a sound that plays.
+
 ### Recording, and the phone's warning
 
 Browsers give a page the microphone only over a secure connection (HTTPS), and nobody on the internet can vouch for a Maschine+ in a club. So the first tap on Record explains that the phone will warn that the connection is not private, and how to go on. Most phones ask only once. One phone has been past it so far. Picking a file needs none of that. The connection is encrypted, but the phone can't check who is at the other end.
@@ -86,7 +116,7 @@ The web page uses this address, and anything else can too:
 curl --data-binary @door.wav "http://maschine-plus.local:3030/api/samples?name=Door&from=Ana&tags=door,loud"
 ```
 
-The body is a WAV file: mono or stereo, 16 or 24 bit or 32 bit float, 8 to 96 kHz. `name`, `from` and `tags` are optional. The answer is JSON: `id`, `name`, `tags` and `seconds`, or `error` with a sentence that says why. `GET /api/state` tells whether uploads are open, how many sounds wait, and the tags with their counts.
+The body is a WAV file: mono or stereo, 16 or 24 bit or 32 bit float, 8 to 96 kHz. `name`, `from` and `tags` are optional. The answer is JSON: `id`, `name`, `tags` and `seconds`, or `error` with a sentence that says why. `GET /api/state` tells whether uploads are open, how many sounds wait, and the tags with their counts. `GET /api/live` stays open and sends an event whenever a sound starts (server-sent events): `run`, `ids` and `tags`. `run` changes when the server starts again, and the numbers then begin at 1.
 
 ## If something isn't right
 

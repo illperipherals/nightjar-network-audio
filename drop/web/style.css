@@ -17,7 +17,7 @@ body { margin: 0; background: var(--night); color: var(--text); font: 17px/1.45 
    to touch, and every answer is something to see */
 .guest { --night: #000; --dusk: #15132b; font-size: 19px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
 .guest header, .guest main { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 20px; }
-.guest header { display: flex; justify-content: center; padding-top: 14px; }
+.guest header { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 14px; }
 .guest .doors { font-weight: 700; padding: 6px 15px; border-radius: 99px; background: #3a1720; color: #ffb3bc; }
 .guest .doors.open { background: #12331f; color: #a5f3b8; }
 .guest main { flex: 1; display: flex; flex-direction: column; }
@@ -97,6 +97,29 @@ details input { margin-bottom: 14px; }
 .big footer { display: flex; justify-content: center; align-items: baseline; gap: 1.2vw; padding: 2.5vh; font-size: 4vmin; background: rgb(10 10 24 / .6); }
 .big .doors { color: var(--text); }
 .big strong { color: var(--sun); }
+/* A tag whose sound plays. It lights up fast and goes out slowly */
+.big .cloud > .playing { color: #21130a; background: var(--sun); box-shadow: 0 0 5vmin var(--rose); transition: font-size .6s; }
+/* The phone whose sound plays: the whole screen is the sunset */
+.mine { margin: 0; font-weight: 700; color: var(--sun); text-align: center; overflow-wrap: anywhere; }
+.you { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 24px; text-align: center; color: #1a0d05; background: linear-gradient(#ffd27a, #ff9160 55%, #ff5f8a); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+.you.playing { opacity: 1; visibility: visible; transition: opacity .08s; }
+.you svg { height: 34vh; fill: #1a0d05; }
+.you strong { font-size: min(17vw, 84px); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.you span { font-size: 26px; font-weight: 700; overflow-wrap: anywhere; }
+/* A crowd call covers the page, and at the moment itself everything is the sunset */
+.call { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.guest .call { position: fixed; inset: 0; z-index: 2; padding: 24px 24px max(20px, env(safe-area-inset-bottom)); background: #000; }
+.call h1, .call p { margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.guest .call h1 { font-size: 44px; }
+.call strong { font-size: min(44vw, 34vh); font-weight: 800; line-height: 1.1; color: var(--sun); font-variant-numeric: tabular-nums; min-height: 1.1em; }
+.guest .call p { min-height: 3em; font-size: 22px; }
+.now .call { background: linear-gradient(#ffd27a, #ff9160 55%, #ff5f8a); color: #1a0d05; }
+.now .call strong { color: #1a0d05; font-size: min(27vw, 34vh); }
+.big .call { flex: 1; padding: 2vh 5vw; }
+.big .call p { font-size: 11vmin; font-weight: 800; line-height: 1.1; }
+.big .call strong { font-size: 42vmin; line-height: 1; min-height: 1em; }
+.big .call span { font-size: 5vmin; min-height: 1.5em; }
 /* On the phones the tags are buttons, big enough for a thumb */
 .guest .cloud > button { min-height: 54px; padding: 6px 17px; border: 2px solid; border-radius: 99px; font-weight: 700;
   font-size: calc(19px + 13px * var(--weight, 0)); }

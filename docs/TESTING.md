@@ -109,7 +109,7 @@ Network: both devices go through a GL.iNet Opal router. The earlier results are 
 
 The [test plan](TEST-PLAN.md) has the steps for the first point and for the main untested setups.
 
-- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, a pad's old sample after LOAD, and UNDO.
+- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, phones and tags that light up when a sound plays, crowd calls (both 0.8), a pad's old sample after LOAD, and UNDO.
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
