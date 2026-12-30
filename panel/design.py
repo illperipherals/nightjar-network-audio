@@ -1,11 +1,11 @@
 """Draws the panels, knob strips, thumbnails and names. Needs Pillow and rsvg-convert.
 
 Brass is what you can change, and the network. Cream is a reading, and the local sound. Green, yellow and red are
-for lamps and the meter only. make_overlay.py has the same two colours for the value texts.
+for lamps and the meter only. Every colour is solid: no gradients, no glows. make_overlay.py has the same two colours for the value texts.
 """
 import io, math, subprocess
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 here=Path(__file__).resolve().parent; F="Avenir Next"
 BODY,PLATE,WELL,EDGE,LIGHT="#292b26","#30332d","#171b17","#11120f","#5a5d50"
 CREAM,LABEL,BRASS,MUTED="#f1e7cc","#c1c3ad","#ffc36a","#8f927f"
@@ -40,7 +40,7 @@ def arrow(x,y,c,out,s):
 BADGE=Image.open(here/"ableton-link-badge-black.png")   # Ableton's own badge: only ever scaled, black version on dark
 def badge(img,x,y,w):
     b=BADGE.resize((w,round(w*BADGE.height/BADGE.width)),Image.LANCZOS); img.alpha_composite(b,(x,round(y-b.height/2)))
-NIGHTJAR=Image.open(here/"nightjar-logo.png").convert("RGBA"); NIGHTJAR=NIGHTJAR.crop(NIGHTJAR.getchannel("A").point(lambda v:255*(v>40)).getbbox())   # Nightjar's logo, only ever scaled
+NIGHTJAR=Image.open(here/"nightjar-logo-flat.png").convert("RGBA"); NIGHTJAR=NIGHTJAR.crop(NIGHTJAR.getchannel("A").point(lambda v:255*(v>40)).getbbox())   # Nightjar's logo, only ever scaled
 def nightjar(img,right,y,h):
     n=NIGHTJAR.resize((round(h*NIGHTJAR.width/NIGHTJAR.height),h),Image.LANCZOS); img.alpha_composite(n,(right-n.width,y)); return n.width
 def panel(key):
@@ -68,8 +68,7 @@ def ray(g,a,r1,r2,fill,w): c=33*Q; g.line([c+r1*Q*math.cos(a),c+r1*Q*math.sin(a)
 def knob(i,n):
     g=ImageDraw.Draw(i); c=33*Q; v=n/63
     for k in range(25): ray(g,math.radians(135+270*k/24),26,31,rgb(BRASS)+(255,) if n and k/24<=v+.001 else (94,97,84,255),2)
-    for r in range(21*Q,0,-2): s=1-r/(21*Q); g.ellipse([c-r,c-r,c+r,c+r],fill=(round(46+16*s),round(49+16*s),round(43+15*s),255))
-    g.ellipse([c-21*Q,c-21*Q,c+21*Q,c+21*Q],outline=(122,125,110,255),width=round(1.5*Q))
+    g.ellipse([c-21*Q,c-21*Q,c+21*Q,c+21*Q],fill=(62,65,58,255),outline=(122,125,110,255),width=round(1.5*Q))
     ray(g,math.radians(135+270*v),8,18,rgb(BRASS)+(255,),3.5)
 def switch(i,n):
     on=n>=32; g=ImageDraw.Draw(i); c=rgb(BRASS) if on else (143,146,127)
@@ -84,10 +83,7 @@ LAMPS={"send-lamp":[OFF,PALE,GREEN,YELLOW,RED],                          # Off, 
 def lamp(LAMP):
     def d(i,n):
         s=round(n/63*(len(LAMP)-1)); c=LAMP[s]; m=33*Q
-        if s:
-            h=Image.new("RGBA",i.size); ImageDraw.Draw(h).ellipse([m-21*Q,m-21*Q,m+21*Q,m+21*Q],fill=c+(120,)); i.alpha_composite(h.filter(ImageFilter.GaussianBlur(4*Q)))
-        g=ImageDraw.Draw(i); g.ellipse([m-17*Q,m-17*Q,m+17*Q,m+17*Q],fill=rgb(WELL)+(255,),outline=(122,125,110,255),width=round(1.5*Q)); g.ellipse([m-11*Q,m-11*Q,m+11*Q,m+11*Q],fill=c+(255,))
-        if s: g.ellipse([m-6*Q,m-8*Q,m+1*Q,m-3*Q],fill=tuple(min(255,v+70) for v in c)+(255,))
+        g=ImageDraw.Draw(i); g.ellipse([m-17*Q,m-17*Q,m+17*Q,m+17*Q],fill=rgb(WELL)+(255,),outline=(122,125,110,255),width=round(1.5*Q)); g.ellipse([m-13*Q,m-13*Q,m+13*Q,m+13*Q],fill=c+(255,))
     return strip(d)
 METER=(330,15)
 def meter():   # 64 frames: -60 to 0 dB in 33 segments

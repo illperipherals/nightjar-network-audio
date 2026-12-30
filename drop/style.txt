@@ -110,7 +110,7 @@ Label.NightjarDropChip
     font-size: 15;
     horizontal-alignment: center;
     vertical-alignment: center;
-    background-color: rgb(37, 33, 72);
+    background-color: rgb(24, 21, 46);
     foreground-color: rgb(150, 232, 255);
 }
 Label.NightjarDropChip[look=on] { background-color: rgb(255, 184, 77); foreground-color: $colorBlack; }

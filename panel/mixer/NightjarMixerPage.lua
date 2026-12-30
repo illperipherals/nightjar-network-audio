@@ -8,7 +8,7 @@
 -- With SHIFT, the first button sends every sound of the focused group, or takes those Sends off again (SendGroup.lua).
 -- The next ones switch all Sends, record stems, ask Live for a track for each Send of the focused group, and switch
 -- Maschine's Link.
--- Out to the network is the sunset of Nightjar's logo, in from it the blue. design.py draws it all and writes style.txt.
+-- Out to the network is the sun of Nightjar's logo, in from it the blue. design.py draws it all and writes style.txt.
 --
 -- A plug-in can be removed at any moment, and a script that uses an object that is gone can take Maschine down. So
 -- the page keeps only where a plug-in is (group, sound, slot) and looks it up again each time.

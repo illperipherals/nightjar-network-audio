@@ -123,7 +123,7 @@ Label.NightjarMixerQuiet
     font-size: 20;
     horizontal-alignment: center;
     vertical-alignment: center;
-    foreground-color: rgb(255, 190, 76);
+    foreground-color: rgb(255, 184, 77);
 }
 
 Label.NightjarMixerHint
@@ -145,7 +145,7 @@ Label.NightjarMixerFlow[look=receive] { image: url("Maschine/HW/MH1071/Mods/nigh
 
 Label.NightjarMixerFader[look=send] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/fader-send.png"); animations: 64; }
 Label.NightjarMixerMeter[look=send] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/meter-send.png"); animations: 31; }
-Label.NightjarMixerValue[look=send] { foreground-color: rgb(255, 190, 76); }
+Label.NightjarMixerValue[look=send] { foreground-color: rgb(255, 184, 77); }
 
 Label.NightjarMixerFader[look=receive] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/fader-receive.png"); animations: 64; }
 Label.NightjarMixerMeter[look=receive] { image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/meter-receive.png"); animations: 31; }
