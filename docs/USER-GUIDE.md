@@ -17,7 +17,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 **New in 0.6.0:** [the network mixer](#the-network-mixer), [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel), [Record stems to the SD card](#record-stems-to-the-sd-card) and [Catch and chop](#catch-and-chop). They have been tried only briefly on a Maschine+. In a project saved with an older version, remove the plug-in from the sound and add it again to see the new settings.
 
-**Not in a release yet:** [Nightjar Drop](DROP.md) lets people send sounds from their phones to your pads. It has a guide of its own, and the web installer has it as a pre-release.
+**Not in a release yet:** [Nightjar Drop](DROP.md) lets people send sounds from their phones to your pads, or make one big sound together. It has a guide of its own, and the web installer has it as a pre-release.
 
 **In this guide:** [Send a sound](#send-a-sound) · [Network mixer](#the-network-mixer) · [Send a Group](#send-a-whole-group-each-drum-on-its-own-channel) · [Record stems](#record-stems-to-the-sd-card) · [Receive audio](#receive-audio) · [Catch and chop](#catch-and-chop) · [Sample and slice](#sample-and-slice-what-you-receive) · [The front panel](#the-front-panel) · [Ableton Live](#use-with-ableton-live) · [If something isn't right](#if-something-isnt-right) · [Install, update and remove](#install-update-and-remove)
 
