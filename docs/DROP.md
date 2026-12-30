@@ -111,7 +111,7 @@ When a sound plays, the phone that sent it lights up, and its tags light up on t
 ![A phone that says the sound is on a pad, the same phone lit up with "That's you!", and the big screen with the tag voice lit](images/drop-you.png)
 
 - **It listens to the pad's output**, on every page of the Maschine+ and in every group. So it should work for pads, patterns and scenes alike. A sound that is muted or very quiet lights nothing.
-- **It lights up calmly once** of about 1.6 seconds, never a strobe, however fast you play.
+- **It lights up calmly, once,** for about 1.6 seconds, never a strobe, however fast you play.
 - **The page has to be open on the phone.** Over HTTPS the page also keeps the screen on, for 20 minutes after the last sound that was sent or played. Over plain HTTP the phone locks as always. A phone that was locked shows afterwards that its sound is in the show.
 - **It stops** when you load another sample on the pad, move the pad to another place, or open another project.
 - **No names go out.** Everyone's page hears only the number and the tags of a sound that plays.
