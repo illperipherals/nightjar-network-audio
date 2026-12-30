@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page of the guests, one thing at a time: get a sound, tap tags and send, done
+import { phoneCalls } from "./calls.js";
 import { drawCloud, watch } from "./cloud.js";
 import { glow, listenLive } from "./live.js";
 import { makeWav, prepare } from "./sound.js";
@@ -81,7 +82,7 @@ function drawWave(played = 1) {
 
 // What this phone has sent, by number, so that it knows its own sounds when they play. It stays here: the server tells
 // everyone only the number and the tags of a sound that plays
-let mine = { run: "", names: {} }, live = false, wake = null, awake = 0;
+let mine = { run: "", names: {} }, wake = null, awake = 0;
 try { mine = JSON.parse(localStorage.getItem("mine")) ?? mine; } catch { /* a private window: this page only */ }
 
 function remember({ run, id, name }) {
@@ -92,8 +93,6 @@ function remember({ run, id, name }) {
 }
 
 function follow() {
-  if (!live) listenLive(onPlay);
-  live = true;
   awake = Date.now() + 20 * 60000;
   stayAwake();
 }
@@ -142,11 +141,20 @@ function startOver() {
 function record() {
   if (recording) return recording.stop();
   say("");
-  if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) return listen();
-  if (location.protocol === "https:" || !state.secure) return say("This phone can't record here. Pick a sound file instead.", "bad");
-  if (state.secure_name) return goSecure();
-  show("trust");
-  at("trust-title").focus({ preventScroll: true });
+  if (canRecord()) listen();
+}
+
+// Whether there is a microphone. If only the secure page is missing, it goes there
+function canRecord(before = () => {}) {
+  if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) return true;
+  before();
+  if (location.protocol === "https:" || !state.secure) say("This phone can't record here. Pick a sound file instead.", "bad");
+  else if (state.secure_name) goSecure();
+  else {
+    show("trust");
+    at("trust-title").focus({ preventScroll: true });
+  }
+  return false;
 }
 
 function goSecure() {
@@ -304,10 +312,13 @@ function doors(text) {
   document.body.classList.toggle("closed", !state.open);
   refresh();
 }
+const callNews = phoneCalls({ getContext, isBusy: () => recording || busy || playing, canRecord, sent: remember });
+listenLive((news) => news.ids ? onPlay(news) : callNews(news.call));
 watch((news) => {
   state = news;
   showMine();
-  if (!live && state.run === mine.run) follow();         // opened again
+  callNews(state.call);
+  if (!awake && state.run === mine.run) follow();        // opened again
   at("name").maxLength = at("by").maxLength = state.limits.name;
   doors(!state.open ? "Closed right now" : state.waiting ? `Open · ${state.waiting} waiting` : "Open");
 }, () => {

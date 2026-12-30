@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.8.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.8.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -32,11 +32,12 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 ![Drawing of the page: the waiting sounds with the tag vocal on the left; the picked one, its tags, the pad, the strip of tags with vocal picked, and the address on the right](images/drop-page.png)
 
-*A drawing, not a photo.*
+*A drawing, not a photo. The CALL button, second from the left, is newer.*
 
 | Control | What it does |
 |---|---|
 | OPEN / CLOSE | Lets people send sounds, or stops them. Closed after every start |
+| CALL | Asks the whole crowd for one sound: see [Crowd calls](#crowd-calls) |
 | 4-D encoder or knobs 1 to 4 | Pick a sound |
 | Knobs 5 to 8 | Scroll through the tags above them. The list shows only the sounds with the picked tag |
 | ALL TAGS | Shows all sounds again |
@@ -63,6 +64,23 @@ The page is made for a dark, loud room: black, with big buttons, and everything 
 `/cloud` at the same address, such as `http://192.168.8.50:3030/cloud`, shows the cloud on a big screen, with the address below it.
 
 **Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press OPEN or CLOSE. The names of sounds are not filtered, but only you see them.
+
+### Crowd calls
+
+You ask, everyone does it at the same moment, and all phones together make one big sound for a pad.
+
+![A phone with "Everybody clap!" and a countdown, the same phone after "I'm in", at the moment itself with "NOW!", and after it; below, the big screen with the countdown and with "NOW!"](images/drop-call.png)
+
+1. Press **CALL**, pick what to ask for with the encoder, and press **GO**. It works with the doors open or closed.
+2. Every phone that has the page open, and the big screen, count down from 20. People tap **I'm in** and allow the microphone. Your page shows how many are in, and CANCEL calls it off.
+3. **Turn the music down for the moment itself.** The phones hear everything in the room.
+4. At zero everything says NOW!, and the phones record 4 seconds by themselves and send them.
+5. Drop lines the takes up, spreads them from left to right and mixes them. The sound is then picked in your list, with the tag `crowd`. LOAD puts it on a pad, and when it plays, every phone that took part lights up.
+
+- **Your own calls:** write them in a text file named `Crowd calls.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It replaces the built-in list, and is read each time you press CALL.
+- **Ask people to open the page and record something early in the night.** The first time, a phone shows its warning about the connection, and 20 seconds are short for that.
+- Up to 150 phones can join one call. Only the mix is saved, not the single takes.
+- A phone that is slow to send holds the mix up for 25 seconds, or up to a minute more if it has begun to send.
 
 ### "That's you!"
 

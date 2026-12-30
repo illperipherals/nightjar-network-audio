@@ -130,6 +130,15 @@ browser.goToRoot = function() error("gone") end press(8) tick() assert(N.Message
 tick(60) mcp = true tick() assert(N.Address.look == "bad" and N.Address.text:find("^maschine%-plus.local:3931") and N.Message.text:find("guests can control")) press(8) untilTrue("answer", function() return (N.Message.text or ""):find("MCP Server is off") end) assert(N.Title.text == "Four")
 -- the page after a RELOAD finds the server again; closed doors refuse
 local shown = N N = {} local again = NightjarDropPage(page.Controller) N = shown again:onShow(true) assert(again.Queue.Open and #again.Queue.Items == 1)
+-- a crowd call: picked from the list or the performer's file, on for everyone, called off, and picked once it is a sound
+press(2) assert(b[2].text == "BACK" and b[8].text == "GO" and N.Name1.text == "Everybody clap!" and N.Row1.look == "on" and b[1].text == "") press(2) assert(b[2].text == "CALL" and N.Title.text == "Four")
+local file = io.open(SCRATCH.."/samples/Crowd calls.txt", "w") file:write("\239\187\191First one\r\n\r\n  Say it's on!  \r\n") file:close()
+press(2) assert(N.Name1.text == "First one" and N.Name2.text == "Say it's on!" and not N.Name3.visible) page:onWheel(1) page:onWheel(1) assert(N.Row2.look == "on")
+press(8) untilTrue("call", function() return b[2].text == "CANCEL" end) assert(N.Title.text == "Say it's on!" and N.Quiet.text:find("^In %d+ seconds") and N.Hint.text == "0 phones are in" and b[8].text == "")
+press(2) untilTrue("cancelled", function() return b[2].text == "CALL" end) assert(N.Title.text == "Four")
+local before = page.Queue page.Queue = { Open = true, Address = "", Items = { before.Items[1], { Id = "9", Name = "Crowd", By = "37 phones", Tags = "crowd", Seconds = "2", Has = { crowd = true } } }, Call = { Phase = "mix", Id = "9", Left = -9, Joined = 40, Takes = 37, Text = "Clap" } }
+page:followCall() page:refresh() assert(N.Quiet.text == "Mixing the crowd" and b[2].text == "") page.Queue.Call.Phase = "done" page:followCall() page:refresh() assert(N.Title.text == "Crowd" and N.Message.text == "37 phones made this sound" and b[8].text == "LOAD")
+page.Queue, page.Selected = before, nil page:refresh()
 press(1) untilTrue("closed", function() return b[1].text == "OPEN" end)
 assert(not os.execute("curl -sf --noproxy '*' -o /dev/null --data-binary @"..SCRATCH.."/tone.wav http://127.0.0.1:3931/api/samples"))
 io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close()

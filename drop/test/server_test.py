@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The receiver as guests and Maschine's page see it"""
+import array
 import http.client
 import http.server
 import importlib.util
 import json
+import random
 import re
 import socket
 import ssl
@@ -15,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -173,7 +176,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 429)
 
     def test_pages(self):
-        for path in ("/", "/cloud", "/app.js", "/live.js", "/style.css", "/bird.png"):
+        for path in ("/", "/cloud", "/app.js", "/live.js", "/calls.js", "/style.css", "/bird.png"):
             status, data, answer = self.ask("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(self.ask("GET", path, headers={"If-None-Match": answer.getheader("ETag")})[0], 304)
@@ -222,6 +225,75 @@ class Running(unittest.TestCase):
         self.assertEqual(self.server.wait(5), 0)
         self.start()
         self.assertEqual(self.queue()[0][3], "closed")
+
+
+class CrowdCalls(unittest.TestCase):
+    def clap(self, late=0.0, level=9000):
+        """A phone that started late seconds after the others: noise, and claps at 1, 1.8 and 3.1 s"""
+        noise = random.Random(int(late * 1000) + level)
+        data = array.array("h", (int(noise.gauss(0, 40)) for _ in range(5 * 48000)))
+        for moment in (1, 1.8, 3.1):
+            for i in range(2000):
+                data[int((moment - late) * 48000) + i] = int(level * noise.uniform(-1, 1) * (1 - i / 2000))
+        return drop.make_wav(1, 48000, 16, data.tobytes())
+
+    def loud_parts(self, sound):
+        """Where the claps are in the finished sound, in hops of 10 ms"""
+        loud = drop.levels(array.array("h", sound[44:])[::2], 480)
+        above = [x > max(loud) / 4 for x in loud]
+        return [at for at, x in enumerate(above) if x and not (at and above[at - 1])]
+
+    def test_lines_up(self):
+        crowd = drop.Crowd()
+        for late, level in ((0, 9000), (0.4, 3000), (-0.35, 30000), (0.1, 500), (-0.7, 9000)):
+            self.assertTrue(crowd.add(self.clap(late, level)))
+        self.assertFalse(crowd.add(drop.make_wav(1, 48000, 16, bytes(96000))))      # a silent microphone
+        sound, seconds = crowd.finish()
+        starts = self.loud_parts(sound)
+        self.assertEqual(len(starts), 3, starts)                # not a clap more than there were
+        self.assertAlmostEqual(starts[1] - starts[0], 80, delta=2)
+        self.assertTrue(2.1 < seconds < 2.6, seconds)
+        channels, rate, bits, pcm, _ = drop.read_wav(sound)
+        self.assertEqual((channels, rate, bits), (2, 48000, 16))
+        self.assertAlmostEqual(max(map(abs, array.array("h", pcm))) / 32767, 0.89, delta=0.01)
+        for wrong in (wav(1, channels=2), wav(1, rate=44100)):
+            with self.assertRaises(drop.Refused):
+                crowd.add(wrong)
+
+    def test_call(self):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.multiple(drop, CALL_LEAD=0.6, CALL_SECONDS=0.3):
+            queue = drop.Queue(folder + "/samples", folder + "/state")
+            with self.assertRaises(drop.Refused):
+                queue.join("a")
+            queue.command(["call", "Everybody", "clap!"])
+            self.assertEqual(queue.public_call()["text"], "Everybody clap!")
+            joined = [queue.join("a") for _ in range(drop.MAX_JOINS_PER_GUEST)]
+            with self.assertRaises(drop.Refused):
+                queue.join("a")
+            with self.assertRaises(drop.Refused):               # before the moment
+                queue.begin_take(joined[0]["token"])
+            time.sleep(0.7)
+            with self.assertRaises(drop.Refused):               # after it
+                queue.join("b")
+            for said in joined:
+                call = queue.begin_take(said["token"])
+                call.crowd.add(self.clap())
+                queue.end_take(call, said["token"], True)
+                with self.assertRaises(drop.Refused):           # one each
+                    queue.begin_take(said["token"])
+            self.assertEqual(queue.call.phase, "call")
+            for _ in range(100):
+                queue.tick()
+                time.sleep(0.05)
+                if queue.call.phase == "done":
+                    break
+            item = queue.waiting()[0]
+            self.assertEqual((item["id"], item["name"], item["by"], item["tags"]), (joined[0]["id"], "Everybody clap!", "4 phones", ["crowd"]))
+            self.assertTrue(Path(item["path"]).exists())
+            self.assertIsNone(queue.public_call())
+            queue.command(["call", "x"])                        # nobody joins, or it is called off
+            queue.command(["cancel"])
+            self.assertEqual((queue.call.phase, len(queue.waiting())), ("none", 1))
 
 
 class Loading(unittest.TestCase):

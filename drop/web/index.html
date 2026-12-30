@@ -69,6 +69,14 @@
     <button id="send" form="form" class="main" hidden><span>Send</span></button>
   </div>
 </main>
+<!-- Everyone does the same at the same moment, and the phones record it -->
+<section id="call" class="call" role="dialog" aria-labelledby="call-text" hidden>
+  <h1 id="call-text" tabindex="-1"></h1>
+  <strong id="call-count"></strong>
+  <p id="call-note" class="soft"></p>
+  <button type="button" id="call-in" class="main"><span>I’m in</span></button>
+  <button type="button" id="call-no" class="plain">Not now</button>
+</section>
 <!-- Over everything while the guest's own sound plays. Taps go through it -->
 <div id="you" class="you" aria-hidden="true"><svg viewBox="0 0 332 482"><use href="#bird"/></svg><strong>That’s you!</strong><span id="you-name"></span></div>
 </body>
