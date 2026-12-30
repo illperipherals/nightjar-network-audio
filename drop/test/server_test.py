@@ -123,6 +123,30 @@ class Running(unittest.TestCase):
         self.tell("close")
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 403)
 
+    def test_saved(self):
+        """Every sound stays, with what was said about it, also for the next server"""
+        old = self.samples / "2026-01-02"
+        old.mkdir()
+        (old / "101112-007 Old one.wav").write_bytes(drop.make_wav(1, 48000, 16, bytes(96000)))     # from before there were lists
+        (old / "broken.wav").write_bytes(b"RIFF")
+        self.tell("open")
+        for name in ("One", "Two", "Three"):
+            self.ask("POST", f"/api/samples?name={name}&from=%C3%89va&tags=loud,b", wav())
+        self.tell("loaded", 1)
+        self.tell("skip", 2)
+        saved = lambda: [line.split("\t") for line in (self.state / "saved.tsv").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([line[1] for line in saved()[:-1]], ["3", "1"])
+        self.tell("quit")
+        self.server.wait(5)
+        self.start()
+        lines = saved()
+        self.assertEqual([line[1:2] + line[4:7] for line in lines[:-1]],
+                         [["s1", "Three", "Éva", "loud, b"], ["s2", "One", "Éva", "loud, b"], ["s3", "Old one", "", ""]])
+        self.assertEqual((lines[2][2], lines[2][3], lines[-1]), ("2026-01-02", "1.0", ["end"]))
+        self.assertTrue(all(Path(line[7]).exists() for line in lines[:-1]))
+        self.assertEqual(len(self.queue()), 2)                  # none of them waits
+        self.assertEqual(self.ask("GET", "/api/state")[1]["tags"], [])
+
     def test_playing(self):
         """A sound that plays reaches those who listen at once, over both kinds of connection, and they hold no place"""
         self.tell("open")
@@ -176,7 +200,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 429)
 
     def test_pages(self):
-        for path in ("/", "/cloud", "/app.js", "/live.js", "/calls.js", "/style.css", "/bird.png"):
+        for path in ("/", "/cloud", "/app.js", "/live.js", "/kept.js", "/calls.js", "/style.css", "/bird.png"):
             status, data, answer = self.ask("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(self.ask("GET", path, headers={"If-None-Match": answer.getheader("ETag")})[0], 304)

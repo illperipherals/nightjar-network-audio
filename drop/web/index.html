@@ -24,6 +24,7 @@
     <p id="hint" class="soft">Up to 30 seconds. Hold the phone close to the sound.</p>
     <input type="file" id="file" accept="audio/*" class="away">
     <label for="file" class="wide">Pick a sound file</label>
+    <button type="button" id="open-kept" class="plain" hidden></button>
     <p class="soft small">Send only sounds you made. They may be played and recorded tonight.</p>
   </section>
 
@@ -36,6 +37,13 @@
     </ul>
     <button type="button" id="go" class="wide">OK, go on</button>
     <button type="button" id="no" class="plain">Back</button>
+  </section>
+
+  <section id="kept" hidden>
+    <h1 id="kept-title" tabindex="-1">My sounds</h1>
+    <p class="soft small">Your recordings stay on this phone. Save the ones you want to have after the show.</p>
+    <ul id="kept-list" class="kept"></ul>
+    <button type="button" id="kept-back" class="wide">Back</button>
   </section>
 
   <form id="form" hidden>
@@ -62,6 +70,7 @@
     <p id="sent-text"></p>
     <p class="soft">Keep this page open. Your phone lights up when your sound plays.</p>
     <button type="button" id="again" class="wide">Send another</button>
+    <button type="button" id="save-sent" class="plain" hidden>Save it to my phone</button>
   </section>
 
   <div class="bar">

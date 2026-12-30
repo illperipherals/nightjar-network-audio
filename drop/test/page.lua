@@ -126,7 +126,7 @@ local step = NightjarFindPath.step NightjarFindPath.step = function() error("boo
 -- a browser that doesn't show the card: it says so, or asks the server, whose MCP server is not there
 for _, goesRound in ipairs{ true, false } do rounds, browser.root = goesRound, DROP.."/" press(8)
     untilTrue("no way", function() return (N.Message.text or ""):find("^No the card in ") end) assert(N.Title.text == "Four" and #pads[2].zones == 0) tick(60) end
-browser.goToRoot = function() error("gone") end press(8) tick() assert(N.Message.text == "Maschine's browser can't be used")
+local goToRoot = browser.goToRoot browser.goToRoot = function() error("gone") end press(8) tick() assert(N.Message.text == "Maschine's browser can't be used")
 tick(60) mcp = true tick() assert(N.Address.look == "bad" and N.Address.text:find("^maschine%-plus.local:3931") and N.Message.text:find("guests can control")) press(8) untilTrue("answer", function() return (N.Message.text or ""):find("MCP Server is off") end) assert(N.Title.text == "Four")
 -- the page after a RELOAD finds the server again; closed doors refuse
 local shown = N N = {} local again = NightjarDropPage(page.Controller) N = shown again:onShow(true) assert(again.Queue.Open and #again.Queue.Items == 1)
@@ -139,8 +139,19 @@ press(2) untilTrue("cancelled", function() return b[2].text == "CALL" end) asser
 local before = page.Queue page.Queue = { Open = true, Address = "", Items = { before.Items[1], { Id = "9", Name = "Crowd", By = "37 phones", Tags = "crowd", Seconds = "2", Has = { crowd = true } } }, Call = { Phase = "mix", Id = "9", Left = -9, Joined = 40, Takes = 37, Text = "Clap" } }
 page:followCall() page:refresh() assert(N.Quiet.text == "Mixing the crowd" and b[2].text == "") page.Queue.Call.Phase = "done" page:followCall() page:refresh() assert(N.Title.text == "Crowd" and N.Message.text == "37 phones made this sound" and b[8].text == "LOAD")
 page.Queue, page.Selected = before, nil page:refresh()
+-- SAVED has all but the skipped one, newest first, also those that were loaded; LOAD leaves the list as it is
+press(3) untilTrue("saved", function() return N.Name3.visible and N.Name1.text == "Four" end) assert(b[3].selected and b[6].text == "" and N.Name3.text == "One" and not N.Name4.visible)
+assert(N.Chip1.text == "all "..#page.Saved and N.By.text:find("^from Ana, 0%.5 s, %d+%-%d%d%-%d%d$"))
+for _, item in ipairs(page.Saved) do assert(item.Name ~= "Three") end
+page:onScreenEncoder(5, 0.05) assert(N.Chip2.look == "on" and N.Title.text == "Two") focus, browser.goToRoot = 1, goToRoot rounds, browser.root = true, "/"
+page:refresh() press(8) untilTrue("loaded again", function() return (N.Message.text or ""):find("^Loaded on") end) assert(N.Title.text == "Two" and #pads[2].zones == 1)
+press(3) assert(not b[3].selected and N.Title.text == "Four")
 press(1) untilTrue("closed", function() return b[1].text == "OPEN" end)
 assert(not os.execute("curl -sf --noproxy '*' -o /dev/null --data-binary @"..SCRATCH.."/tone.wav http://127.0.0.1:3931/api/samples"))
 io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close()
 untilTrue("ended", function() return page.Queue == nil end) assert(N.Quiet.text == "The doors are closed" and not N.Title.visible)
+-- after a restart they are still there, and looking at them doesn't open the doors
+press(3) untilTrue("saved after a restart", function() return N.Name1.visible end) assert(b[1].text == "OPEN" and b[3].selected and page.Selected == "s1" and N.Name3.text == "One")
+press(8) untilTrue("an old one", function() return (N.Message.text or ""):find("^Loaded on") end)
+io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close() untilTrue("ended", function() return page.Queue == nil end)
 print("page: all good")

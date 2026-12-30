@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.8.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.9.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -38,12 +38,21 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 |---|---|
 | OPEN / CLOSE | Lets people send sounds, or stops them. Closed after every start |
 | CALL | Asks the whole crowd for one sound: see [Crowd calls](#crowd-calls) |
+| SAVED | Shows every sound on the card instead of the waiting ones: see [Saved sounds](#saved-sounds) |
 | 4-D encoder or knobs 1 to 4 | Pick a sound |
 | Knobs 5 to 8 | Scroll through the tags above them. The list shows only the sounds with the picked tag |
 | ALL TAGS | Shows all sounds again |
 | Pads | Pick the pad, and play as always. A press never loads anything |
 | SKIP | Takes the sound off the list |
 | LOAD | Puts the sound on the pad, and the next one is picked |
+
+### Saved sounds
+
+Every sound is saved on the card as it arrives, with its name, sender and tags. You don't have to do anything for it. **SAVED** lists them all, the newest first, also those from other nights and those that you have loaded before. The tags on the knobs and LOAD work as always, and a loaded sound stays in the list. Press SAVED again for the waiting sounds.
+
+- It works with the doors closed, and doesn't open them.
+- The list has the newest 500. Skipped sounds are not in it.
+- The files are in `Native Instruments/Nightjar Drop/<date>`, skipped ones in `Skipped` below that. The names, senders and tags are in `Sounds.txt` beside them. Everything stays until you delete it on a computer, and a project that uses a sound needs its file there.
 
 ## With Nightjar Send and Receive
 
@@ -58,6 +67,15 @@ The address is at the bottom of the page, such as `maschine-plus.local:3030`. Ty
 ![The page on a phone: a big sun to record, the recording with a glow, the sound with tags to tap, "Sent!" with the hint to keep the page open, and the note about the phone's warning](images/drop-guest.png)
 
 The page is made for a dark, loud room: black, with big buttons, and everything that happens can be seen. People tap the sun to record with the microphone, or pick a sound file. Then they tap up to five tags and send. A name is optional. The phone trims both ends, brings the loudest point to -1 dB (by 18 dB at most) and keeps the first 30 seconds. It measures how loud the room is and trims to what stands out from it, so it also works where it is never silent. It says so under the waveform. Sounds sent from a program stay as they are. The **tag cloud** shows what others used and updates itself every few seconds.
+
+### Sounds stay on the phone
+
+Each recording also stays on the phone that made it, by itself, even if it was never sent. **My sounds** on the first page has them: send one again, save it as a file, or delete it. After sending, **Save it to my phone** makes a file right away.
+
+![The first page with "My sounds (2)", "Sent!" with "Save it to my phone", and the list with Use, Save and Delete](images/drop-kept.png)
+
+- The phone's browser keeps the last 30, for this address only. It may clear them after some days, and the page can only be reached at the show. So people should save as a file what they want to keep.
+- A private window forgets them when it is closed. The recordings that a phone makes in a crowd call are not kept.
 
 ### The tag cloud
 
@@ -108,7 +126,7 @@ Browsers give a page the microphone only over a secure connection (HTTPS), and n
 
 30 seconds and 12 MB a sound, 5 waiting sounds for each phone, 64 in all. Uploads stop when the card has less than 200 MB free.
 
-Every sound is saved on the card in `Native Instruments/Nightjar Drop/<date>`, skipped ones in `Skipped` below that. They stay there until you delete them, and a project that uses one needs it there. The list itself is empty after a restart.
+After a restart no sound is waiting any more; all of them are under [SAVED](#saved-sounds).
 
 There is no password: everyone on the network can send while it is open. Your audience needs to know that their sounds may be played and recorded; the page says so.
 

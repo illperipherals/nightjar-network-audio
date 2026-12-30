@@ -57,6 +57,8 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 - **LOAD** on a pad that already has a sample: is the old one gone, and does UNDO bring it back?
 - **Crowd calls** with a few phones: do they all join and record, and does the mix sound like one crowd?
 - **"That's you!":** does the phone light up when its sound plays, from the pad and from a pattern, and also with another group in focus?
+- **SAVED** after a restart: are the sounds of the night before there, and does LOAD work?
+- **My sounds** on the phone: does Save give you a file that plays, on an iPhone and on Android?
 - **The knobs:** 1 to 4 pick a sound, 5 to 8 scroll through the tags.
 
 If LOAD fails or Maschine crashes, send us the two files named at the end of [its guide](DROP.md#if-something-isnt-right). They can hold the names and tags of sounds, so look through them first.
