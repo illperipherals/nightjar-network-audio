@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.8"                     # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.9"                     # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -46,6 +46,7 @@ MAX_TAGS = 5
 MAX_TAG = 20
 MAX_NAME = 40
 CLOUD_SIZE = 40
+MAX_SAVED = 500                     # sounds in the list of saved ones, the newest
 CALL_LEAD = 20                      # seconds of countdown before everyone does it
 CALL_SECONDS = 4                    # that the phones then record
 CALL_WAIT = 25                      # for the takes of slow phones
@@ -131,6 +132,51 @@ def make_wav(channels, rate, bits, pcm):
     return (b"RIFF" + struct.pack("<I", 36 + len(pcm) + len(pad)) + b"WAVEfmt "
             + struct.pack("<IHHIIHH", 16, 1, channels, rate, rate * frame, frame, bits)
             + b"data" + struct.pack("<I", len(pcm)) + pcm + pad)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Every sound stays on the card, in a folder for each night, with a list beside it: who sent it, and its name and tags
+
+LIST = "Sounds.txt"
+
+
+def read_saved(samples):
+    """The sounds of all nights, newest first. One that the list doesn't have goes by its file name"""
+    found = []
+    try:
+        nights = sorted((name for name in os.listdir(samples) if re.fullmatch(r"\d{4}-\d\d-\d\d", name)), reverse=True)
+    except OSError:
+        return []
+    for night in nights:
+        folder, about = os.path.join(samples, night), {}
+        try:
+            with open(os.path.join(folder, LIST), encoding="utf-8-sig", errors="replace") as file:
+                for line in file:
+                    parts = line.rstrip("\r\n").split("\t")
+                    if len(parts) >= 4:
+                        about[parts[0]] = [clean_text(parts[1], MAX_NAME), clean_text(parts[2], MAX_NAME), clean_tags(parts[3])]
+        except OSError:
+            pass
+        try:
+            files = sorted((name for name in os.listdir(folder) if name.lower().endswith(".wav") and name[0] != "."), reverse=True)
+        except OSError:
+            continue
+        for name in files:
+            path = os.path.join(folder, name)
+            title, by, tags = about.get(name) or [clean_text(re.sub(r"^\d{6}-\d+ ", "", name[:-4]), MAX_NAME), "", []]
+            try:
+                with open(path, "rb") as file:
+                    speed = struct.unpack_from("<I", file.read(32), 28)[0]      # bytes a second, in the files made here
+                seconds = (os.path.getsize(path) - 44) / speed
+            except (OSError, struct.error, ZeroDivisionError):
+                continue
+            if "\t" in path or "\n" in path or not 0 < seconds < 3600:
+                continue
+            found.append({"id": f"s{len(found) + 1}", "seconds": seconds, "name": title or "Sound", "by": by, "tags": tags,
+                          "path": path, "night": night})
+            if len(found) >= MAX_SAVED:
+                return found
+    return found
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -254,7 +300,10 @@ class Queue:
         self.night = os.path.join(samples, time.strftime("%Y-%m-%d"))
         os.makedirs(state, exist_ok=True)
         self.hidden = self.read_hidden()
-        self.log("started")
+        self.earlier = read_saved(samples)      # from before this server
+        self.saved_count = 0
+        self.log(f"started, {len(self.earlier)} saved sounds")
+        self.write_saved()
         self.changed()
 
     def log(self, text):
@@ -283,10 +332,32 @@ class Queue:
         count = collections.Counter(tag for item in self.items for tag in item["tags"])
         return sorted(sorted(count.items(), key=lambda pair: (-pair[1], pair[0]))[:CLOUD_SIZE])
 
+    def keep(self, item):
+        """Takes a new sound in, and writes down what is known about it"""
+        with self.lock:
+            self.items.append(item)
+            try:
+                with open(os.path.join(self.night, LIST), "a", encoding="utf-8") as file:
+                    file.write("\t".join([os.path.basename(item["path"]), item["name"], item["by"], ", ".join(item["tags"])]) + "\n")
+            except OSError as error:        # the sound itself is safe
+                self.log(f"{LIST}: {error!r}")
+            self.write_saved()
+
+    def write_saved(self):
+        """saved.tsv for Maschine's page: every sound on the card but the skipped ones, newest first"""
+        with self.lock:
+            now = [item | {"night": os.path.basename(self.night)} for item in reversed(self.items)]
+            saved = (now + self.earlier)[:MAX_SAVED]
+            self.saved_count += 1
+            lines = ["\t".join(["item", str(item["id"]), item["night"], f"{item['seconds']:.1f}", item["name"], item["by"],
+                                ", ".join(item["tags"]), item["path"]]) for item in saved]
+            write(os.path.join(self.state, "saved.tsv"), "\n".join([*lines, "end"]).encode() + b"\n")
+
     def changed(self):
         with self.lock:
             self.revision += 1
-            lines = ["\t".join(["drop", VERSION, str(self.revision), "open" if self.open else "closed", self.address])]
+            lines = ["\t".join(["drop", VERSION, str(self.revision), "open" if self.open else "closed", self.address,
+                                str(self.saved_count)])]
             lines += ["\t".join(["tag", tag, str(count)]) for tag, count in self.cloud()]
             lines += ["\t".join(["item", str(item["id"]), item["status"], f"{item['seconds']:.1f}", item["name"], item["by"],
                                  ", ".join(item["tags"]), item["path"]]) for item in self.waiting()]
@@ -340,8 +411,8 @@ class Queue:
             if not self.open:           # closed while it was on its way
                 os.remove(path)
                 raise Refused(403, "Uploads are closed right now.")
-            self.items.append({"id": number, "status": "waiting", "seconds": seconds, "name": name, "by": by, "tags": tags,
-                               "path": path, "guest": guest, "played": False})
+            self.keep({"id": number, "status": "waiting", "seconds": seconds, "name": name, "by": by, "tags": tags,
+                       "path": path, "guest": guest, "played": False})
             self.changed()
         self.log(f"sample {number}: {seconds:.1f} s, {rate} Hz, {channels} channels")
         return {"id": number, "run": self.run, "name": name, "tags": tags, "seconds": round(seconds, 2)}
@@ -354,6 +425,8 @@ class Queue:
             return True
         with self.lock:
             item = next((item for item in self.items if rest and str(item["id"]) == rest[0]), None)
+            if verb == "load" and not item:
+                item = next((item for item in self.earlier if rest and item["id"] == rest[0]), None)
             if verb == "call":
                 self.start_call(" ".join(rest))
             elif verb == "cancel":
@@ -372,6 +445,7 @@ class Queue:
                 skipped = os.path.join(self.night, "Skipped")
                 os.makedirs(skipped, exist_ok=True)
                 os.replace(item["path"], os.path.join(skipped, os.path.basename(item["path"])))
+                self.write_saved()
             elif verb == "quit":
                 return False
             elif verb != "load":
@@ -427,8 +501,8 @@ class Queue:
                 write(path, data)
                 with self.lock:
                     people = "1 phone" if call.crowd.takes == 1 else f"{call.crowd.takes} phones"
-                    self.items.append({"id": call.number, "status": "waiting", "seconds": seconds, "name": call.text[:MAX_NAME].strip(),
-                                       "by": people, "tags": ["crowd"], "path": path, "guest": "", "played": False})
+                    self.keep({"id": call.number, "status": "waiting", "seconds": seconds, "name": call.text[:MAX_NAME].strip(),
+                               "by": people, "tags": ["crowd"], "path": path, "guest": "", "played": False})
                 phase = "done"
         except Exception as error:
             self.log(f"crowd: {error!r}")

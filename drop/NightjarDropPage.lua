@@ -25,7 +25,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.8"         -- as in server.py
+local VERSION = "0.9"         -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -109,7 +109,19 @@ local function send(...)
 
 end
 
--- queue.tsv as a table, or nil while it is not whole
+-- A line of queue.tsv or saved.tsv that is about a sound. Third is the status in the one, and the night in the other
+local function makeItem(Fields)
+
+    local Item = { Id = Fields[2], Night = Fields[3], Seconds = Fields[4], Name = Fields[5], By = Fields[6], Tags = Fields[7],
+                   Path = Fields[8], Has = {} }
+    for Tag in string.gmatch(Item.Tags, "[^,]+") do
+        Item.Has[(string.gsub(Tag, "^ ", ""))] = true
+    end
+    return Item
+
+end
+
+-- queue.tsv or saved.tsv as a table, or nil while it is not whole
 local function parseQueue(Text)
 
     if not string.find(Text, "\nend\n$") then
@@ -122,19 +134,14 @@ local function parseQueue(Text)
             Fields[#Fields + 1] = Field
         end
         if Fields[1] == "drop" then
-            Queue.Version, Queue.Open, Queue.Address = Fields[2], Fields[4] == "open", Fields[5] or ""
+            Queue.Version, Queue.Open, Queue.Address, Queue.Saved = Fields[2], Fields[4] == "open", Fields[5] or "", Fields[6]
         elseif Fields[1] == "call" and #Fields >= 7 then
             Queue.Call = { Phase = Fields[2], Id = Fields[3], Left = tonumber(Fields[4]) or 0, Joined = tonumber(Fields[5]) or 0,
                            Takes = tonumber(Fields[6]) or 0, Text = Fields[7] }
         elseif Fields[1] == "tag" then
             Queue.Tags[#Queue.Tags + 1] = { Name = Fields[2], Count = tonumber(Fields[3]) or 0 }
         elseif Fields[1] == "item" and #Fields >= 8 then
-            local Item = { Id = Fields[2], Seconds = Fields[4], Name = Fields[5], By = Fields[6], Tags = Fields[7],
-                           Path = Fields[8], Has = {} }
-            for Tag in string.gmatch(Item.Tags, "[^,]+") do
-                Item.Has[(string.gsub(Tag, "^ ", ""))] = true
-            end
-            Queue.Items[#Queue.Items + 1] = Item
+            Queue.Items[#Queue.Items + 1] = makeItem(Fields)
         end
     end
     return Queue
@@ -337,10 +344,20 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
+-- What the list is about: the sounds that wait, or with SAVED all that are on the card
+function NightjarDropPage:getAll()
+
+    if not self.Queue then
+        return {}
+    end
+    return self.ShowSaved and self.Saved or not self.ShowSaved and self.Queue.Items or {}
+
+end
+
 function NightjarDropPage:getItems()
 
     local Items = {}
-    for _, Item in ipairs(self.Queue and self.Queue.Items or {}) do
+    for _, Item in ipairs(self:getAll()) do
         if not self.Tag or Item.Has[self.Tag] then
             Items[#Items + 1] = Item
         end
@@ -382,7 +399,7 @@ end
 function NightjarDropPage:getWaitingTags()
 
     local Tags, Counts = {}, {}
-    for _, Item in ipairs(self.Queue and self.Queue.Items or {}) do
+    for _, Item in ipairs(self:getAll()) do
         for Tag in pairs(Item.Has) do
             if not Counts[Tag] then
                 Tags[#Tags + 1] = Tag
@@ -428,7 +445,7 @@ function NightjarDropPage:refreshTags()
     for Chip = 1, CHIPS do
         local Index = First + Chip - 1
         local Tag = Tags[Index]
-        local Text = Tag and Tag.." "..Counts[Tag] or Index == 0 and #Tags > 0 and "all "..#self.Queue.Items or nil
+        local Text = Tag and Tag.." "..Counts[Tag] or Index == 0 and #Tags > 0 and "all "..#self:getAll() or nil
         self:show("Chip"..Chip, Text, Index == At and "on" or "off")
     end
 
@@ -442,7 +459,7 @@ function NightjarDropPage:finishLoad(Text, Loaded)
 
     local Load = self.Load
     self.Load = nil
-    if Loaded then
+    if Loaded and tonumber(Load.Item.Id) then       -- not one from before this server: its sender is long gone
         send("loaded", Load.Item.Id)
         NightjarDropPads.add(Load.Item.Id, Load.Pad.Group, Load.Pad.Sound)
     end
@@ -642,12 +659,20 @@ function NightjarDropPage:poll()
             send("quit")
         end
     end
+    if self.ShowSaved and self.Queue and self.Queue.Saved ~= self.SavedCount then
+        local List = parseQueue(readFile(STATE.."saved.tsv") or "")
+        if List then
+            self.Saved, self.SavedCount = List.Items, self.Queue.Saved
+        end
+    end
     self:followCall()
     if self.Starting then
         self.Starting = self.Starting + 1
         if self.Queue and self.Queue.Version == VERSION then
             self.Starting = nil
-            send("open")
+            if not self.ShowSaved then      -- SAVED needs the server too, but not the doors
+                send("open")
+            end
         elseif self.Starting > START_STEPS then
             self.Starting = nil
             self:say("The receiver did not start")
@@ -680,7 +705,8 @@ function NightjarDropPage:followCall()
         self.CallOn = Call.Id
     elseif self.CallOn then
         if Call and Call.Id == self.CallOn and Call.Phase == "done" then
-            self.Tag, self.Selected = nil, Call.Id
+            self:showSaved(false)
+            self.Selected = Call.Id
             self:say(Call.Takes == 1 and "1 phone made this sound" or Call.Takes.." phones made this sound")
         elseif Call and Call.Phase == "none" and not self.Cancelled then
             self:say("No phone sent anything")
@@ -762,6 +788,30 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
+function NightjarDropPage:start()
+
+    self.Starting, self.Quitting = 0, false
+    startServer()
+
+end
+
+function NightjarDropPage:showSaved(Show)
+
+    self.ShowSaved, self.Tag, self.Selected, self.Position = Show, nil, nil, 1
+    self.Saved, self.SavedCount = nil, nil
+
+end
+
+function NightjarDropPage:pressSaved()
+
+    self:showSaved(not self.ShowSaved)
+    if self.ShowSaved and not self.Queue and not self.Starting then
+        self:start()
+    end
+    self:poll()
+
+end
+
 function NightjarDropPage:pressDoors()
 
     if self.Starting then
@@ -770,8 +820,7 @@ function NightjarDropPage:pressDoors()
     if self.Queue then
         send(self.Queue.Open and "close" or "open")
     else
-        self.Starting, self.Quitting = 0, false
-        startServer()
+        self:start()
     end
 
 end
@@ -801,11 +850,11 @@ function NightjarDropPage:refresh()
     end
 
     local Open = Queue and Queue.Open
-    self:show("Quiet", not Item and (self.Starting and "Opening the doors..." or Open and "Waiting for sounds" or "The doors are closed") or nil)
-    self:show("Hint", not Item and (Open and "They show up here as people send them" or "Press OPEN to let people send sounds") or nil)
+    self:show("Quiet", not Item and (self.ShowSaved and (self.Saved and "Nothing saved yet" or "Reading the card...") or self.Starting and "Opening the doors..." or Open and "Waiting for sounds" or "The doors are closed") or nil)
+    self:show("Hint", not Item and (self.ShowSaved and "Every sound that people send is kept here" or Open and "They show up here as people send them" or "Press OPEN to let people send sounds") or nil)
 
     self:show("Title", Item and Item.Name or nil)
-    self:show("By", Item and (Item.By ~= "" and "from "..Item.By..", " or "")..Item.Seconds.." s" or nil)
+    self:show("By", Item and (Item.By ~= "" and "from "..Item.By..", " or "")..Item.Seconds.." s"..(self.ShowSaved and ", "..Item.Night or "") or nil)
     self:show("Tags", Item and Item.Tags ~= "" and Item.Tags or nil)
     local _, _, Reason = lookAtPad()
     self:show("Pad", Item and Pad and "to "..Pad.Label.."  "..Pad.Name or nil, Reason and "off" or "on")
@@ -822,8 +871,9 @@ function NightjarDropPage:refresh()
     self:setButtons({
         { self.Starting and "OPENING" or Open and "CLOSE" or "OPEN", Open },
         { Queue and not Busy and "CALL" or "" },
+        { not Busy and "SAVED" or "", self.ShowSaved },
         [5] = { self.Tag and "ALL TAGS" or "" },
-        [6] = { Item and not Busy and "SKIP" or "" },
+        [6] = { Item and not Busy and not self.ShowSaved and "SKIP" or "" },
         [8] = { Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", Busy },
     })
 
@@ -905,6 +955,8 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
             self:pressDoors()
         elseif Index == 2 then
             self:pressCall()
+        elseif Index == 3 then
+            self:pressSaved()
         elseif Index == 8 and self.Calls then
             self:startCall()
         elseif Index == 5 then

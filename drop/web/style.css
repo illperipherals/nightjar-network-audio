@@ -107,6 +107,12 @@ details input { margin-bottom: 14px; }
 .you svg { height: 34vh; fill: #1a0d05; }
 .you strong { font-size: min(17vw, 84px); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
 .you span { font-size: 26px; font-weight: 700; overflow-wrap: anywhere; }
+/* My sounds */
+.kept { list-style: none; margin: 0; padding: 0; width: 100%; text-align: left; }
+.kept li { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--dusk); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+.kept strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.kept span { grid-column: 1 / -1; color: var(--soft); font-size: 16px; margin-top: -6px; }
+.kept button { padding: 8px 4px; min-height: 52px; }
 /* A crowd call covers the page, and at the moment itself everything is the sunset */
 .call { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .guest .call { position: fixed; inset: 0; z-index: 2; padding: 24px 24px max(20px, env(safe-area-inset-bottom)); background: #000; }

@@ -2,6 +2,7 @@
 // The page of the guests, one thing at a time: get a sound, tap tags and send, done
 import { phoneCalls } from "./calls.js";
 import { drawCloud, watch } from "./cloud.js";
+import * as kept from "./kept.js";
 import { glow, listenLive } from "./live.js";
 import { makeWav, prepare } from "./sound.js";
 
@@ -9,6 +10,7 @@ const RATE = 48000;
 const IDEAS = ["voice", "shout", "clap", "drum", "bass", "noise"];     // to tap while the room has few tags of its own
 const at = (id) => document.getElementById(id);
 let state = { open: false, tags: [], waiting: 0, limits: { seconds: 30, tags: 5, tag: 20, name: 40 } };
+let sentSound = null, keptId = null;                      // of the recording that is on the form, among those that this phone keeps
 let sound = null, chosen = [], playing = null, context = null, busy = false, picks = 0, recording = null;
 const HINT = at("hint").textContent;
 
@@ -23,7 +25,7 @@ function say(text, kind = "") {
 }
 
 function show(step) {
-  for (const id of ["start", "trust", "form", "sent"]) at(id).hidden = id !== step;
+  for (const id of ["start", "trust", "kept", "form", "sent"]) at(id).hidden = id !== step;
   at("send").hidden = step !== "form";
   scrollTo(0, 0);
 }
@@ -129,7 +131,7 @@ function showMine() {
 function startOver() {
   picks += 1;
   stop();
-  sound = null;
+  sound = keptId = null;
   chosen = [];
   at("name").value = at("tag").value = "";
   say("");
@@ -181,7 +183,14 @@ async function listen() {
   const recorder = recording = new MediaRecorder(stream), parts = [], started = performance.now();
   recorder.ondataavailable = (event) => parts.push(event.data);
   recorder.onerror = () => { recorder.onstop = null; end(); say("The recording stopped. Try again.", "bad"); };
-  recorder.onstop = () => { end(); read(new Blob(parts, { type: recorder.mimeType }), "", 0.1); };
+  recorder.onstop = async () => {
+    end();
+    await read(new Blob(parts, { type: recorder.mimeType }), "", 0.1);
+    if (!sound) return;
+    const mine = sound, id = await kept.keep({ name: "", seconds: sound.seconds, time: Date.now(), wav: makeWav(sound) });
+    if (sound === mine) keptId = id ?? null;
+    showKept();
+  };
   recorder.start();                     // no buzz here: the microphone would hear it
   document.body.classList.add("recording");
   at("record").firstElementChild.textContent = "Stop";
@@ -206,6 +215,53 @@ async function listen() {
     requestAnimationFrame(follow);
   })();
 }
+
+// "My sounds": what this phone has recorded
+async function showKept() {
+  const list = await kept.all();
+  at("open-kept").hidden = !list.length;
+  at("open-kept").textContent = `My sounds (${list.length})`;
+  at("kept-list").replaceChildren(...list.map((entry) => {
+    const row = document.createElement("li"), name = document.createElement("strong"), when = document.createElement("span");
+    name.textContent = entry.name || "Recording";
+    when.textContent = `${new Date(entry.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${entry.seconds.toFixed(1)} s`;
+    row.append(name, when);
+    const button = (text, act) => {
+      const made = document.createElement("button");
+      made.type = "button";
+      made.textContent = text;
+      made.setAttribute("aria-label", `${text}: ${name.textContent}, ${when.textContent}`);
+      made.addEventListener("click", () => act(made));
+      row.append(made);
+    };
+    button("Use", async () => {
+      await read(new Blob([entry.wav]), entry.name);
+      if (sound) keptId = entry.id;
+    });
+    button("Save", () => kept.save(entry));
+    button("Delete", async (made) => {
+      if (made.textContent === "Delete") {            // no way back, so it asks once
+        made.textContent = "Sure?";
+        setTimeout(() => { made.textContent = "Delete"; }, 3000);
+        return;
+      }
+      await kept.remove(entry.id);
+      await showKept();
+      if (at("open-kept").hidden) show("start");
+    });
+    return row;
+  }));
+  return list;
+}
+
+at("open-kept").addEventListener("click", async () => {
+  say("");
+  await showKept();
+  show("kept");
+  at("kept-title").focus({ preventScroll: true });
+});
+at("kept-back").addEventListener("click", () => { say(""); show("start"); });
+at("save-sent").addEventListener("click", () => { if (sentSound) kept.save(sentSound); });
 
 at("record").addEventListener("click", record);
 at("go").addEventListener("click", goSecure);
@@ -288,12 +344,16 @@ at("form").addEventListener("submit", async (event) => {
   say("");
   at("send").style.setProperty("--sent", 0);
   refresh();
+  const wav = makeWav(sound), id = keptId;
   const name = at("name").value.trim() || chosen.join(" ").slice(0, state.limits.name);
   try {
-    const said = await upload(new URLSearchParams({ name, from: at("by").value, tags: chosen.join(",") }), makeWav(sound));
+    const said = await upload(new URLSearchParams({ name, from: at("by").value, tags: chosen.join(",") }), wav);
     busy = false;
     startOver();
     remember(said);
+    sentSound = id ? { name: said.name, wav } : null;       // a file that was picked is on the phone already
+    at("save-sent").hidden = !sentSound;
+    if (id) kept.rename(id, said.name).then(showKept);
     at("sent-text").textContent = `“${said.name}” is in the queue.`;
     show("sent");
     buzz(80, 60, 160);
@@ -326,3 +386,4 @@ watch((news) => {
   doors("No connection");
 });
 refresh();
+showKept();

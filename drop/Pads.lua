@@ -79,10 +79,16 @@ function Pads.clear()
 
 end
 
+-- One sound can be on several pads: it is off when the last of them has lost it
 local function remove(Index)
 
-    Pads.send("off", Pads.Places[Index].Id)
-    table.remove(Pads.Places, Index)
+    local Id = table.remove(Pads.Places, Index).Id
+    for _, Place in ipairs(Pads.Places) do
+        if Place.Id == Id then
+            return
+        end
+    end
+    Pads.send("off", Id)
 
 end
 
@@ -91,10 +97,11 @@ function Pads.add(Id, Group, Sound)
 
     for Index = #Pads.Places, 1, -1 do
         local Place = Pads.Places[Index]
-        if Place.Id == Id or Place.Group == Group and Place.Sound == Sound then
-            table.remove(Pads.Places, Index)
-            if Place.Id ~= Id then
-                Pads.send("off", Place.Id)
+        if Place.Group == Group and Place.Sound == Sound then
+            if Place.Id == Id then
+                table.remove(Pads.Places, Index)
+            else
+                remove(Index)
             end
         end
     end
