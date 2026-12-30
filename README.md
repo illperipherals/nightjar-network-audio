@@ -17,7 +17,7 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 
 - [Web installer](https://illperipherals.github.io/nightjar-network-audio/): puts everything on the SD card from Chrome or Edge
 - [User guide](docs/USER-GUIDE.md): install, use, troubleshooting
-- [Nightjar Drop](docs/DROP.md), a pre-release: people send sounds from their phones to your pads
+- [Nightjar Drop](docs/DROP.md), a pre-release: people send sounds from their phones to your pads, and their phones light up when you play them
 - [Over one USB cable](docs/USB.md): a standalone Maschine+ into Live without Wi-Fi
 - [For testers](docs/TESTERS.md): what to know first, what to try, how to report
 - [Building](docs/BUILDING.md): from source to the device

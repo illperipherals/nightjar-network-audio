@@ -1,6 +1,6 @@
 # Nightjar Drop
 
-People in the room send sounds from their phones, and you put them on your pads. The Maschine+ receives them itself: no computer, no account and no internet.
+People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
 
 > **A pre-release, version 0.8.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
@@ -30,9 +30,9 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 **SHIFT + SAMPLE** opens the page and closes it again. Uploads go on while it is closed.
 
-![Drawing of the page: the waiting sounds with the tag vocal on the left; the picked one, its tags, the pad, the strip of tags with vocal picked, and the address on the right](images/drop-page.png)
+![Drawing of the page: the waiting sounds with the tag loud on the left; the picked one, its tags, the pad, the strip of tags with loud picked, and the address on the right](images/drop-page.png)
 
-*A drawing, not a photo. The CALL button, second from the left, is newer.*
+*A drawing, not a photo.*
 
 | Control | What it does |
 |---|---|
@@ -55,7 +55,7 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 The address is at the bottom of the page, such as `maschine-plus.local:3030`. Type `http://` in front of it. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router and make a QR code of that one: `http://192.168.8.50:3030`, for example.
 
-![The page on a phone: a big sun to record, the recording with a glow, the sound with tags to tap, "Sent!", and the note about the phone's warning](images/drop-guest.png)
+![The page on a phone: a big sun to record, the recording with a glow, the sound with tags to tap, "Sent!" with the hint to keep the page open, and the note about the phone's warning](images/drop-guest.png)
 
 The page is made for a dark, loud room: black, with big buttons, and everything that happens can be seen. People tap the sun to record with the microphone, or pick a sound file. Then they tap up to five tags and send. A name is optional. The phone trims both ends, brings the loudest point to -1 dB (by 18 dB at most) and keeps the first 30 seconds. It measures how loud the room is and trims to what stands out from it, so it also works where it is never silent. It says so under the waveform. Sounds sent from a program stay as they are. The **tag cloud** shows what others used and updates itself every few seconds.
 
@@ -70,6 +70,10 @@ The page is made for a dark, loud room: black, with big buttons, and everything 
 You ask, everyone does it at the same moment, and all phones together make one big sound for a pad.
 
 ![A phone with "Everybody clap!" and a countdown, the same phone after "I'm in", at the moment itself with "NOW!", and after it; below, the big screen with the countdown and with "NOW!"](images/drop-call.png)
+
+![Drawing of the page on the Maschine+: the list of calls with "Everybody clap!" picked and the GO button, and below it the countdown with "37 phones are in"](images/drop-call-page.png)
+
+*A drawing, not a photo.*
 
 1. Press **CALL**, pick what to ask for with the encoder, and press **GO**. It works with the doors open or closed.
 2. Every phone that has the page open, and the big screen, count down from 20. People tap **I'm in** and allow the microphone. Your page shows how many are in, and CANCEL calls it off.
