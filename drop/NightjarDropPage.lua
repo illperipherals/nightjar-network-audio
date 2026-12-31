@@ -3,7 +3,8 @@
 -- Nightjar Drop: the samples that people sent wait here, and go on a pad one at a time.
 --
 -- server.py receives them. A script has no sockets, so the two talk through files in STATE: the server writes
--- queue.tsv, this page writes cmd-<number>. The page starts the server when the doors are opened for the first time.
+-- queue.tsv, this page writes cmd-<number>. The page starts the server when the doors are opened for the first time, or
+-- with the doors closed, when SAVED is pressed or a loop waits that Nightjar Receive has kept.
 --
 -- The 4-D encoder or a knob on the left picks a sample, one on the right a tag, a pad is picked as always by playing it, and LOAD puts the sample
 -- there. A pad is never filled by its press alone: the pads can be played while the page is open.
@@ -25,7 +26,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.11.0"       -- as in server.py
+local VERSION = "0.13.0"       -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -33,6 +34,7 @@ local SAMPLES = CARD.."Nightjar Drop"
 local STATE = "/tmp/nightjar-drop/"
 local START_LOG = "/tmp/nightjar-drop-start.txt"
 local CALLS_FILE = SAMPLES.."/Crowd calls.txt"
+local KEPT_NEWS = SAMPLES.."/Kept loops/New"      -- there while a loop of Nightjar Receive waits to be fetched
 local LAST_LOAD = SAMPLES.."/Last load.txt"
 
 local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
@@ -41,6 +43,8 @@ local ZONE_STEPS = 30           -- for a sample to appear in the Sampler
 local CLEAR_STEPS = 10          -- for an old sample to go
 local ANSWER_STEPS = 250        -- for the way through the MCP server
 local MESSAGE_STEPS = 50
+local SHARE_STEPS = 200         -- for the server to cut a long loop
+local MIN_LOOP = 1              -- seconds, as in server.py
 local KNOB_STEP = 0.04          -- of a turn, for one sample or tag
 
 local ROWS = 6
@@ -122,6 +126,12 @@ local function makeItem(Fields)
 
     local Item = { Id = Fields[2], Night = Fields[3], Seconds = Fields[4], Name = Fields[5], By = Fields[6], Tags = Fields[7],
                    Path = Fields[8], Has = {} }
+    local Bars, Tempo = tonumber(Fields[9]) or 0, tonumber(Fields[10]) or 0
+    if Fields[9] and Fields[9] ~= "" then
+        Item.IsLoop = true
+        Item.Loop = Bars > 0 and (Bars == 1 and "1 bar" or Bars.." bars")..", "
+            ..string.gsub(string.gsub(string.format("%.2f", Tempo), "0+$", ""), "%.$", "").." BPM" or nil
+    end
     for Tag in string.gmatch(Item.Tags, "[^,]+") do
         Item.Has[(string.gsub(Tag, "^ ", ""))] = true
     end
@@ -146,6 +156,8 @@ local function parseQueue(Text)
         elseif Fields[1] == "call" and #Fields >= 7 then
             Queue.Call = { Phase = Fields[2], Id = Fields[3], Left = tonumber(Fields[4]) or 0, Joined = tonumber(Fields[5]) or 0,
                            Takes = tonumber(Fields[6]) or 0, Text = Fields[7] }
+        elseif Fields[1] == "chop" and #Fields >= 4 then
+            Queue.Chop = { Id = Fields[2], Count = tonumber(Fields[3]) or 0, Name = Fields[4] }
         elseif Fields[1] == "tag" then
             Queue.Tags[#Queue.Tags + 1] = { Name = Fields[2], Count = tonumber(Fields[3]) or 0 }
         elseif Fields[1] == "item" and #Fields >= 8 then
@@ -712,7 +724,7 @@ function NightjarDropPage:poll()
 
     local Up = isServerUp()
     if not Up then
-        self.Queue, self.Text = nil, nil
+        self.Queue, self.Text, self.LastLoop = nil, nil, nil
     else
         local Text = readFile(STATE.."queue.tsv")
         if Text and Text ~= self.Text then
@@ -733,11 +745,13 @@ function NightjarDropPage:poll()
         end
     end
     self:followCall()
+    self:followChop()
+    self:followLoops()
     if self.Starting then
         self.Starting = self.Starting + 1
         if self.Queue and self.Queue.Version == VERSION then
             self.Starting = nil
-            if not self.ShowSaved then      -- SAVED needs the server too, but not the doors
+            if self.Opening then            -- SAVED and kept loops need the server too, but not the doors
                 send("open")
             end
         elseif self.Starting > START_STEPS then
@@ -779,6 +793,21 @@ function NightjarDropPage:followCall()
             self:say("No phone sent anything")
         end
         self.CallOn, self.Cancelled = nil, nil
+    end
+
+end
+
+-- A loop that has just been kept is picked, ready for LOAD
+function NightjarDropPage:followLoops()
+
+    if not self.Queue or self.ShowSaved or self.Load then
+        return
+    end
+    for _, Item in ipairs(self.Queue.Items) do
+        local Id = Item.IsLoop and tonumber(Item.Id)
+        if Id and Id > (self.LastLoop or 0) then
+            self.LastLoop, self.Selected, self.Tag = Id, Item.Id, nil
+        end
     end
 
 end
@@ -842,6 +871,50 @@ function NightjarDropPage:deleteCall()
     table.remove(Calls, self.CallIndex)
     if self:saveCalls(Calls) then
         self:say(#Calls > 0 and "Deleted" or "The built-in calls are back")
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Crowd chop: the picked sound goes to the phones as 16 slices, and people send it back in their own order
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:pressChop()
+
+    if self.Queue.Chop then
+        send("unshare")
+        self:say(self.Queue.Chop.Count == 1 and "Chop ended, 1 beat came back" or "Chop ended, "..self.Queue.Chop.Count.." beats came back")
+        return
+    end
+    local Item = self:getSelected(self:getItems())
+    if not Item then
+        return
+    end
+    if not self.Queue.Open then
+        self:say("Press OPEN first, so that people can send")
+    elseif (tonumber(Item.Seconds) or 0) < MIN_LOOP then
+        self:say("This sound is too short to chop")
+    else
+        send("share", Item.Id)
+        self.Sharing = SHARE_STEPS
+        self:say("Getting it ready for the phones...")
+    end
+
+end
+
+-- Says when the phones have it, or that the server could not read it
+function NightjarDropPage:followChop()
+
+    if not self.Sharing then
+        return
+    end
+    self.Sharing = self.Sharing - 1
+    if self.Queue and self.Queue.Chop then
+        self.Sharing = nil
+        self:say("On the phones: "..self.Queue.Chop.Name)
+    elseif self.Sharing <= 0 or not self.Queue then
+        self.Sharing = nil
+        self:say("This sound can't be chopped")
     end
 
 end
@@ -1020,9 +1093,10 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
-function NightjarDropPage:start()
+-- Open: whether the doors open once the server is there
+function NightjarDropPage:start(Open)
 
-    self.Starting, self.Quitting = 0, false
+    self.Starting, self.Quitting, self.Opening = 0, false, Open
     startServer()
 
 end
@@ -1038,7 +1112,7 @@ function NightjarDropPage:pressSaved()
 
     self:showSaved(not self.ShowSaved)
     if self.ShowSaved and not self.Queue and not self.Starting then
-        self:start()
+        self:start(false)
     end
     self:poll()
 
@@ -1047,12 +1121,13 @@ end
 function NightjarDropPage:pressDoors()
 
     if self.Starting then
+        self.Opening = true
         return
     end
     if self.Queue then
         send(self.Queue.Open and "close" or "open")
     else
-        self:start()
+        self:start(true)
     end
 
 end
@@ -1087,11 +1162,11 @@ function NightjarDropPage:refresh()
     end
 
     local Open = Queue and Queue.Open
-    self:show("Quiet", not Item and (self.ShowSaved and (self.Saved and "Nothing saved yet" or "Reading the card...") or self.Starting and "Opening the doors..." or Open and "Waiting for sounds" or "The doors are closed") or nil)
+    self:show("Quiet", not Item and (self.ShowSaved and (self.Saved and "Nothing saved yet" or "Reading the card...") or self.Starting and (self.Opening and "Opening the doors..." or "Fetching the loop...") or Open and "Waiting for sounds" or "The doors are closed") or nil)
     self:show("Hint", not Item and (self.ShowSaved and "Every sound that people send is kept here" or Open and "They show up here as people send them" or "Press OPEN to let people send sounds") or nil)
 
     self:show("Title", Item and Item.Name or nil)
-    self:show("By", Item and (Item.By ~= "" and "from "..Item.By..", " or "")..Item.Seconds.." s"..(self.ShowSaved and ", "..Item.Night or "") or nil)
+    self:show("By", Item and (Item.By ~= "" and "from "..Item.By..", " or "")..Item.Seconds.." s"..(Item.Loop and ", "..Item.Loop or "")..(self.ShowSaved and ", "..Item.Night or "") or nil)
     self:show("Tags", Item and Item.Tags ~= "" and Item.Tags or nil)
     local _, _, Reason = lookAtPad()
     self:show("Pad", Item and Pad and "to "..Pad.Label.."  "..Pad.Name or nil, Reason and "off" or "on")
@@ -1108,10 +1183,11 @@ function NightjarDropPage:refresh()
 
     local Busy = self.Load ~= nil
     self:setButtons({
-        { self.Starting and "OPENING" or Open and "CLOSE" or "OPEN", Open },
+        { self.Starting and self.Opening and "OPENING" or Open and "CLOSE" or "OPEN", Open },
         { Queue and not Busy and "CALL" or "" },
         { not Busy and "SAVED" or "", self.ShowSaved },
-        [5] = { self.Tag and "ALL TAGS" or "" },
+        { Busy and "" or Queue and Queue.Chop and "END CHOP" or self.Sharing and "WAIT" or Queue and Item and "CHOP" or "", Queue and Queue.Chop ~= nil },
+        { self.Tag and "ALL TAGS" or "" },
         [6] = { Item and not Busy and not self.ShowSaved and "SKIP" or "" },
         [8] = { Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", Busy },
     })
@@ -1136,6 +1212,9 @@ function NightjarDropPage:onShow(Show)
             end
             self.HostName = NI.UTILS.NativeOSHelpers.mdnsHostName(App) or ""
             self:poll()
+            if not self.Queue and not self.Starting and readFile(KEPT_NEWS) then
+                self:start(false)
+            end
             self:refresh()
         end)
     end
@@ -1202,6 +1281,10 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
             self:pressCall()
         elseif Index == 3 then
             self:pressSaved()
+        elseif Index == 4 then
+            if not self.Sharing then
+                self:pressChop()
+            end
         elseif Index == 8 and self.Calls then
             self:startCall()
         elseif Index == 5 then

@@ -2,6 +2,7 @@
 // Nightjar Receive: an instrument that plays one Link Audio channel from the network.
 // It never changes the session's tempo or transport. Based on the structure of NI's Zacken example.
 #include "LinkReceiver.h"
+#include "../linkshared/Card.h"
 #include "../linkshared/Readouts.h"
 
 #include "dsp/Denormals.h"
@@ -29,7 +30,7 @@ const FUID kClassId(0x9E1D6A27, 0x53C84B0F, 0x8F42D7A6, 0x1B7CE530);
 // Append only. The second page of eight has the details, the third is Catch.
 enum Param : ParamID { kEnable, kLevel, kChannel, kDelay, kAlign, kStatus, kSuggested, kSignal,
                        kDevices, kTempo, kLost, kGaps, kReserve, kRate, kLeftOut, kMemory,
-                       kCatch, kLength, kPads, kLoop, kNumParams };
+                       kCatch, kLength, kPads, kLoop, kKeep, kKept, kNumParams };
 
 using lab::vst::Display;
 using lab::vst::Scale;
@@ -54,6 +55,8 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Length"), STR16("Length"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 2.0 / 3.0},
     {STR16("Pads"), STR16("Pads"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Loop"), STR16("Loop"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Keep"), STR16("Keep"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Kept"), STR16("Kept"), STR16(""), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
 }};
 
 constexpr std::array<const char *, 2> kOffOn = {"Off", "On"};
@@ -65,6 +68,7 @@ constexpr std::array<const char *, 6> kRates = {"--", "44.1k", "48k", "88.2k", "
 constexpr std::array<const char *, 4> kLengths = {"1 bar", "2 bars", "4 bars", "8 bars"};
 constexpr std::array<const char *, 2> kPadModes = {"Catch", "Slices"};
 constexpr std::array<const char *, 3> kLoopStates = {"--", "Filling", "Ready"};   // then the lengths, then the slices
+constexpr std::array<const char *, 6> kKeepStates = {"--", "Saving", "Saved", "No card", "Can't write", "Card full"};
 constexpr int kMostSeconds = 30;   // more than Memory ever holds: 24 s at 44.1 kHz
 constexpr int kFirstPad = 60;      // the note of slice 1
 constexpr int kReserveStep = 10;   // ms
@@ -79,6 +83,48 @@ int rateStep(int rate)
     return rate == 0 ? 0 : rate == 44100 ? 1 : rate == 48000 ? 2 : rate == 88200 ? 3 : rate == 96000 ? 4 : 5;
 }
 
+/// A switch that the user turns, and that also moves by itself. Audio thread. Maschine sends back late what it was
+/// told, so for a moment after the switch moved by itself what comes is no turn.
+struct Switch
+{
+    explicit Switch(ParamID param) : id(param) {}
+
+    /// Whether the user turned it to `wanted`.
+    bool turned(bool wanted, int frames)
+    {
+        const bool now = wanted != shown && quiet <= 0;
+        if (now)
+            shown = wanted;
+        quiet = std::max(0, quiet - frames);
+        return now;
+    }
+    /// How it really stands. Returns whether `wanted` has to be put right.
+    bool settle(bool truth, bool wanted, double rate)
+    {
+        if (truth == shown && wanted == shown)
+            return false;
+        if (truth != shown)
+            quiet = static_cast<int>(rate / 2);
+        shown = truth;
+        return untold = true;
+    }
+    void tell(IParameterChanges *changes)   // a host may leave the list out of a block
+    {
+        const double value = shown ? 1.0 : 0.0;
+        if (untold && changes && linkshared::Readout::tell(changes, id, value)) {
+            untold = false;
+            taken.store(value);
+        }
+    }
+
+    static constexpr double kNone = -1.0;
+    const ParamID id;
+    bool shown = false;    // how the switch stands
+    bool untold = false;   // the host doesn't know it yet
+    int quiet = 0;         // for how many frames its echoes may still come
+    std::atomic<double> taken{kNone};   // until the host's knob has it
+};
+
 class Plugin : public lab::vst::ParamEffect, public IAudioPresentationLatency
 {
 public:
@@ -92,10 +138,11 @@ public:
         if (result != kResultOk)
             return result;
         for (ParamID id : {kEnable, kChannel, kAlign, kStatus, kSuggested, kSignal, kDevices, kLost, kGaps, kReserve, kRate, kLeftOut,
-                           kMemory, kCatch, kLength, kPads, kLoop})
+                           kMemory, kCatch, kLength, kPads, kLoop, kKeep, kKept})
             parameters.getParameter(id)->getInfo().stepCount = steps(id);
         addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
         addEventInput(STR16("Event In"), 1);   // makes it an instrument; notes catch a loop and play its slices
+        receiver_.setLoopFolder(linkshared::besideVst("Nightjar Drop/Kept loops"));
         return kResultOk;
     }
 
@@ -136,7 +183,8 @@ public:
     {
         const tresult result = ParamEffect::setParamNormalized(id, value);
         handOver(kDelay, takenDelay_);
-        handOver(kCatch, takenCatch_);
+        for (Switch *s : {&catch_, &keep_})
+            handOver(s->id, s->taken);
         return result;
     }
 
@@ -157,9 +205,11 @@ public:
         takenDelay_.store(kNone);   // the state brings a Delay of its own
         if (const tresult result = ParamEffect::setState(stream); result != kResultOk)
             return result;
-        takenCatch_.store(kNone);
-        setNormalized(kCatch, 0.0);   // the audio of a loop isn't saved
-        ParamEffect::setParamNormalized(kCatch, 0.0);
+        for (Switch *s : {&catch_, &keep_}) {   // the audio of a loop isn't saved
+            s->taken.store(kNone);
+            setNormalized(s->id, 0.0);
+            ParamEffect::setParamNormalized(s->id, 0.0);
+        }
         ChannelName name;
         uint32_t magic = 0;
         if (!readInt(stream, magic) || magic != kNameMagic || !readText(stream, name.peer)
@@ -169,7 +219,7 @@ public:
         receiver_.setSlot(slot);   // first, or the worker could drop the name with the old slot
         receiver_.pin(slot, name);
         for (auto *readout : {&status_, &suggested_, &signal_, &devices_, &tempo_, &lost_, &gaps_, &reserve_, &rate_, &leftOut_,
-                              &memory_, &loop_})
+                              &memory_, &loop_, &kept_})
             readout->resend();   // the state put back what they showed when it was saved
         return kResultOk;
     }
@@ -277,19 +327,18 @@ private:
         endEdit(id);
     }
 
-    // Audio thread. The Catch switch and the pads both work the loop, and the switch shows how it stands. Maschine
-    // sends back late what it was told, so for a moment after the switch moved by itself what comes is no turn.
+    // Audio thread. The Catch switch and the pads both work the loop, and the switch shows how it stands. Keep stays on
+    // while the loop that plays is saved, or is about to be.
     bool perform(ProcessData &data, float *left, float *right, bool heard)
     {
         std::array<Catch::Event, 64> events;
         int count = 0;
         const bool wanted = normalized(kCatch) >= 0.5;
-        const bool turned = wanted != shown_ && quiet_ <= 0;
-        if (turned) {
-            shown_ = wanted;
+        if (catch_.turned(wanted, data.numSamples))
             events[static_cast<size_t>(count++)] = {0, wanted ? Catch::Kind::Take : Catch::Kind::Release};
-        }
-        quiet_ = std::max(0, quiet_ - data.numSamples);
+        const bool keep = normalized(kKeep) >= 0.5;
+        if (keep_.turned(keep, data.numSamples) && keep)
+            events[static_cast<size_t>(count++)] = {0, Catch::Kind::Keep};
         const bool slices = normalized(kPads) >= 0.5;
         for (int32 i = 0, n = data.inputEvents ? data.inputEvents->getEventCount() : 0; i < n && count < 64; ++i) {
             Event e{};
@@ -310,18 +359,15 @@ private:
 
         const Catch *memory = receiver_.caught();
         const bool caught = memory && memory->caught();
-        if (caught != shown_ || wanted != shown_) {   // a pad, a take that found too little, or an echo
-            if (caught != shown_)
-                quiet_ = static_cast<int>(processSetup.sampleRate / 2);
-            shown_ = caught;
+        if (catch_.settle(caught, wanted, processSetup.sampleRate))   // a pad, a take that found too little, or an echo
             setNormalized(kCatch, caught ? 1.0 : 0.0);
-            untold_ = true;
-        }
-        if (const double value = caught ? 1.0 : 0.0;   // a host may leave the list out of a block
-            untold_ && data.outputParameterChanges && linkshared::Readout::tell(data.outputParameterChanges, kCatch, value)) {
-            untold_ = false;
-            takenCatch_.store(value);
-        }
+        catch_.tell(data.outputParameterChanges);
+        const KeepStatus status = receiver_.keepStatus();
+        const bool kept = status == KeepStatus::Saving || status == KeepStatus::Saved;
+        if (keep_.settle(kept, keep, processSetup.sampleRate))
+            setNormalized(kKeep, kept ? 1.0 : 0.0);
+        keep_.tell(data.outputParameterChanges);
+        kept_.send(static_cast<int>(status), data.inputParameterChanges, data.outputParameterChanges);
         const bool on = memory && normalized(kEnable) >= 0.5;
         memory_.send(on ? static_cast<int>(memory->seconds()) : 0, data.inputParameterChanges, data.outputParameterChanges);
         int state = !on ? 0 : memory->ready() ? 2 : 1;
@@ -352,6 +398,8 @@ private:
         case kCatch: return 1;
         case kLength: return static_cast<int>(kLengths.size()) - 1;
         case kPads: return 1;
+        case kKeep: return 1;
+        case kKept: return static_cast<int>(kKeepStates.size()) - 1;
         case kLoop: return static_cast<int>(kLoopStates.size() + kLengths.size()) + Catch::kSlices - 1;
         default: return 0;
         }
@@ -386,9 +434,11 @@ private:
         if (id == kLoop)
             return step < 3 ? kLoopStates[static_cast<size_t>(step)]
                    : step < 7 ? kLengths[static_cast<size_t>(step - 3)] : "Slice " + std::to_string(step - 6);
+        if (id == kKept)
+            return kKeepStates[static_cast<size_t>(step)];
         if (id == kSignal)
             return kSignals[static_cast<size_t>(step)];
-        return id == kEnable || id == kCatch ? kOffOn[static_cast<size_t>(step)] : kAligns[static_cast<size_t>(step)];
+        return id == kEnable || id == kCatch || id == kKeep ? kOffOn[static_cast<size_t>(step)] : kAligns[static_cast<size_t>(step)];
     }
 
     static bool writeInt(IBStream *stream, uint32_t value)
@@ -426,14 +476,12 @@ private:
     linkshared::Readout status_{kStatus, steps(kStatus)}, suggested_{kSuggested, steps(kSuggested)},
         signal_{kSignal, steps(kSignal)}, devices_{kDevices, steps(kDevices)}, tempo_{kTempo, steps(kTempo)},
         lost_{kLost, steps(kLost)}, gaps_{kGaps, steps(kGaps)}, reserve_{kReserve, steps(kReserve)},
-        rate_{kRate, steps(kRate)}, leftOut_{kLeftOut, steps(kLeftOut)}, memory_{kMemory, steps(kMemory)}, loop_{kLoop, steps(kLoop)};
+        rate_{kRate, steps(kRate)}, leftOut_{kLeftOut, steps(kLeftOut)}, memory_{kMemory, steps(kMemory)}, loop_{kLoop, steps(kLoop)},
+        kept_{kKept, steps(kKept)};
     float gain_ = 1.0f;
-    static constexpr double kNone = -1.0;
+    Switch catch_{kCatch}, keep_{kKeep};
+    static constexpr double kNone = Switch::kNone;
     std::atomic<double> takenDelay_{kNone};   // from Suggested Delay, until the host's knob has it
-    std::atomic<double> takenCatch_{kNone};
-    bool shown_ = false;   // audio thread: how the Catch switch stands
-    bool untold_ = false;  // the host doesn't know it yet
-    int quiet_ = 0;        // and for how many frames its echoes may still come
 };
 
 } // namespace linkreceive

@@ -18,6 +18,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <thread>
@@ -94,9 +96,9 @@ static IPtr<MemoryStream> save(Host &h) { auto s = owned(new MemoryStream); h.co
 int main()
 {
     enum { Enable, Level, Status, Signal, Name, Devices, Tempo, Skipped };
-    enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate, LeftOut, Memory, CatchOn, Length, Pads, Loop };
+    enum { RLevel = 1, Channel, Delay, Align, RStatus, Suggested, RSignal, RDevices, RTempo, Lost, Gaps, Reserve, Rate, LeftOut, Memory, CatchOn, Length, Pads, Loop, Keep, Kept };
     Host tx(newSend(), true), tx2(newSend(), true); Host rx(newReceive(), false);
-    CHECK(tx.edit->getParameterCount() == 12); CHECK(rx.edit->getParameterCount() == 20);
+    CHECK(tx.edit->getParameterCount() == 12); CHECK(rx.edit->getParameterCount() == 22);
 #ifdef __APPLE__
     {   // as a host's audio thread: 128 frames at 48 kHz
         mach_timebase_info_data_t b; mach_timebase_info(&b); const auto ms = [&](double v) { return uint32_t(v * 1e6 * b.denom / b.numer); };
@@ -193,8 +195,8 @@ int main()
         rx.value[LeftOut] = keep; rx.turn(LeftOut, .9); run(.1, nullptr); CHECK(rx.value[LeftOut] < .5);
     }
     {   // a state of 0.5.2, without Left Out: 14 entries of 12 bytes after the 12 of the head, then the channel's name
-        rx.turn(Level, .6); run(.1, nullptr); auto now = save(rx); const std::string s(now->getData(), size_t(now->getSize())); CHECK(uint8_t(s[8]) == 20);
-        std::string old = s.substr(0, 12 + 14 * 12) + s.substr(12 + 20 * 12); old[8] = 14; MemoryStream m(old.data(), TSize(old.size()));
+        rx.turn(Level, .6); run(.1, nullptr); auto now = save(rx); const std::string s(now->getData(), size_t(now->getSize())); CHECK(uint8_t(s[8]) == 22);
+        std::string old = s.substr(0, 12 + 14 * 12) + s.substr(12 + 22 * 12); old[8] = 14; MemoryStream m(old.data(), TSize(old.size()));
         const double delay = rx.value[Delay]; rx.turn(Level, .1); rx.turn(Delay, .9); run(.1, nullptr); CHECK(rx.component->setState(&m) == kResultOk);
         CHECK(std::fabs(rx.edit->getParamNormalized(Level) - .6) < 1e-6 && std::fabs(rx.edit->getParamNormalized(Delay) - delay) < 1e-6);
         rx.value[Delay] = delay; rx.value[Level] = .6; run(.5, nullptr); CHECK(rx.text(Channel) == "Drums - Maschine+" && rx.text(Rate) == "48k");
@@ -216,6 +218,20 @@ int main()
         rx.turn(Pads, 0); rx.note(60, true); run(.1, nullptr); CHECK(rx.text(CatchOn) == "On"); rx.turn(Enable, 0); run(.7, nullptr); CHECK(rx.text(CatchOn) == "Off" && rx.text(Loop) == "--" && !loud());
         rx.note(60, true); run(.1, nullptr); CHECK(rx.text(CatchOn) == "Off");   // off means off
         rx.turn(Enable, 1); CHECK(run(15, [&] { return rx.text(RStatus) == "Receiving"; }));
+    }
+    {   // Keep: the loop goes to the card for Drop, and the switch shows whether it is there
+        Dl_info me; dladdr(reinterpret_cast<void *>(newReceive), &me); const std::string path = me.dli_fname, folder = path.substr(0, path.rfind("/VST/")) + "/Nightjar Drop/Kept loops";
+        const auto loops = [&] { std::vector<std::filesystem::path> all; std::error_code e; for (auto &f : std::filesystem::directory_iterator(folder, e)) if (f.path().extension() == ".wav") all.push_back(f.path()); return all; };
+        std::filesystem::remove_all(folder); CHECK(run(8, [&] { return rx.text(Loop) == "Ready"; }));
+        CHECK(rx.text(Keep) == "Off" && rx.text(Kept) == "--"); rx.turn(Keep, 1); run(.1, nullptr); CHECK(rx.text(Keep) == "Off" && rx.knobs.at[Keep] == 0 && loops().empty());   // no loop yet
+        run(.6, nullptr); rx.turn(CatchOn, 1); run(.3, nullptr); rx.turn(Keep, 1); CHECK(run(3, [&] { return rx.text(Kept) == "Saved"; })); CHECK(rx.text(Keep) == "On" && loops().size() == 1);
+        CHECK(std::filesystem::exists(folder + "/New")); if (!loops().empty()) { CHECK(std::filesystem::file_size(loops()[0]) > 96000 * 4); std::ifstream f(loops()[0], std::ios::binary); const std::string all{std::istreambuf_iterator<char>(f), {}}; CHECK(all.find("INAM\6") != std::string::npos && all.find("Drums") != std::string::npos && all.find("Maschine+") != std::string::npos); }
+        rx.turn(Keep, 0); run(.1, nullptr); CHECK(rx.text(Keep) == "On"); run(.6, nullptr); CHECK(loops().size() == 1);   // it is there, whatever the knob says
+        rx.turn(CatchOn, 0); run(.2, nullptr); CHECK(rx.text(Keep) == "Off" && rx.text(Kept) == "--" && rx.knobs.at[Keep] == 0); run(.6, nullptr);
+        std::filesystem::remove_all(folder); std::ofstream(folder) << "in the way"; rx.turn(CatchOn, 1); run(.3, nullptr); rx.turn(Keep, 1);
+        CHECK(run(3, [&] { return rx.text(Kept) == "Can't write"; })); run(.1, nullptr); CHECK(rx.text(Keep) == "Off" && rx.text(CatchOn) == "On");
+        std::filesystem::remove(folder); run(.6, nullptr); rx.turn(Keep, 1); CHECK(run(3, [&] { return rx.text(Kept) == "Saved"; })); CHECK(loops().size() == 1);   // and again
+        rx.turn(CatchOn, 0); run(.7, nullptr);
     }
     // states: the new ones
     tx.turn(Level, .5); run(.1, nullptr); auto state = save(tx); tx2.component->setState(state); CHECK(std::fabs(tx2.edit->getParamNormalized(Level) - .5) < 1e-6);

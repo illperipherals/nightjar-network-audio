@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { makeWav, prepare } from "../web/sound.js";
 import { weigh } from "../web/cloud.js";
+import { mixUp } from "../web/chop.js";
 import { makeQr } from "../web/qr.js";
 import { createHash } from "node:crypto";
 
@@ -36,4 +37,11 @@ assert.equal(weigh(1, 1), 0.35); assert.equal(weigh(1, 9), 0); assert.equal(weig
 const code = (text) => createHash("sha256").update(makeQr(text).map((row) => row.map(Number).join("")).join("\n")).digest("hex").slice(0, 16);
 assert.equal(code("http://192.168.8.50:3030"), "8c75a843a2c302e2"); assert.equal(code(`https://drop.example.com:3030/${"x".repeat(70)}`), "722fb4078350a217");
 assert.equal(makeQr("x".repeat(106)).length, 37); assert.equal(makeQr("x".repeat(107)), null);
+// A mixed beat is never the one before, nor the loop as it was
+const loop = Array.from({ length: 16 }, (_, i) => i), dice = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+for (let mixed = loop, i = 0; i < 500; i += 1) {
+  const before = mixed;
+  mixed = mixUp(mixed, dice);
+  assert(mixed.length === 16 && mixed.every((x) => loop.includes(x)) && mixed.join() !== before.join() && mixed.join() !== loop.join());
+}
 console.log("sound: all good");

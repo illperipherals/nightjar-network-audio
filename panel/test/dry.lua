@@ -15,16 +15,20 @@ NI={UTILS={PictureManager={getPictureOrLoadFromDisk=function(p) return p end},Sy
 local page,pages=0,1; NI.DATA.ParameterCache.getFocusPage=function() return page end; NI.DATA.ParameterCache.getNumPages=function() return pages end; NI.DATA.ParameterCache.advanceFocusPage=function(_,up) page=math.max(0,math.min(pages-1,page+(up and 1 or -1))) end
 -- Receive's buttons: the suggestion as a turn far away, there and back; Catch by its text; none on Send or an old Receive
 function PANEL_BUTTONS(p,tick,setName)
-  local pages,sug,catch,turns=3,{v=0.035,text="70 ms"},{v=0,text="Off"},{}
+  local pages,sug,catch,keep,kept,turns=3,{v=0.035,text="70 ms"},{v=0,text="Off"},nil,nil,{}
   NI.GUI.ParameterWidgetHelper.getValueString=function(q) return q.text or tostring(q.v) end; MaschineHelper.getModulatedValueNormalized=function(q) return type(q.v)=="number" and q.v or 0 end
-  NI.DATA.ParameterAccess={addParameterWheelDelta=function(_,q,d) turns[#turns+1]=(q==sug and "S" or q==catch and "C" or "?")..d; q.v=math.max(0,math.min(1,q.v+d/200)) end}
-  NI.DATA.StateHelper.getFocusSlot=function() return {getModule=function() return {getNumPages=function() return pages end,getParameter=function(_,g,a,i) assert(g==0 and a<pages) return a==0 and i==6 and sug or a==2 and i==0 and catch or nil end,getInfo=function() return {getId=function() return 1 end} end} end} end
+  NI.DATA.ParameterAccess={addParameterWheelDelta=function(_,q,d) turns[#turns+1]=(q==sug and "S" or q==catch and "C" or q==keep and "K" or "?")..d; q.v=math.max(0,math.min(1,q.v+d/200)) end}
+  NI.DATA.StateHelper.getFocusSlot=function() return {getModule=function() return {getNumPages=function() return pages end,getParameter=function(_,g,a,i) assert(g==0 and a<pages) return a==0 and i==6 and sug or a==2 and (i==0 and catch or i==4 and keep or i==5 and kept) or nil end,getInfo=function() return {getId=function() return 1 end} end} end} end
   local b=p.Screen.ScreenButton; local function press(i) p:onScreenButton(i,true); p:onScreenButton(i,false) end
   setName("Nightjar Receive"); p:onShow(true); tick(); assert(b[7].text=="USE 70 ms" and b[7].visible and b[8].text=="CATCH" and not b[8].selected)
   press(7); press(7); press(7); press(8); catch.text="On"; tick(); assert(b[8].selected); press(8); assert(table.concat(turns," ")=="S200 S-50 S200 C200 C-200",table.concat(turns," "))
   sug.text="--"; tick(); assert(b[7].text=="" and not b[7].visible); press(7); assert(#turns==5)
   pages=2; tick(); assert(not b[8].visible); press(8); assert(#turns==5); pages=3; sug.text="70 ms"
-  setName("Nightjar Send"); tick(); assert(not b[7].visible and not b[8].visible); press(7); press(8); assert(#turns==5 and not p.Failed); p:onShow(false)
+  -- KEEP only while a loop plays, and only with a Receive that has it
+  turns={}; catch.text="On"; tick(); assert(not b[6].visible); press(6); keep,kept={v=0,text="Off"},{v=0,text="--"}; tick(); assert(b[6].text=="KEEP" and b[6].visible and not b[6].selected); press(6); assert(turns[1]=="K200")
+  keep.text,kept.text="On","Saving"; tick(); assert(b[6].text=="SAVING" and not b[6].selected); press(6); kept.text="Saved"; tick(); assert(b[6].text=="KEPT" and b[6].selected); press(6); assert(#turns==1)
+  keep.text,kept.text="Off","Card full"; tick(); assert(b[6].text=="KEEP" and not b[6].selected); press(6); assert(#turns==2); catch.text="Off"; tick(); assert(not b[6].visible); press(6); assert(#turns==2); turns={1,2,3,4,5}
+  setName("Nightjar Send"); tick(); assert(not b[6].visible and not b[7].visible and not b[8].visible); press(7); press(8); assert(#turns==5 and not p.Failed); p:onShow(false)
 end
 dofile(arg[1]); NightjarPanelPage.PageID=9
 local p=NightjarPanelPage({updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
@@ -61,7 +65,7 @@ local tick=function() p:onControllerTimer(); p:onControllerTimer() end; local ar
 name="Nightjar Receive"; tick(); assert(p.PageNumber.text=="" and p.Panel=="nightjarreceive"); arrow(true); assert(page==0)
 pages=2; tick(); assert(p.PageNumber.text=="PAGE 1/2" and leds=="2 1"); arrow(false); assert(page==0); vals={1,0.5}; arrow(true); assert(page==1)
 assert(p.Panel=="nightjarreceivedetails" and p.PageNumber.text=="PAGE 2/2" and leds=="2 2" and p.Knobs[6].frame=="f0"); arrow(true); assert(page==1)
-pages=3; tick(); arrow(true); assert(page==2 and p.Panel=="nightjarreceivecatch" and p.PageNumber.text=="PAGE 3/3" and leds=="3 3"); arrow(false); assert(page==1 and p.Panel=="nightjarreceivedetails")
+pages=3; vals={1,0.5,0,0,1,0.4}; NI.GUI.ParameterWidgetHelper.getValueString=function(q) return q.v==0.4 and "Saved" or old(q.v) end; tick(); arrow(true); assert(p.Knobs[6].frame=="f32" and p.Knobs[5].frame=="f63"); NI.GUI.ParameterWidgetHelper.getValueString=function(q) return old(q.v) end; assert(page==2 and p.Panel=="nightjarreceivecatch" and p.PageNumber.text=="PAGE 3/3" and leds=="3 3"); arrow(false); assert(page==1 and p.Panel=="nightjarreceivedetails")
 pages,page=1,0; name="Nightjar Send"; tick(); assert(p.Panel=="nightjarsend" and p.PageNumber.text=="" and leds=="1 1"); pages,page=2,1; name="Nightjar Receive"; tick(); assert(p.Panel=="nightjarreceivedetails")
 arrow(false); assert(page==0 and p.Panel=="nightjarreceive" and p.PageNumber.text=="PAGE 1/2"); p:onScreenButton(2,true); tick(); assert(page==0 and not p.Failed)
 name="Nightjar Send"; vals={1,0.17}; page=1; NI.GUI.ParameterWidgetHelper.getValueString=function(q) return q.v==0.17 and "Recording" or old(q.v) end; tick(); assert(p.Panel=="nightjarsendstems" and p.PageNumber.text=="PAGE 2/2" and p.Knobs[1].frame=="f63" and p.Knobs[2].frame=="f11" and p.Values[2].text=="Recording" and p.Knobs[4].frame=="f0")
