@@ -24,6 +24,7 @@
     <p id="hint" class="soft">Up to 30 seconds. Hold the phone close to the sound.</p>
     <input type="file" id="file" accept="audio/*" class="away">
     <label for="file" class="wide">Pick a sound file</label>
+    <button type="button" id="open-chop" class="wide" hidden>Chop the beat</button>
     <button type="button" id="open-kept" class="plain" hidden></button>
     <p class="soft small">Send only sounds you made. They may be played and recorded tonight.</p>
   </section>
@@ -44,6 +45,31 @@
     <p class="soft small">Your recordings stay on this phone. Save the ones you want to have after the show.</p>
     <ul id="kept-list" class="kept"></ul>
     <button type="button" id="kept-back" class="wide">Back</button>
+  </section>
+
+  <!-- Crowd chop: a loop from the show, whose 16 slices guests put in their own order -->
+  <section id="chop" class="chop" hidden>
+    <h1 id="chop-title" tabindex="-1">Tap a pad to fill the white box</h1>
+    <div id="chop-mix" class="mix" role="group" aria-label="Your beat, 16 steps"></div>
+    <div class="tools">
+      <button type="button" id="chop-listen">▶ Listen</button>
+      <button type="button" id="chop-shuffle">Mix it up</button>
+      <button type="button" id="chop-undo">Undo</button>
+    </div>
+    <div id="chop-pads" class="pads" role="group" aria-label="The loop in 16 slices"></div>
+    <button type="button" id="chop-next" class="main"><span></span></button>
+    <button type="button" id="chop-leave" class="plain">Back</button>
+  </section>
+
+  <section id="chop-who" hidden>
+    <h1 id="chop-who-title" tabindex="-1">Who made this?</h1>
+    <p class="soft">The stage sees your name with your beat.</p>
+    <form id="chop-form">
+      <label for="chop-by">Your name</label>
+      <input id="chop-by" autocomplete="off" maxlength="20" enterkeyhint="send">
+      <button id="chop-send" class="main"><span></span></button>
+    </form>
+    <button type="button" id="chop-back" class="plain">Back to my beat</button>
   </section>
 
   <form id="form" hidden>
@@ -85,6 +111,14 @@
   <p id="call-note" class="soft"></p>
   <button type="button" id="call-in" class="main"><span>I’m in</span></button>
   <button type="button" id="call-no" class="plain">Not now</button>
+</section>
+<!-- A loop waits to be chopped -->
+<section id="chop-ask" class="call" role="dialog" aria-labelledby="chop-ask-title" hidden>
+  <h1 id="chop-ask-title" tabindex="-1">Chop the beat</h1>
+  <div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p>Put a loop from the show in your own order, and send it to the stage.</p>
+  <button type="button" id="chop-in" class="main"><span>Chop it</span></button>
+  <button type="button" id="chop-no" class="plain">Not now</button>
 </section>
 <!-- Over everything while the guest's own sound plays. Taps go through it -->
 <div id="you" class="you" aria-hidden="true"><svg viewBox="0 0 332 482"><use href="#bird"/></svg><strong>That’s you!</strong><span id="you-name"></span></div>

@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.11.0"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.13.0"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -52,6 +52,9 @@ CALL_SECONDS = 4                    # that the phones then record
 CALL_WAIT = 25                      # for the takes of slow phones
 MAX_TAKES = 150
 MAX_JOINS_PER_GUEST = 4             # a page that was loaded again joins again
+SLICES = 16                         # of a loop that the crowd chops
+MIN_LOOP = 1                        # seconds
+LOOP_GRACE = 120                    # seconds in which chops still count after the loop was taken back
 
 
 class Refused(Exception):
@@ -278,6 +281,75 @@ class Call:
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# Crowd chop: a sound goes out to the phones, and they send back only the order of its slices. The new sound is cut here from
+# the full file, so it has the loop's quality and exactly its length, whatever the phone
+
+class Loop:
+    PHONE_RATE = 24000
+
+    def __init__(self, number, item):
+        with open(item["path"], "rb") as file:
+            self.channels, self.rate, bits, pcm, self.seconds = read_wav(file.read())
+        if self.seconds < MIN_LOOP:
+            raise Refused(422, "This sound is too short to chop.")
+        if bits == 24:                  # the two upper bytes of each
+            short = bytearray(len(pcm) // 3 * 2)
+            short[::2], short[1::2] = pcm[1::3], pcm[2::3]
+            pcm = bytes(short)
+        self.number, self.name = number, item["name"]
+        self.pcm = array.array("h", pcm)
+        self.count = 0                  # of chops that came back
+        self.ended = None               # when it was taken back
+        self.light = self.make_light()
+
+    def is_open(self):
+        return self.ended is None or time.monotonic() - self.ended < LOOP_GRACE
+
+    def make_light(self):
+        """What the phones get: mono and a lower rate, because a whole room fetches it over one Wi-Fi"""
+        mono = self.pcm
+        if self.channels == 2:
+            mono = array.array("h", ((a + b) // 2 for a, b in zip(mono[::2], mono[1::2])))
+        step = max(1, round(self.rate / self.PHONE_RATE))
+        if step > 1:
+            parts = [mono[at::step] for at in range(step)]
+            mono = array.array("h", (sum(together) // step for together in zip(*parts)))
+        # The rate in the file is the nearest whole one. The phone goes by sixteenths, so nothing drifts
+        return make_wav(1, round(self.rate / step), 16, mono.tobytes())
+
+    def chop(self, order):
+        """The loop with its slices in another order, as a WAV"""
+        size, frames = self.channels, len(self.pcm) // self.channels
+        edges = [round(frames * at / SLICES) for at in range(SLICES + 1)]
+        fade_in, fade_out = max(1, self.rate // 1000), max(1, self.rate // 250)
+        pcm = array.array("h")
+        for at, piece in enumerate(order):
+            length = edges[at + 1] - edges[at]
+            start = min(edges[piece], frames - length)      # slices can differ by a frame
+            part = self.pcm[start * size:(start + length) * size]
+            # No click where slices meet that were not neighbours. The end of the loop meets its start
+            if (order[at - 1] + 1) % SLICES != piece:
+                for i in range(fade_in * size):
+                    part[i] = part[i] * (i // size) // fade_in
+            if (piece + 1) % SLICES != order[(at + 1) % SLICES]:
+                for i in range(1, fade_out * size + 1):
+                    part[-i] = part[-i] * ((i - 1) // size) // fade_out
+            pcm.extend(part)
+        return make_wav(size, self.rate, 16, pcm.tobytes())
+
+
+def read_order(text):
+    """'0,5,5,...' as a list of slices"""
+    parts = str(text or "").split(",")
+    if len(parts) != SLICES or not all(re.fullmatch(r"[0-9]{1,2}", part) and int(part) < SLICES for part in parts):
+        raise Refused(422, "This order can't be read.")
+    order = [int(part) for part in parts]
+    if order == list(range(SLICES)):
+        raise Refused(422, "That's the loop as it was. Change something first.")
+    return order
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # The queue
 
 class Queue:
@@ -295,6 +367,8 @@ class Queue:
         self.live = Live()
         self.call = None                        # the crowd call that is on, or the last one
         self.told = 0
+        self.loops = []                         # that chops may still come back for, the newest last
+        self.loop_count = 0
         self.revision = 0
         self.coming = collections.Counter()     # uploads that are being received, by guest
         self.night = os.path.join(samples, time.strftime("%Y-%m-%d"))
@@ -365,6 +439,9 @@ class Queue:
                 call = self.call
                 lines.append("\t".join(["call", call.phase, str(call.number), str(math.ceil(call.left())), str(call.joined),
                                         str(call.crowd.takes), call.text]))
+            loop = self.shared()
+            if loop:
+                lines.append("\t".join(["chop", str(loop.number), str(loop.count), loop.name]))
             lines.append("end")
             write(os.path.join(self.state, "queue.tsv"), "\n".join(lines).encode() + b"\n")
 
@@ -374,7 +451,7 @@ class Queue:
             return {"open": self.open, "waiting": len(self.waiting()), "sent": self.number,
                     "tags": [{"tag": tag, "count": count} for tag, count in self.cloud()],
                     "run": self.run, "pads": {item["id"]: item["played"] for item in self.items if item["status"] == "loaded"},
-                    "call": self.public_call(),
+                    "call": self.public_call(), "chop": self.public_loop(),
                     "secure": self.secure, "secure_name": self.secure_name, "address": self.address,
                     "limits": {"seconds": MAX_SECONDS, "tags": MAX_TAGS, "tag": MAX_TAG, "name": MAX_NAME}}
 
@@ -418,6 +495,52 @@ class Queue:
         self.log(f"sample {number}: {seconds:.1f} s, {rate} Hz, {channels} channels")
         return {"id": number, "run": self.run, "name": name, "tags": tags, "seconds": round(seconds, 2)}
 
+    def shared(self):
+        """The loop that the phones are offered, or None"""
+        return self.loops[-1] if self.loops and self.loops[-1].ended is None else None
+
+    def public_loop(self):
+        loop = self.shared()
+        return loop and {"id": loop.number, "name": loop.name, "seconds": round(loop.seconds, 2)}
+
+    def get_loop(self, number):
+        with self.lock:
+            return next((loop for loop in self.loops if str(loop.number) == number and loop.is_open()), None)
+
+    def unshare(self):
+        for loop in self.loops:
+            loop.ended = loop.ended or time.monotonic()
+        self.loops = [loop for loop in self.loops if loop.is_open()][-2:]       # they are big
+
+    def share(self, item):
+        """Offers a sound to the phones. In a thread: it takes a moment on the Maschine+"""
+        try:
+            with self.lock:
+                self.loop_count += 1
+                number = self.loop_count
+            loop = Loop(number, item)
+        except Exception as error:
+            self.log(f"share {item['id']}: {error!r}")
+            return
+        with self.lock:
+            if number != self.loop_count:       # another one was picked, or it was taken back
+                return
+            self.unshare()
+            self.loops.append(loop)
+            self.changed()
+        self.log(f"loop {number}: {loop.seconds:.2f} s, {len(loop.light)} bytes for the phones")
+
+    def add_chop(self, guest, number, order, by):
+        loop = self.get_loop(number)
+        if not loop:
+            raise Refused(409, "This loop is over.")
+        by = clean_text(by, 20)
+        added = self.add(guest, loop.chop(read_order(order)), f"{by}'s chop" if by else "Chop", by, "chop")
+        with self.lock:
+            loop.count += 1
+            self.changed()
+        return added
+
     def command(self, words):
         """A command of Maschine's page. False ends the server"""
         verb, rest = words[0], words[1:]
@@ -426,7 +549,7 @@ class Queue:
             return True
         with self.lock:
             item = next((item for item in self.items if rest and str(item["id"]) == rest[0]), None)
-            if verb == "load" and not item:
+            if verb in ("load", "share") and not item:
                 item = next((item for item in self.earlier if rest and item["id"] == rest[0]), None)
             if verb == "call":
                 self.start_call(" ".join(rest))
@@ -434,6 +557,9 @@ class Queue:
                 if self.call and self.call.phase == "call":
                     self.call.phase = "none"
                     self.tell_call()
+            elif verb == "unshare":
+                self.loop_count += 1            # also one that is still being read
+                self.unshare()
             elif verb in ("open", "close"):
                 self.open = verb == "open"
                 self.hidden = self.read_hidden()
@@ -449,13 +575,15 @@ class Queue:
                 self.write_saved()
             elif verb == "quit":
                 return False
-            elif verb != "load":
+            elif verb not in ("load", "share"):
                 self.log("unknown command " + verb)
                 return True
             self.changed()
         self.log(" ".join(words))
         if verb == "load" and item:
             threading.Thread(target=self.load, args=(item, *map(int, rest[1:3])), daemon=True).start()
+        elif verb == "share" and item:
+            threading.Thread(target=self.share, args=(item,), daemon=True).start()
         return True
 
     def public_call(self):
@@ -837,6 +965,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             kind, tag = "application/json", hashlib.sha256(data).hexdigest()[:16]
         elif path in self.pages:
             kind, data, tag = self.pages[path]
+        elif path.startswith("/api/loop/") and self.queue.get_loop(path[10:]):
+            loop = self.queue.get_loop(path[10:])
+            kind, data, tag = "audio/wav", loop.light, f"{self.queue.run}-{loop.number}"
         else:
             self.answer_json(404, {"error": "Nothing here."})
             return
@@ -865,7 +996,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         url = urllib.parse.urlsplit(self.path)
         try:
-            if url.path not in ("/api/samples", "/api/call/join", "/api/call/take"):
+            if url.path not in ("/api/samples", "/api/call/join", "/api/call/take", "/api/chop"):
                 raise Refused(404, "Nothing here.")
             # A web page from elsewhere must not send things through a guest's browser
             origin = self.headers.get("Origin")
@@ -888,8 +1019,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.queue.reserve(guest)
             try:
                 with self.uploads:
-                    data = self.receive(int(length))
-                    added = self.queue.add(guest, data, field.get("name"), field.get("from"), field.get("tags"))
+                    if url.path == "/api/chop":
+                        self.receive(min(int(length), 1000))
+                        added = self.queue.add_chop(guest, field.get("loop"), field.get("order"), field.get("from"))
+                    else:
+                        data = self.receive(int(length))
+                        added = self.queue.add(guest, data, field.get("name"), field.get("from"), field.get("tags"))
             except BaseException:       # add() has done it for one that arrived
                 self.queue.release(guest)
                 raise

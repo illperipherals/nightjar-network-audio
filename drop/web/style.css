@@ -141,4 +141,33 @@ details input { margin-bottom: 14px; }
 .guest .cloud > button { min-height: 54px; padding: 6px 17px; border: 2px solid; border-radius: 99px; font-weight: 700;
   font-size: calc(19px + 13px * var(--weight, 0)); }
 .guest .cloud > [aria-pressed=true] { padding: 6px 17px; border-color: var(--sun); }
+/* Crowd chop. Every four slices of the loop have a colour, so that the new order can be seen */
+.c0 { --c: var(--sun); } .c1 { --c: var(--rose); } .c2 { --c: var(--blue); } .c3 { --c: var(--good); }
+.blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(56vw, 28vh, 230px); margin: 22px 0 18px; }
+.blocks i { aspect-ratio: 1; border-radius: 12px; background: var(--sun); }
+.blocks i:is(:nth-child(5), :nth-child(6), :nth-child(8), :nth-child(13)) { background: var(--rose); }
+.blocks i:is(:nth-child(3), :nth-child(9), :nth-child(11), :nth-child(14)) { background: var(--blue); }
+.blocks i:is(:nth-child(7), :nth-child(12), :nth-child(15), :nth-child(16)) { background: var(--good); }
+.guest .chop { gap: 9px; padding: 10px 0 6px; justify-content: flex-start; align-items: stretch; }
+.chop h1 { font-size: min(5.9vw, 23px); margin: 0; }
+.mix { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.mix button { min-height: 0; height: clamp(40px, 8vh, 62px); padding: 0; border: 3px solid transparent; border-radius: 10px; background: var(--dusk); color: var(--c); overflow: hidden; }
+.mix svg, .pads svg { display: block; width: 100%; fill: currentColor; }
+.mix svg { height: 100%; }
+.mix .next { border-color: #fff; background: var(--raised); }
+.mix .on { background: var(--c); color: #1a0d05; }
+.pads { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(44px, 1fr); gap: 7px; max-height: 372px; }
+.pads button { position: relative; min-height: 0; padding: 0; border: 0; border-radius: 14px; background: var(--c); color: #1a0d05; font-size: 21px; font-weight: 800; overflow: hidden; }
+.pads button:active, .pads .on { background: #fff; }
+.pads span { position: absolute; left: 10px; top: 4px; line-height: 1.2; }
+.pads svg { position: absolute; left: 8%; bottom: 8%; width: 84%; height: 48%; }
+.tools { display: grid; grid-template-columns: 1.25fr 1.25fr 1fr; gap: 8px; }
+.tools button { padding: 6px 4px; min-height: 50px; white-space: nowrap; font-size: 18px; }
+.tools button:disabled { color: #8d86b3; border-color: var(--line); cursor: default; }
+.chop .main { flex: none; min-height: 66px; font-size: 27px; }
+.chop .plain { flex: none; min-height: 44px; padding: 4px; margin: 0; }
+#chop-form { flex: none; width: 100%; padding: 0; text-align: left; }
+#chop-form label { display: block; font-weight: 700; margin: 10px 0 8px; }
+#chop-form .main { margin-top: 16px; }
+@media (max-height: 610px) { .guest .chop { gap: 6px; padding-top: 6px; } .pads { gap: 6px; } .chop .main { min-height: 56px; } .guest .chop .tools button { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; animation: none !important; } }

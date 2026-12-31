@@ -25,7 +25,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.11.0"       -- as in server.py
+local VERSION = "0.13.0"       -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -41,6 +41,8 @@ local ZONE_STEPS = 30           -- for a sample to appear in the Sampler
 local CLEAR_STEPS = 10          -- for an old sample to go
 local ANSWER_STEPS = 250        -- for the way through the MCP server
 local MESSAGE_STEPS = 50
+local SHARE_STEPS = 200         -- for the server to cut a long loop
+local MIN_LOOP = 1              -- seconds, as in server.py
 local KNOB_STEP = 0.04          -- of a turn, for one sample or tag
 
 local ROWS = 6
@@ -146,6 +148,8 @@ local function parseQueue(Text)
         elseif Fields[1] == "call" and #Fields >= 7 then
             Queue.Call = { Phase = Fields[2], Id = Fields[3], Left = tonumber(Fields[4]) or 0, Joined = tonumber(Fields[5]) or 0,
                            Takes = tonumber(Fields[6]) or 0, Text = Fields[7] }
+        elseif Fields[1] == "chop" and #Fields >= 4 then
+            Queue.Chop = { Id = Fields[2], Count = tonumber(Fields[3]) or 0, Name = Fields[4] }
         elseif Fields[1] == "tag" then
             Queue.Tags[#Queue.Tags + 1] = { Name = Fields[2], Count = tonumber(Fields[3]) or 0 }
         elseif Fields[1] == "item" and #Fields >= 8 then
@@ -733,6 +737,7 @@ function NightjarDropPage:poll()
         end
     end
     self:followCall()
+    self:followChop()
     if self.Starting then
         self.Starting = self.Starting + 1
         if self.Queue and self.Queue.Version == VERSION then
@@ -842,6 +847,50 @@ function NightjarDropPage:deleteCall()
     table.remove(Calls, self.CallIndex)
     if self:saveCalls(Calls) then
         self:say(#Calls > 0 and "Deleted" or "The built-in calls are back")
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Crowd chop: the picked sound goes to the phones as 16 slices, and people send it back in their own order
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarDropPage:pressChop()
+
+    if self.Queue.Chop then
+        send("unshare")
+        self:say(self.Queue.Chop.Count == 1 and "Chop ended, 1 beat came back" or "Chop ended, "..self.Queue.Chop.Count.." beats came back")
+        return
+    end
+    local Item = self:getSelected(self:getItems())
+    if not Item then
+        return
+    end
+    if not self.Queue.Open then
+        self:say("Press OPEN first, so that people can send")
+    elseif (tonumber(Item.Seconds) or 0) < MIN_LOOP then
+        self:say("This sound is too short to chop")
+    else
+        send("share", Item.Id)
+        self.Sharing = SHARE_STEPS
+        self:say("Getting it ready for the phones...")
+    end
+
+end
+
+-- Says when the phones have it, or that the server could not read it
+function NightjarDropPage:followChop()
+
+    if not self.Sharing then
+        return
+    end
+    self.Sharing = self.Sharing - 1
+    if self.Queue and self.Queue.Chop then
+        self.Sharing = nil
+        self:say("On the phones: "..self.Queue.Chop.Name)
+    elseif self.Sharing <= 0 or not self.Queue then
+        self.Sharing = nil
+        self:say("This sound can't be chopped")
     end
 
 end
@@ -1111,7 +1160,8 @@ function NightjarDropPage:refresh()
         { self.Starting and "OPENING" or Open and "CLOSE" or "OPEN", Open },
         { Queue and not Busy and "CALL" or "" },
         { not Busy and "SAVED" or "", self.ShowSaved },
-        [5] = { self.Tag and "ALL TAGS" or "" },
+        { Busy and "" or Queue and Queue.Chop and "END CHOP" or self.Sharing and "WAIT" or Queue and Item and "CHOP" or "", Queue and Queue.Chop ~= nil },
+        { self.Tag and "ALL TAGS" or "" },
         [6] = { Item and not Busy and not self.ShowSaved and "SKIP" or "" },
         [8] = { Item and Pad and not Reason and (Busy and "LOADING" or "LOAD") or "", Busy },
     })
@@ -1202,6 +1252,10 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
             self:pressCall()
         elseif Index == 3 then
             self:pressSaved()
+        elseif Index == 4 then
+            if not self.Sharing then
+                self:pressChop()
+            end
         elseif Index == 8 and self.Calls then
             self:startCall()
         elseif Index == 5 then
