@@ -274,7 +274,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- For the focused group: its index, the sounds that lack a Send, and those with one that was added here
-local function look()
+function NightjarSendGroup.look()
 
     local GroupIndex = NI.DATA.StateHelper.getFocusGroupIndex(App)
     local Group = getGroup(GroupIndex)
@@ -295,8 +295,8 @@ local function look()
 
 end
 
--- The text of the button, and whether it is lit. Shown with SHIFT, and always while it works or has something to say.
-function NightjarSendGroup.getButton(Shift)
+-- What the button says while it works, or has something to say: the text and whether it is lit
+function NightjarSendGroup.getButton()
 
     local Run = NightjarSendGroup.Run
     if Run then
@@ -305,15 +305,7 @@ function NightjarSendGroup.getButton(Shift)
     if NightjarSendGroup.Message then
         return NightjarSendGroup.Message, false
     end
-    if not Shift then
-        return nil
-    end
-    local GroupIndex, Lacking, Added = look()
-    if not GroupIndex or #Lacking + #Added == 0 then
-        return "", false
-    end
-    local Label = NI.DATA.Group.getLabel(GroupIndex)
-    return (#Lacking > 0 and "SEND " or "UNSEND ")..Label, #Lacking == 0
+    return nil
 
 end
 
@@ -354,7 +346,7 @@ function NightjarSendGroup.press()
         return
     end
     NightjarSendGroup.Message = nil
-    local GroupIndex, Lacking, Added = look()
+    local GroupIndex, Lacking, Added = NightjarSendGroup.look()
     if not GroupIndex or #Lacking + #Added == 0 then
         return
     end

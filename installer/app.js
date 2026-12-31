@@ -175,7 +175,7 @@ function finish(text, backup, { plugins, mods }, removed = false) {
     if (plugins || mods.length) steps.push(where + [plugins && vst, mods.length && custom].filter(Boolean).join(", then ") + ".");
     const drop = mods.includes("nightjar-drop");
     if (!removed && (plugins || mods.length > drop)) steps.push("Add Nightjar Send after a sound's instrument, or Nightjar Receive to an empty sound.");
-    if (!removed && drop) steps.push("For Nightjar Drop, save your project, press SHIFT + SAMPLE and then OPEN. The address for the phones is on the screen.");
+    if (!removed && drop) steps.push("For Nightjar Drop, save your project, press SHIFT + SAMPLE, then CROWD and START. The address for the phones is on the screen.");
     $("next").replaceChildren(...steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
     $("after").hidden = false;
     $("after").scrollIntoView({ block: "nearest" });

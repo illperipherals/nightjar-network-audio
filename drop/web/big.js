@@ -37,13 +37,13 @@ const callNews = countdown((call, left) => {
 });
 watch((state) => {
   last = state;
-  open = state.open && !state.call;
+  open = (state.open || !!state.chop) && !state.call;
   callNews(state.call);
   showAddress(state);
   drawCloud(at("cloud"), state.tags, { empty: "The first tag is yours" });
   if (state.call) return;               // it has its own words there
-  at("doors").textContent = state.open ? state.chop ? "Chop the beat on your phone:" : "Send a sound:" : "Uploads are closed";
-  at("address").hidden = !state.open;
+  at("doors").textContent = state.chop ? "Chop the beat on your phone:" : state.open ? "Send a sound:" : "Uploads are closed";
+  at("address").hidden = !open;
 }, () => { at("doors").textContent = "No connection"; at("address").hidden = at("scan").hidden = true; });
 listenLive(({ tags, call }) => {
   if (!tags) return callNews(call);
