@@ -35,7 +35,7 @@ Version 0.9.0, December 2026. New are Keep in Receive, one page with three views
 
 ## Nightjar Drop, on a computer
 
-`drop/test/run.sh`, version 0.14.1, 31 December 2026, on Linux. It runs with every pull request.
+`drop/test/run.sh`, version 0.14.2, 31 December 2026, on Linux. It runs with every pull request.
 
 | Test | Result |
 |---|---|

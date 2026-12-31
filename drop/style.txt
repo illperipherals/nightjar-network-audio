@@ -3,7 +3,7 @@
 Label#NightjarDropSkyLeft { width: 480; height: 237; image: url("Maschine/HW/MH1071/Mods/nightjar-drop/sky-left.png"); }
 Label#NightjarDropSkyRight { width: 480; height: 237; image: url("Maschine/HW/MH1071/Mods/nightjar-drop/sky-right.png"); }
 
-Label.NightjarDropLogo { width: 250; height: 169; image: url("Maschine/HW/MH1071/Mods/nightjar-drop/logo.png"); }
+Label.NightjarDropLogo { width: 222; height: 150; image: url("Maschine/HW/MH1071/Mods/nightjar-drop/logo.png"); }
 
 Label.NightjarDropRow
 {
