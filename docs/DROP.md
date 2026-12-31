@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.14.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, crowd chop, the page as it is since 0.14.0, the list of saved sounds, loops from Nightjar Receive, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.14.1.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, crowd chop, the page as it is since 0.14.0, the list of saved sounds, loops from Nightjar Receive, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 

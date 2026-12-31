@@ -164,7 +164,9 @@ class Running(unittest.TestCase):
         first, second = [line for line in self.queue() if line[0] == "item"]
         self.assertEqual(first[1:7] + first[8:], ["1", "waiting", "4.0", "Bass é", "Ana's Mac", "loop", "2", "121.50"])
         self.assertEqual(second[3:7] + second[8:], ["4.0", "Loop", "", "loop", "0", "0.00"])
-        self.assertEqual(Path(first[7]).read_bytes(), data)
+        plain = drop.make_wav(*drop.read_wav(data)[:4])     # only the audio: Maschine said "missing sample" to more
+        self.assertEqual((Path(first[7]).read_bytes(), b"acid" in plain), (plain, False))
+        Path(first[7]).write_bytes(data)                    # as an older Drop left it: the next start puts it right
         self.assertEqual([path.name for path in kept.iterdir()], ["broken.wav"])
         state = self.ask("GET", "/api/state")[1]            # the guests hear nothing of it
         self.assertEqual((state["open"], state["waiting"], state["tags"]), (False, 0, []))
@@ -176,6 +178,7 @@ class Running(unittest.TestCase):
         saved = [line.split("\t") for line in (self.state / "saved.tsv").read_text(encoding="utf-8").splitlines()[:-1]]
         self.assertEqual([line[4:7] + line[8:] for line in saved[:3]],
                          [["Bass é", "Ana's Mac", "loop", "2", "121.50"], ["Loop", "", "loop", "", ""], ["Bass é", "Ana's Mac", "loop", "2", "121.50"]])
+        self.assertEqual(Path(first[7]).read_bytes(), plain)
 
     def test_playing(self):
         """A sound that plays reaches those who listen at once, over both kinds of connection, and they hold no place"""
