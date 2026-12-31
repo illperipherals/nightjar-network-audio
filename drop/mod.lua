@@ -2,7 +2,7 @@
 -- Nightjar Drop as a mod for the shared loader (github.com/illperipherals/maschine-mod-loader): people on the network
 -- send samples to a queue, and SHIFT + SAMPLE opens and closes the page that puts them on pads. It has the views SOUNDS and
 -- CROWD of the Nightjar page. The network mixer has the view LIVE; each mod works without the other.
-return { id = "nightjar-drop", name = "Nightjar Drop", version = "0.14.1", api = 1, setup = function(mods)
+return { id = "nightjar-drop", name = "Nightjar Drop", version = "0.14.2", api = 1, setup = function(mods)
     local page = mods.page{ module = "Scripts/Mods/nightjar-drop/NightjarDropPage", class = "NightjarDropPage",
                             ready = function() NightjarDropPage.trace, NightjarFindPath.trace = mods.trace, mods.trace
                                                NightjarDropPads.trace = mods.trace

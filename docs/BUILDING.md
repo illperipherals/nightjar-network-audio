@@ -74,7 +74,7 @@ Other panels in the same Custom folder keep working. If an installer for other i
 
 ## Nightjar Drop
 
-There is nothing to build: `drop/` holds a Lua page for the Maschine+, a server in Python and the web pages it serves. The tests need Python 3, Node.js and Lua 5.4:
+There is nothing to build: `drop/` holds a Lua page for the Maschine+, a server in Python and the web pages it serves. The tests need Linux, Python 3, Node.js and Lua 5.4. On a Mac the server doesn't start, because it sets a priority that only Linux has:
 
 ```bash
 drop/test/run.sh
@@ -82,17 +82,19 @@ drop/test/run.sh
 
 The version number is in three files, and they must agree: `mod.lua`, `NightjarDropPage.lua` and `server.py`. [Its guide](DROP.md#install) says how to put it on the card.
 
+`drop/test/preview.py` and `panel/mixer/preview.py` draw the guides' pictures of the pages from the real Lua code and stylesheets. Run them after a change to a page. They need Lua 5.4, Pillow and the font Inter.
+
 ## The web installer
 
 `installer/` is a page that puts the plug-ins, the front panels, the network mixer and [Nightjar Drop](DROP.md) on the SD card from Chrome or Edge, and the script for Live in the User Library. Other browsers get a ZIP to copy over. Here the panels run as a mod of the [mod loader](https://github.com/illperipherals/maschine-mod-loader), so they change none of the three files above. An older panel made with `make_overlay.py` is taken out first.
 
-It is built for one release, from the plug-ins in its download and a checkout of its tag. Nightjar Drop is a pre-release, so it comes from the checkout that has `build.py` instead. A release that changes only scripts has the plug-ins of an earlier one, as 0.8.1 has:
+It is built for one release, from the plug-ins in its download and a checkout of its tag. Nightjar Drop is a pre-release, so it comes from the checkout that has `build.py` instead. A release that changes only scripts has the plug-ins of an earlier one, as 0.8.1 had:
 
 ```bash
-git worktree add ../nightjar-0.8.1 v0.8.1
+git worktree add ../nightjar-0.9.0 v0.9.0
 git clone https://github.com/illperipherals/maschine-mod-loader ../maschine-mod-loader
 git -C ../maschine-mod-loader checkout "$(cat installer/loader-commit.txt)"
-python3 installer/build.py 0.8.1 nightjar-send-receive-0.7.0.zip ../nightjar-0.8.1 ../maschine-mod-loader site
+python3 installer/build.py 0.9.0 nightjar-send-receive-0.9.0.zip ../nightjar-0.9.0 ../maschine-mod-loader site
 ```
 
 **Try it on your computer:** `python3 -m http.server --directory site 8000`, then open `http://localhost:8000` in Chrome.

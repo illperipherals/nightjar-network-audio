@@ -11,13 +11,22 @@ Nightjar Network Audio brings together two developments in 2026: Ableton Link Au
 
 ![The front panels of both plug-ins](panel/preview.png)
 
-**Version 0.8.1, a prototype.** The plug-ins in it are those of 0.7.0, unchanged. It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
+Two add-ons for the Maschine+ screens look like one page with three views, and each also works alone:
+
+- **LIVE** (SHIFT + MIXER), the [network mixer](docs/USER-GUIDE.md#the-network-mixer): every Send and Receive on one page. One button puts a whole Group into Ableton Live, each drum on a track of its own. Another catches the last bars of what Receive plays, and keeps them for your pads.
+- **SOUNDS** and **CROWD** (SHIFT + SAMPLE), [Nightjar Drop](docs/DROP.md), a pre-release: people send sounds from their phones, and you put them on pads.
+
+![Drawing of the network mixer with eight strips. The buttons above are LIVE, SOUNDS, CROWD, LINK, ALL OFF, REC STEMS, CATCH and A1 TO LIVE; below, the same with CAUGHT lit in place of CATCH](docs/images/mixer-live.png)
+
+*Drawings, not photos.*
+
+**Version 0.9.0, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
 
 ## Start here
 
 - [Web installer](https://illperipherals.github.io/nightjar-network-audio/): puts everything on the SD card from Chrome or Edge
 - [User guide](docs/USER-GUIDE.md): install, use, troubleshooting
-- [Nightjar Drop](docs/DROP.md), a pre-release: people send sounds from their phones to your pads, and their phones light up when you play them
+- [Nightjar Drop](docs/DROP.md): sounds from people's phones on your pads, crowd calls and crowd chop
 - [Over one USB cable](docs/USB.md): a standalone Maschine+ into Live without Wi-Fi
 - [For testers](docs/TESTERS.md): what to know first, what to try, how to report
 - [Building](docs/BUILDING.md): from source to the device

@@ -470,7 +470,8 @@ function NightjarMixerPage:getCatchButton()
                 return Text, true, false
             end
         end
-        return Kept.Saving and "SAVING" or Kept.Saved and "CAUGHT" or "CATCH", true, false
+        -- a Receive that a project saved before 0.9.0 has no Keep until it is removed and added again
+        return Kept.Saving and "SAVING" or Kept.Saved and "CAUGHT" or Kept["--"] and "CATCH" or "NOT SAVED", true, false
     end
     return Ready and "CATCH" or Filling and "LISTENING" or "", false, Ready
 

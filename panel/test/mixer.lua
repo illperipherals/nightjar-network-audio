@@ -117,6 +117,8 @@ do local group,look=0,{0,{0,1},{}}; NI.DATA.StateHelper.getFocusGroupIndex=funct
   -- Receive did not take Keep yet: asked again, but not for ever, and not when the card refused
   kept,q[21].value="--",0; tick(60); assert(q[21].value==1); q[21].value=0; tick(200); q[21].value=0; tick(60); assert(q[21].value==0 and not p.Keeping); kept="Card full"; tick(20); assert(row():match("|CARD FULL%+|"))
   p:onScreenButton(7,true); assert(q[17].value==0 and old.params[17].value==0 and not p.Keeping); loop,kept="Ready","No card"; tick(20); p:onScreenButton(7,true); assert(q[17].value==1); tick(100); assert(q[21].value==0); p:onScreenButton(7,true)
+  -- only a Receive without Keep, from an older project: its loop plays and is not saved
+  q[1].value,kept=0,"--"; tick(20); p:onScreenButton(7,true); tick(20); assert(old.params[17].value==1 and row():match("|NOT SAVED%+|")); p:onScreenButton(7,true); assert(old.params[17].value==0)
   -- a Receive that is off neither catches nor counts
   q[1].value,old.params[1].value=0,0; tick(20); assert(row():match("|REC STEMS||")); p:onScreenButton(7,true); assert(q[17].value==0); table.remove(bass.slots); for i=22,7,-1 do q[i]=nil end
   io.open=open; SHIFT=true; table.remove(bass.slots); for i=12,4,-1 do kick.slots[2].params[i]=nil end; tick() end

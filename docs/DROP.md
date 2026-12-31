@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.14.1.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, crowd chop, the page as it is since 0.14.0, the list of saved sounds, loops from Nightjar Receive, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.14.2.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -32,7 +32,7 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 | View | What it is for |
 |---|---|
-| LIVE | The [network mixer](USER-GUIDE.md#the-network-mixer), if you have its newest version. It is a mod of its own |
+| LIVE | The [network mixer](USER-GUIDE.md#the-network-mixer), from 0.9.0 on. It is a mod of its own |
 | SOUNDS | Put a sound on a pad |
 | CROWD | Ask the room for something |
 
@@ -80,7 +80,7 @@ Pick what you want from the room, and press **START**. **STOP** ends it. What is
 
 ### Loops from Nightjar Receive
 
-Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. CATCH also puts that loop into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs a Receive that isn't released yet, and has only been tried on a computer.
+Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. CATCH also puts that loop into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs Receive 0.9.0 or later.
 
 - It works while nobody can send. If Drop isn't running yet, opening its page starts it, and that fetches the loops.
 - The loop starts on a bar line and is a whole number of bars long. It keeps the tempo it was caught at.

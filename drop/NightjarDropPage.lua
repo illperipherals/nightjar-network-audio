@@ -32,7 +32,7 @@ NightjarDropPage.Showing = false
 NightjarDropPage.Views = {}                 -- how to open each view, set by mod.lua. The mixer adds LIVE if it is there
 NightjarDropPage.View = "sounds"
 
-local VERSION = "0.14.1"       -- as in server.py
+local VERSION = "0.14.2"       -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -354,7 +354,7 @@ function NightjarDropPage:setupScreen()
         insert(Left, "Name"..Row, "Name", 14, Y, true)
         insert(Left, "Info"..Row, "Info", 262, Y, true)
     end
-    insert(Right, "Logo", "Logo", 115, 20)          -- as in the mixer, but above the address
+    insert(Right, "Logo", "Logo", 129, 8)           -- above the filters
     insert(Left, "Quiet", "Quiet", 20, 82)
     insert(Left, "Hint", "Hint", 20, 114)
     insert(Right, "Title", "Title", 16, 10, true)
