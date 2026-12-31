@@ -13,7 +13,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 **New in 0.9.0:** [one page with three views](#the-buttons), LIVE, SOUNDS and CROWD, for the network mixer and [Nightjar Drop](DROP.md). One press [puts a Group into Live](#send-a-whole-group-each-drum-on-its-own-channel), and CATCH [keeps the loop](#keep-a-loop-for-nightjar-drop) for your pads. For Keep, update Receive, and remove and add it again in saved projects.
 
-**New in 0.8.1:** the front panels and the network mixer have bold solid colours. Nothing works differently, and the pictures of Receive in this guide still show the old look.
+**New in 0.8.1:** the front panels and the network mixer have bold solid colours. Nothing works differently.
 
 **New in 0.8.0:** [tracks in Live with one button](#tracks-in-live-with-one-button), [more buttons in the network mixer](#the-buttons), [two buttons for Receive](#the-front-panel) on its panel, and a [web installer](https://illperipherals.github.io/nightjar-network-audio/). The plug-ins are those of 0.7.0, unchanged. Update the mixer, the front panels and the script for Live.
 
@@ -342,15 +342,15 @@ With either plug-in selected, press **PANEL** (button 4 above the screens) to se
 
 *Nightjar Send on a snare. It waits until another device listens to its channel; then Status says Sending.*
 
-![The front panel of Nightjar Receive on the Maschine+, its first page: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 60 ms, and the Sound Output meter](images/receive-panel.png)
+![The front panel of Nightjar Receive on the Maschine+, its first page: Enable On, Level 0.0 dB, Channel Guitar Rig - Live, Delay 40 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 40 ms, and the Sound Output meter](images/receive-panel.png)
 
-*Nightjar Receive, playing Live's Main channel in sound 1.*
+*Nightjar Receive, playing a track from Live in sound 1.*
 
-![The second page of the same panel, the details: Devices 2, Link Tempo 120.0, Lost 0, Gaps 0, Reserve 250 ms, Stream Rate 44.1k, Left Out 0 ms](images/receive-panel-details.png)
+![The second page of the same panel, the details: Devices 2, Link Tempo 88.0, Lost 0, Gaps 0, Reserve 40 ms, Stream Rate 44.1k, Left Out 0 ms, Memory 21 s](images/receive-panel-details.png)
 
 *Its second page: nothing lost in the last minute. Over Wi-Fi, Lost and Gaps often go up for a while.*
 
-The pictures of Receive are older than its page for Catch. Version 0.6.0 adds **Memory** to Receive's second page, and these pages:
+Each panel has these pages:
 
 | Panel | Pages, with the arrow buttons |
 |---|---|
