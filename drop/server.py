@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.11.0"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.12.0"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -138,6 +138,8 @@ def make_wav(channels, rate, bits, pcm):
 # Every sound stays on the card, in a folder for each night, with a list beside it: who sent it, and its name and tags
 
 LIST = "Sounds.txt"
+LOOPS = "Kept loops"                # where Nightjar Receive puts the loops that it caught
+NEWS = "New"                        # the file there that says that one came
 
 
 def read_saved(samples):
@@ -154,7 +156,8 @@ def read_saved(samples):
                 for line in file:
                     parts = line.rstrip("\r\n").split("\t")
                     if len(parts) >= 4:
-                        about[parts[0]] = [clean_text(parts[1], MAX_NAME), clean_text(parts[2], MAX_NAME), clean_tags(parts[3])]
+                        about[parts[0]] = [clean_text(parts[1], MAX_NAME), clean_text(parts[2], MAX_NAME), clean_tags(parts[3]),
+                                           clean_loop(*parts[4:6])]
         except OSError:
             pass
         try:
@@ -163,7 +166,7 @@ def read_saved(samples):
             continue
         for name in files:
             path = os.path.join(folder, name)
-            title, by, tags = about.get(name) or [clean_text(re.sub(r"^\d{6}-\d+ ", "", name[:-4]), MAX_NAME), "", []]
+            title, by, tags, loop = about.get(name) or [clean_text(re.sub(r"^\d{6}-\d+ ", "", name[:-4]), MAX_NAME), "", [], None]
             try:
                 with open(path, "rb") as file:
                     speed = struct.unpack_from("<I", file.read(32), 28)[0]      # bytes a second, in the files made here
@@ -173,10 +176,48 @@ def read_saved(samples):
             if "\t" in path or "\n" in path or not 0 < seconds < 3600:
                 continue
             found.append({"id": f"s{len(found) + 1}", "seconds": seconds, "name": title or "Sound", "by": by, "tags": tags,
-                          "path": path, "night": night})
+                          "path": path, "night": night, "loop": loop})
             if len(found) >= MAX_SAVED:
                 return found
     return found
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Loops: Nightjar Receive catches some bars and keeps them for Drop. A loop has its length in bars and its tempo with it
+
+def clean_loop(bars="", tempo=""):
+    """(bars, BPM) of a loop, or None for any other sound"""
+    try:
+        bars, tempo = int(bars), float(tempo)
+    except ValueError:
+        return None
+    return (bars, tempo) if 0 < bars <= 64 and 10 <= tempo < 1000 else None
+
+
+def loop_fields(item):
+    """The two last fields of a line about a sound, empty when it isn't a loop"""
+    return [str(item["loop"][0]), f"{item['loop'][1]:.2f}"] if item.get("loop") else ["", ""]
+
+
+def read_loop(data):
+    """What Receive wrote beside the audio (LoopFile.h): its name, where it is from, and the loop"""
+    name = by = ""
+    loop, at = None, 12
+    while at + 8 <= len(data):
+        kind, size = data[at:at + 4], struct.unpack_from("<I", data, at + 4)[0]
+        body = data[at + 8:at + 8 + size] if kind in (b"acid", b"LIST") else b""
+        if kind == b"acid" and len(body) >= 24:
+            beats, below, above, tempo = struct.unpack_from("<IHHf", body, 12)
+            loop = clean_loop(beats // max(1, above), tempo)
+        elif body[:4] == b"INFO":
+            part = 4
+            while part + 8 <= len(body):
+                field, length = body[part:part + 4], struct.unpack_from("<I", body, part + 4)[0]
+                text = clean_text(body[part + 8:part + 8 + length].split(b"\0")[0].decode("utf-8", "replace"), MAX_NAME)
+                name, by = text if field == b"INAM" else name, text if field == b"IART" else by
+                part += 8 + length + length % 2
+        at += 8 + size + size % 2
+    return name, by, loop
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -327,9 +368,13 @@ class Queue:
     def waiting(self):
         return [item for item in self.items if item["status"] == "waiting"]
 
+    def crowded(self):
+        """What waits, without the performer's own loops: they take no place from the guests"""
+        return [item for item in self.waiting() if not item.get("loop")]
+
     def cloud(self):
-        """The most used tags with their counts. What was skipped is not in it"""
-        count = collections.Counter(tag for item in self.items for tag in item["tags"])
+        """The most used tags with their counts. What was skipped is not in it, nor are the performer's own loops"""
+        count = collections.Counter(tag for item in self.items if not item.get("loop") for tag in item["tags"])
         return sorted(sorted(count.items(), key=lambda pair: (-pair[1], pair[0]))[:CLOUD_SIZE])
 
     def keep(self, item):
@@ -338,7 +383,8 @@ class Queue:
             self.items.append(item)
             try:
                 with open(os.path.join(self.night, LIST), "a", encoding="utf-8") as file:
-                    file.write("\t".join([os.path.basename(item["path"]), item["name"], item["by"], ", ".join(item["tags"])]) + "\n")
+                    file.write("\t".join([os.path.basename(item["path"]), item["name"], item["by"], ", ".join(item["tags"]),
+                                          *(loop_fields(item) if item.get("loop") else [])]) + "\n")
             except OSError as error:        # the sound itself is safe
                 self.log(f"{LIST}: {error!r}")
             self.write_saved()
@@ -350,7 +396,7 @@ class Queue:
             saved = (now + self.earlier)[:MAX_SAVED]
             self.saved_count += 1
             lines = ["\t".join(["item", str(item["id"]), item["night"], f"{item['seconds']:.1f}", item["name"], item["by"],
-                                ", ".join(item["tags"]), item["path"]]) for item in saved]
+                                ", ".join(item["tags"]), item["path"], *loop_fields(item)]) for item in saved]
             write(os.path.join(self.state, "saved.tsv"), "\n".join([*lines, "end"]).encode() + b"\n")
 
     def changed(self):
@@ -360,7 +406,7 @@ class Queue:
                                 str(self.saved_count)])]
             lines += ["\t".join(["tag", tag, str(count)]) for tag, count in self.cloud()]
             lines += ["\t".join(["item", str(item["id"]), item["status"], f"{item['seconds']:.1f}", item["name"], item["by"],
-                                 ", ".join(item["tags"]), item["path"]]) for item in self.waiting()]
+                                 ", ".join(item["tags"]), item["path"], *loop_fields(item)]) for item in self.waiting()]
             if self.call:
                 call = self.call
                 lines.append("\t".join(["call", call.phase, str(call.number), str(math.ceil(call.left())), str(call.joined),
@@ -371,7 +417,7 @@ class Queue:
     def public(self):
         """What every guest may see: no addresses but this device's own, no paths"""
         with self.lock:
-            return {"open": self.open, "waiting": len(self.waiting()), "sent": self.number,
+            return {"open": self.open, "waiting": len(self.crowded()), "sent": self.number,
                     "tags": [{"tag": tag, "count": count} for tag, count in self.cloud()],
                     "run": self.run, "pads": {item["id"]: item["played"] for item in self.items if item["status"] == "loaded"},
                     "call": self.public_call(),
@@ -383,7 +429,7 @@ class Queue:
         with self.lock:
             if not self.open:
                 raise Refused(403, "Uploads are closed right now.")
-            if len(self.waiting()) + sum(self.coming.values()) >= MAX_WAITING:
+            if len(self.crowded()) + sum(self.coming.values()) >= MAX_WAITING:
                 raise Refused(429, "The queue is full. Try again in a while.")
             if sum(item["guest"] == guest for item in self.waiting()) + self.coming[guest] >= MAX_WAITING_PER_GUEST:
                 raise Refused(429, f"You have {MAX_WAITING_PER_GUEST} sounds waiting. Send more when some were picked.")
@@ -417,6 +463,40 @@ class Queue:
             self.release(guest)         # in the same step: it must not count as waiting and on its way
         self.log(f"sample {number}: {seconds:.1f} s, {rate} Hz, {channels} channels")
         return {"id": number, "run": self.run, "name": name, "tags": tags, "seconds": round(seconds, 2)}
+
+    def fetch_loops(self):
+        """Takes in the loops that Nightjar Receive has kept. They don't need open doors: nobody sent them"""
+        folder = os.path.join(self.samples, LOOPS)
+        try:
+            os.remove(os.path.join(folder, NEWS))       # first: a loop that comes from here on brings it back
+        except OSError:
+            pass
+        try:
+            names = sorted(name for name in os.listdir(folder) if name.lower().endswith(".wav") and name[0] != ".")
+        except OSError:
+            return
+        for name in names:
+            old = os.path.join(folder, name)
+            try:
+                with open(old, "rb") as file:
+                    data = file.read(MAX_BYTES)
+                *_, seconds = read_wav(data)
+                title, by, loop = read_loop(data)
+                title = title or "Loop"
+                os.makedirs(self.night, exist_ok=True)
+                with self.lock:
+                    self.number += 1
+                    number = self.number
+                    path = os.path.join(self.night, f"{time.strftime('%H%M%S')}-{number:03d} {file_name(title)}.wav")
+                    os.replace(old, path)
+                    self.keep({"id": number, "status": "waiting", "seconds": seconds, "name": title, "by": by, "tags": ["loop"],
+                               "path": path, "guest": "", "played": False, "loop": loop or (0, 0.0)})
+                    self.changed()
+                self.log(f"loop {number}: {seconds:.1f} s, {loop}")
+            except Refused as refused:
+                self.log(f"{LOOPS}/{name}: {refused.text}")
+            except OSError as error:
+                self.log(f"{LOOPS}/{name}: {error!r}")
 
     def command(self, words):
         """A command of Maschine's page. False ends the server"""
@@ -543,7 +623,7 @@ class Queue:
     def play(self, numbers):
         """Tells the phones and the big screen what has started. No names: everyone hears it"""
         with self.lock:
-            items = [item for item in self.items if str(item["id"]) in numbers and item["status"] == "loaded"]
+            items = [item for item in self.items if str(item["id"]) in numbers and item["status"] == "loaded" and not item.get("loop")]
             for item in items:
                 item["played"] = True
             tags = sorted({tag for item in items for tag in item["tags"]})
@@ -1018,13 +1098,19 @@ def main():
     queue.secure = server.secure is not None
     write(os.path.join(state, "pid"), str(os.getpid()).encode())
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    running, looked, alive = True, time.monotonic(), time.monotonic()
+    queue.fetch_loops()
+    news = os.path.join(samples, LOOPS, NEWS)
+    running, looked, alive, checked = True, time.monotonic(), time.monotonic(), 0.0
     while running:
         time.sleep(0.04)                # a phone should light up with its sound, not after it
         if time.monotonic() - alive > 15:
             alive = time.monotonic()
             queue.live.tell()
         queue.tick()
+        if time.monotonic() - checked > 0.5:
+            checked = time.monotonic()
+            if os.path.exists(news):
+                queue.fetch_loops()
         if time.monotonic() - looked > 5:       # another network, or a cable
             looked, address = time.monotonic(), get_address()
             if address != queue.address:

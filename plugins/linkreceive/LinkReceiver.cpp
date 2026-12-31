@@ -268,6 +268,49 @@ bool LinkReceiver::perform(float *left, float *right, int frames, int bars, bool
     return memory->process(left, right, frames, rate_.load(std::memory_order_relaxed), clock_, bars, heard, events, count);
 }
 
+KeepStatus LinkReceiver::keepStatus() const
+{
+    const Catch *memory = caught();
+    const int number = memory ? memory->keeping() : 0;
+    if (number == 0)
+        return KeepStatus::None;
+    return keptNumber_.load(std::memory_order_acquire) == number ? keptStatus_.load(std::memory_order_relaxed)
+                                                                 : KeepStatus::Saving;
+}
+
+/// Writes the loop that Catch lends, if any. The card may take half a second: only this worker waits for it.
+void LinkReceiver::saveLoop()
+{
+    const Catch::Lent *lent = memory_ ? memory_->lent() : nullptr;
+    if (!lent)
+        return;
+    const int number = lent->number;
+    KeepStatus status = KeepStatus::CannotWrite;
+    try {
+        LoopFile file;
+        const int16_t *begin = lent->samples, *first = begin + 2 * lent->first, *end = begin + 2 * lent->length;
+        file.samples.reserve(static_cast<size_t>(end - begin));
+        file.samples.assign(first, end);
+        file.samples.insert(file.samples.end(), begin, first);
+        file.bars = lent->bars;
+        file.tempo = lent->tempo;
+        file.rate = lent->rate;
+        file.name = heardFrom_.channel;
+        file.from = heardFrom_.peer;
+        memory_->giveBack();
+        lent = nullptr;
+        status = file.write(loopFolder_);
+        fprintf(stderr, "NightjarReceive: kept a loop of %d bars at %.2f BPM, status %d\n", file.bars, file.tempo,
+                static_cast<int>(status));
+    } catch (const std::exception &error) {
+        if (lent)
+            memory_->giveBack();
+        fprintf(stderr, "NightjarReceive: loop not kept: %s\n", error.what());
+    }
+    keptStatus_.store(status, std::memory_order_relaxed);
+    keptNumber_.store(number, std::memory_order_release);
+}
+
 void LinkReceiver::open(double tempo)
 {
     if (!memory_) {
@@ -358,6 +401,7 @@ void LinkReceiver::choose(const ChannelName &wanted)
         if (!(e.playing == nameOf(*pick)))
             e.patience = 400ms;
         e.playing = nameOf(*pick);
+        heardFrom_ = e.playing;
         e.subscribe(pick->id);
         fprintf(stderr, "NightjarReceive: subscribed to \"%s\" from \"%s\"\n", pick->name.c_str(), pick->peerName.c_str());
     } else if (Clock::now() - e.subscribedAt > e.patience) {
@@ -466,6 +510,7 @@ void LinkReceiver::run()
     while (!quit_) {
         lock.unlock();
         try {
+            saveLoop();
             const ChannelName wanted = settleSlot();   // also while off, as it is shown then too
             if (!enabled_.load(std::memory_order_relaxed)) {
                 close();
@@ -512,6 +557,7 @@ void LinkReceiver::run()
         wake_.wait_for(lock, 50ms, [this] { return quit_; });
     }
     lock.unlock();
+    saveLoop();
     close();
     status_.store(Status::Off, std::memory_order_relaxed);
 }

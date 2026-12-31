@@ -78,10 +78,26 @@ int main()
     {   // a pad with nothing caught catches, and many quick presses do no harm
         Rig g; g.tone = bar; g.run(3); g.block({{9, K::Slice, 5, 65}}); CHECK(g.c->caught() && g.c->slice() == -1);
         unsigned s = 1; const auto dice = [&](int n) { s = s * 1103515245u + 12345u; return int(s >> 16) % n; };
-        for (int i = 0; i < 40000; ++i) { g.frames = 1 + dice(1024); g.bars = 1 << dice(4); g.block({{dice(g.frames), K(dice(5)), dice(16), dice(4)}}); }
+        for (int i = 0; i < 40000; ++i) { g.frames = 1 + dice(1024); g.bars = 1 << dice(4); g.block({{dice(g.frames), K(dice(6)), dice(16), dice(4)}}); }
         for (float x : g.out) if (!(std::fabs(x) < .9f)) { CHECK(false); break; }
         g.frames = 128; g.bars = 1; g.block({{0, K::Release}}); g.run(.1); g.block({{0, K::Take}}); g.run(1); g.clear(); g.run(5); CHECK(g.error(0) < 2e-3);
         g.c->reset(); CHECK(!g.c->caught() && !g.c->ready());
+    }
+    for (const double delay : {0.4, 1.0, 3.9}) for (const int bars : {1, 4}) {   // a loop for another thread: from a bar line on, and round without a click
+        Rig g; g.tone = [bars](double b) { return .3 * std::sin(2 * M_PI * (220 * bars + 1) * b / (4 * bars)); }; g.delay = delay; g.bars = bars; g.run(9.3);
+        g.block({{3, K::Keep}}); CHECK(!g.c->keeping() && !g.c->lent()); g.block({{40, K::Take}}); g.run(.5); CHECK(!g.c->lent());
+        g.block({{0, K::Keep}}); const int number = g.c->keeping(); CHECK(number > 0); g.run(.01); const auto *lent = g.c->lent(); CHECK(lent); if (!lent) continue;
+        CHECK(lent->bars == bars && lent->tempo == 120 && lent->rate == 48000 && lent->length == bars * 96000 && lent->number == number);
+        const auto at = [&](int64_t i) { return lent->samples[2 * ((lent->first + i) % lent->length)] / 32767.; };
+        // A whole number of bars late in the session is where this frame was heard: the tone goes round once in the loop, so its place shows
+        double best = 1; for (int k = 0; k < bars; ++k) { double worst = 0; for (int64_t i = 0; i < lent->length; i += 97) worst = std::max(worst, std::fabs(at(i) - g.tone(4 * k + i / 24000.))); best = std::min(best, worst); }
+        printf("kept, delay %.1f, %d bars: off by %.5f\n", delay, bars, best); CHECK(best < 3e-3);
+        const std::vector<int16_t> was(lent->samples, lent->samples + 2 * lent->length);   // newer loops leave it alone
+        g.block({{0, K::Take}}); CHECK(g.c->keeping() == 0); g.run(.1); g.block({{0, K::Keep}}); CHECK(g.c->keeping() == number + 1); g.clear(); g.run(.1);
+        CHECK(g.c->lent()->number == number && std::equal(was.begin(), was.end(), lent->samples)); CHECK(g.step() < .02);
+        g.c->giveBack(); g.run(.2); CHECK(g.c->lent() && g.c->lent()->number == number + 1); g.c->giveBack();
+        g.run(.1); CHECK(!g.c->lent()); g.block({{0, K::Release}}); CHECK(g.c->keeping() == 0);
+        g.block({{0, K::Take}}); g.block({{0, K::Keep}, {9, K::Release}}); g.run(1); CHECK(!g.c->lent());   // let go before it was copied
     }
     puts(bad ? "catch test FAILED" : "catch test passed"); return bad != 0;
 }

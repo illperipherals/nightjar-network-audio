@@ -4,14 +4,13 @@
 
 #include "SoundColor.h"
 #include "StemRecorder.h"
+#include "../linkshared/Card.h"
 
 #include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string>
-
-#include <dlfcn.h>
 
 namespace linksend {
 
@@ -97,12 +96,7 @@ struct Stems
     static std::string folder() { return beside("Nightjar Stems"); }
     static std::string beside(const char *name)
     {
-        Dl_info info{};
-        if (!dladdr(reinterpret_cast<void *>(&Stems::beside), &info) || !info.dli_fname)
-            return {};
-        const std::string path = info.dli_fname;
-        const auto at = path.rfind("/VST/");
-        return at == std::string::npos ? std::string() : path.substr(0, at) + "/" + name;
+        return linkshared::besideVst(name);
     }
 
 private:
