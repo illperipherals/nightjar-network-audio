@@ -244,7 +244,9 @@ class Running(unittest.TestCase):
             self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 201)
         self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 429)
         self.tell("close")
-        self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 403)
+        self.tell("skip", 1)                        # a chop needs no open doors, as a sound does
+        self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 201)
+        self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 403)
 
     def test_refusals(self):
         self.tell("open")

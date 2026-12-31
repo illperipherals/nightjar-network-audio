@@ -32,7 +32,7 @@ function drawSlices(data) {
 // getContext gives the page's AudioContext, isFree tells whether an invitation may come up now, show changes the step of the
 // page, say shows a message, and sent gets the server's answer. The result follows the server's news, and tells whether it plays
 export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
-  let news = null, open = false, asked = "", loop = null, pictures = [], buffer = null, busy = false;
+  let news = null, asked = "", loop = null, pictures = [], buffer = null, busy = false;
   let order = [...plain], next = 0, past = [];
   let voice = null, timer = null, due = [], lit = -1;
 
@@ -58,9 +58,9 @@ export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
   function controls() {
     at("chop-next").disabled = !own();
     at("chop-next").firstElementChild.textContent = own() ? "Send my beat" : "Tap a pad first";
-    at("chop-send").disabled = busy || !open;
-    at("chop-send").firstElementChild.textContent = busy ? "Sending…" : !open ? "Closed right now" : name() ? "Send" : "Send without a name";
-    at("open-chop").hidden = !news || !open;
+    at("chop-send").disabled = busy;
+    at("chop-send").firstElementChild.textContent = busy ? "Sending…" : name() ? "Send" : "Send without a name";
+    at("open-chop").hidden = !news;
   }
 
   function sound(slice, when) {
@@ -141,7 +141,7 @@ export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
   }
 
   async function send() {
-    if (busy || !open) return;
+    if (busy) return;
     busy = true;
     say("");
     controls();
@@ -213,10 +213,9 @@ export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
   return {
     isPlaying: () => timer !== null,
     follow(state) {
-      open = state.open;
       news = state.chop ? { ...state.chop, key: `${state.run}-${state.chop.id}` } : null;
       // Once for each loop. "Chop the beat" on the first page stays while the loop is there
-      if (!news || !open) at("chop-ask").hidden = true;
+      if (!news) at("chop-ask").hidden = true;
       else if (asked !== news.key && loop?.key !== news.key && !busy && !here("chop-ask") && isFree()) {
         asked = news.key;
         at("chop-ask").hidden = false;
