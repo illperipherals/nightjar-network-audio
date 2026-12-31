@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page of the guests, one thing at a time: get a sound, tap tags and send, done
 import { phoneCalls } from "./calls.js";
+import { phoneChop } from "./chop.js";
 import { drawCloud, watch } from "./cloud.js";
 import * as kept from "./kept.js";
 import { glow, listenLive } from "./live.js";
@@ -25,7 +26,7 @@ function say(text, kind = "") {
 }
 
 function show(step) {
-  for (const id of ["start", "trust", "kept", "form", "sent"]) at(id).hidden = id !== step;
+  for (const id of ["start", "trust", "kept", "chop", "chop-who", "form", "sent"]) at(id).hidden = id !== step;
   at("send").hidden = step !== "form";
   scrollTo(0, 0);
 }
@@ -352,10 +353,7 @@ at("form").addEventListener("submit", async (event) => {
     sentSound = id ? { name: said.name, wav } : null;       // a file that was picked is on the phone already
     at("save-sent").hidden = !sentSound;
     if (id) kept.rename(id, said.name).then(showKept);
-    at("sent-text").textContent = `“${said.name}” is in the queue.`;
-    show("sent");
-    buzz(80, 60, 160);
-    at("sent-title").focus({ preventScroll: true });
+    showSent(said);
   } catch (error) {
     buzz(300);
     say(error.said ? error.message : "Didn't get through. Are you on the show's Wi-Fi? Tap Send again.", "bad");
@@ -364,23 +362,43 @@ at("form").addEventListener("submit", async (event) => {
   refresh();
 });
 
+function showSent({ name }) {
+  at("sent-text").textContent = `“${name}” is in the queue.`;
+  show("sent");
+  buzz(80, 60, 160);
+  at("sent-title").focus({ preventScroll: true });
+}
+
 function doors(text) {
   at("doors").textContent = text;
   at("doors").classList.toggle("open", state.open);
   document.body.classList.toggle("closed", !state.open);
   refresh();
 }
-const callNews = phoneCalls({ getContext, isBusy: () => recording || busy || playing, canRecord, sent: remember });
+const isStep = (...steps) => steps.some((id) => !at(id).hidden);
+const chop = phoneChop({
+  getContext, show, say, buzz,
+  isFree: () => !recording && !busy && isStep("start", "sent", "kept") && !isStep("call"),
+  sent(said) {
+    remember(said);
+    sentSound = null;
+    at("save-sent").hidden = true;
+    showSent(said);
+  },
+});
+const callNews = phoneCalls({ getContext, isBusy: () => recording || busy || playing || chop.isPlaying(), canRecord, sent: remember });
 listenLive((news) => news.ids ? onPlay(news) : callNews(news.call));
 watch((news) => {
   state = news;
   showMine();
   callNews(state.call);
+  chop.follow(state);
   if (!awake && state.run === mine.run) follow();        // opened again
   at("name").maxLength = at("by").maxLength = state.limits.name;
   doors(!state.open ? "Closed right now" : state.waiting ? `Open · ${state.waiting} waiting` : "Open");
 }, () => {
   state.open = false;
+  chop.follow(state);
   doors("No connection");
 });
 refresh();
