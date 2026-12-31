@@ -299,7 +299,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 - The whole loop is saved as it came in, from its first bar line on, without Receive's Level. Slices that you play are not in it.
 - Keep stays on for as long as that loop plays, and goes off with it. **Kept** says how it stands: Saving, Saved, or No card, Can't write or Card full. After one of the last three, Keep is off and you can turn it on again.
-- Without Drop you find the loops on the card in `Native Instruments/Nightjar Drop/Kept loops`. They are WAV files with 16 bit.
+- Without Drop you find the loops on the card in `Native Instruments/Nightjar Drop/Kept loops`. They are WAV files with 16 bit. Maschine's own Sampler may show "Missing Sample" for these files, as it did on one Maschine+. Drop (0.14.1 or later) saves them anew, so load them through Drop.
 
 ## Sample and slice what you receive
 
