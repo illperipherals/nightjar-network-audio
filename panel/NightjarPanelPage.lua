@@ -432,7 +432,9 @@ function NightjarPanelPage:updateReceiveButtons()
     set(BUTTON_INDEX_DELAY, string.find(Suggested, "%d") and "USE "..Suggested or "", false)
     set(BUTTON_INDEX_CATCH, Catch ~= "" and "CATCH" or "", Catch == "On")
     local Keep, Kept = getText(getReceiveParam(KEEP)), getText(getReceiveParam(KEPT))
-    set(BUTTON_INDEX_KEEP, Keep ~= "" and Catch == "On" and (Kept == "Saving" and "SAVING" or Kept == "Saved" and "KEPT" or "KEEP") or "",
+    -- a Receive that a project saved before 0.9.0 has no Keep until it is removed and added again
+    set(BUTTON_INDEX_KEEP, Catch ~= "On" and "" or Keep == "" and "NOT SAVED" or Kept == "Saving" and "SAVING"
+        or Kept == "Saved" and "KEPT" or "KEEP",
         Kept == "Saved")
     if Changed then
         self:updateScreenButtons()

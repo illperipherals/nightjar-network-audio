@@ -8,7 +8,7 @@
 - Network mixer: its buttons no longer need SHIFT. **A1 TO LIVE** puts a Send on every sound of the Group and then asks Live for the tracks, with one press. **CATCH** loops the last bars of every Receive that is on and saves them for Drop. The switches of the strips are now with SHIFT, and UNSEND is now REMOVE, once those Sends are off.
 - Receive's front panel: CATCH also saves the loop. KEEP is for loops caught with a pad or the knob.
 - Nightjar Drop 0.14.2: one list for new and saved sounds, with "new", "all" and the tags on the knobs. OPEN, CALL and CHOP are now one list in CROWD with one button, START or STOP. A chop no longer needs uploads to be open.
-- **Keep a caught loop:** Receive's new switch Keep, and CATCH in its front panel and in the mixer save the loop to the card. Nightjar Drop lists it with its length and tempo, ready for a pad. Tried briefly on a Maschine+. In a saved project, Keep appears after you remove and add Receive.
+- **Keep a caught loop:** Receive's new switch Keep, and CATCH in its front panel and in the mixer save the loop to the card. Nightjar Drop lists it with its length and tempo, ready for a pad. Tried briefly on a Maschine+. In a saved project, Keep appears after you remove and add Receive; until then the mixer and the front panel say NOT SAVED.
 - Send has no changes in what it does. The script for Live stays at 0.8.0.
 
 ## 0.8.1 (December 2026)

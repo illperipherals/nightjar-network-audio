@@ -108,7 +108,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | LINK | Switches Maschine's own Link on and off, the same switch as in its settings. Lit is on. Set the tempo first, because Link can change it for everyone |
 | ALL OFF, ALL ON | Switches every Send in the project off or on, also the ones on other pages. ALL ON also switches on those that were off before |
 | REC STEMS | Starts to [record stems](#record-stems-to-the-sd-card) with all Sends, at once and also when nothing plays: then it records silence. While it records, the button shows the time and stops it |
-| CATCH | Loops the last bars of every Receive that is on, all at the same moment, and [saves the loops](#keep-a-loop-for-nightjar-drop) for Nightjar Drop. It says CAUGHT when they are on the card. Press it again for the live audio. LISTENING means that there isn't a whole bar yet |
+| CATCH | Loops the last bars of every Receive that is on, all at the same moment, and [saves the loops](#keep-a-loop-for-nightjar-drop) for Nightjar Drop. It says CAUGHT when they are on the card. Press it again for the live audio. LISTENING means that there isn't a whole bar yet. NOT SAVED means that the loop plays, but that Receive comes from a project saved before 0.9.0: [remove it and add it again](#if-something-isnt-right) |
 | A1 TO LIVE | Puts the Group into Ableton Live, each drum on a track of its own: see [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel) |
 
 A button is empty when there is nothing for it to do.
@@ -365,7 +365,7 @@ The pictures of Receive are older than its page for Catch. Version 0.6.0 adds **
 
 - **USE 70 ms** sets Delay to the Suggested Delay, whatever that is now. It is there once Receive has a suggestion.
 - **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays. Since 0.9.0 it also saves the loop, as with KEEP.
-- **KEEP** (since 0.9.0) is there while a loop plays. It [saves the loop for Nightjar Drop](#keep-a-loop-for-nightjar-drop), and is lit and says KEPT when it is on the card.
+- **KEEP** (since 0.9.0) is there while a loop plays. It [saves the loop for Nightjar Drop](#keep-a-loop-for-nightjar-drop), and is lit and says KEPT when it is on the card. NOT SAVED means that this Receive comes from a project saved before 0.9.0: remove it and add it again.
 
 **The colours:** brass is what you can change, and the network. Cream is a reading, and the sound on the Maschine+. The small drawing at the top shows where the sound goes.
 
@@ -474,7 +474,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 | Some slices are missing on the pads, or they all just catch and release | In keyboard mode, choose the chromatic scale. Set Pads to Slices, not Catch |
 | The caught loop is off the beat | Turn on Maschine's Link, then catch again |
 | The Catch or stems settings are missing | The version is 0.5.6 or older, or the project was saved with one. Remove the plug-in from the sound and add it again |
-| Keep and Kept are missing | The Receive is older than 0.9.0, or the project was saved with an older one. Remove Receive from the sound and add it again |
+| Keep and Kept are missing, or CATCH says NOT SAVED | The Receive is older than 0.9.0, or the project was saved with an older one. Remove Receive from the sound and add it again |
 | A kept loop shows "Missing Sample" | Load it through Nightjar Drop 0.14.1 or later, not straight from the card: see [Keep a loop](#keep-a-loop-for-nightjar-drop) |
 | Stems or Kept says No card, Can't write or Card full | Check the card and its free space: at least 200 MB must be left |
 | The pads sound late in Live | That is mostly Live's Latency. See [Playing the pads through Live](#playing-the-pads-through-live) |

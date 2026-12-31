@@ -24,8 +24,8 @@ function PANEL_BUTTONS(p,tick,setName)
   press(7); press(7); press(7); press(8); catch.text="On"; tick(); assert(b[8].selected); press(8); assert(table.concat(turns," ")=="S200 S-50 S200 C200 C-200",table.concat(turns," "))
   sug.text="--"; tick(); assert(b[7].text=="" and not b[7].visible); press(7); assert(#turns==5)
   pages=2; tick(); assert(not b[8].visible); press(8); assert(#turns==5); pages=3; sug.text="70 ms"
-  -- KEEP only while a loop plays, and only with a Receive that has it
-  turns={}; catch.text="On"; tick(); assert(not b[6].visible); press(6); keep,kept={v=0,text="Off"},{v=0,text="--"}; tick(); assert(b[6].text=="KEEP" and b[6].visible and not b[6].selected); press(6); assert(turns[1]=="K200")
+  -- KEEP only while a loop plays. A Receive from an older project has no Keep, and the button says so
+  turns={}; catch.text="On"; tick(); assert(b[6].text=="NOT SAVED" and not b[6].selected); press(6); assert(#turns==0); keep,kept={v=0,text="Off"},{v=0,text="--"}; tick(); assert(b[6].text=="KEEP" and b[6].visible and not b[6].selected); press(6); assert(turns[1]=="K200")
   keep.text,kept.text="On","Saving"; tick(); assert(b[6].text=="SAVING" and not b[6].selected); press(6); kept.text="Saved"; tick(); assert(b[6].text=="KEPT" and b[6].selected); press(6); assert(#turns==1)
   keep.text,kept.text="Off","Card full"; tick(); assert(b[6].text=="KEEP" and not b[6].selected); press(6); assert(table.concat(turns," ")=="K200 K-200 K200"); catch.text="Off"; tick(); assert(not b[6].visible); press(6); assert(#turns==3); turns={1,2,3,4,5}
   -- CATCH keeps its loop by itself: again when Receive did not take it yet, not once it is saved or the card refused, not after a second press
