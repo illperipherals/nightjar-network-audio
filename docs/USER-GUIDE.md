@@ -13,7 +13,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 **New in 0.9.0:** [one page with three views](#the-buttons), LIVE, SOUNDS and CROWD, for the network mixer and [Nightjar Drop](DROP.md). One press [puts a Group into Live](#send-a-whole-group-each-drum-on-its-own-channel), and CATCH [keeps the loop](#keep-a-loop-for-nightjar-drop) for your pads. For Keep, update Receive, and remove and add it again in saved projects.
 
-**New in 0.8.1:** the front panels and the network mixer have bold solid colours. Nothing works differently, and the pictures from the Maschine+ in this guide still show the old look.
+**New in 0.8.1:** the front panels and the network mixer have bold solid colours. Nothing works differently, and the pictures of Receive in this guide still show the old look.
 
 **New in 0.8.0:** [tracks in Live with one button](#tracks-in-live-with-one-button), [more buttons in the network mixer](#the-buttons), [two buttons for Receive](#the-front-panel) on its panel, and a [web installer](https://illperipherals.github.io/nightjar-network-audio/). The plug-ins are those of 0.7.0, unchanged. Update the mixer, the front panels and the script for Live.
 
@@ -78,6 +78,10 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 ![Drawing of the network mixer with eight strips. The buttons above are LIVE, SOUNDS, CROWD, LINK, ALL OFF, REC STEMS, CATCH and A1 TO LIVE; below, the same with CAUGHT lit in place of CATCH](images/mixer-live.png)
 
 *Drawings, not photos.*
+
+![The network mixer on the Maschine+ with eight Sends of a drum kit: seven say Waiting, the snare is Off, and the meters show their levels](images/mixer.png)
+
+*On the Maschine+. Nobody listens yet, so the Sends are waiting.*
 
 | On the page | What it does |
 |---|---|
@@ -334,11 +338,9 @@ If you press OK without choosing a group, all slices stay together on one sound,
 
 With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it.
 
-![The front panel of Nightjar Send on the Maschine+: Enable On, Level -0.2 dB, green lamps for Status Sending and Signal Good, Channel Name Maschine+ Send, Devices 2, Link Tempo 120.0, Skipped 0. At the top are the group B1 Adder Kit, the CPU load, a drawing of the signal path and the Nightjar logo, and below them the Group Output meter](images/send-panel.png)
+![The front panel of Nightjar Send on the Maschine+: Enable On, Level 0.0 dB, a white lamp for Status Waiting and a green one for Signal Good, Channel Name Maschine+ Send, Devices 1, Link Tempo 88.0, Skipped 0. At the top are the number and name of the sound, Snare AllOfMe, the CPU load, a drawing of the signal path and the Nightjar logo, and below them the Sound Output meter](images/send-panel.png)
 
-*Nightjar Send on the group Adder Kit, sending to Live under its first name, "Maschine+ Send".*
-
-Next to the title, the panel shows the group or sound that the plug-in is on, in the same format as Maschine's own top bar: its number on a tile in its colour, then its name. On the master it shows M and the project name. Use it to tell several Sends apart.
+*Nightjar Send on a snare. It waits until another device listens to its channel; then Status says Sending.*
 
 ![The front panel of Nightjar Receive on the Maschine+, its first page: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 60 ms, and the Sound Output meter](images/receive-panel.png)
 
@@ -348,7 +350,7 @@ Next to the title, the panel shows the group or sound that the plug-in is on, in
 
 *Its second page: nothing lost in the last minute. Over Wi-Fi, Lost and Gaps often go up for a while.*
 
-The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Memory** to Receive's second page, and these pages:
+The pictures of Receive are older than its page for Catch. Version 0.6.0 adds **Memory** to Receive's second page, and these pages:
 
 | Panel | Pages, with the arrow buttons |
 |---|---|
