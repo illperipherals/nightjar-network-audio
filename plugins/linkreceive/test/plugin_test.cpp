@@ -190,10 +190,10 @@ int main()
         printf("the delay set itself to %s, the other's %s\n", rx.text(Delay).c_str(), rx2.text(Delay).c_str());
         CHECK(rx.text(Suggested) == "Auto" && std::fabs(rx.knobs.at[Delay] - rx.value[Delay]) < 1e-9 && rx2.text(Delay) == rx.text(Delay));
         rx.turn(Delay, rx.value[Delay]); run(.1, nullptr); CHECK(rx.text(Suggested) == "Auto"); run(.6, nullptr);   // echoes
-        auto itself = save(rx); rx.turn(Delay, .5); run(.1, nullptr); CHECK(rx.text(Suggested) != "Auto" && rx.value[Delay] == .5); run(2, nullptr); CHECK(rx.value[Delay] == .5);
+        auto itself = save(rx); rx.turn(Delay, .3); run(.1, nullptr); CHECK(rx.text(Suggested) != "Auto" && rx.value[Delay] == .3); run(2, nullptr); CHECK(rx.value[Delay] == .3);
         auto user = save(rx); const std::string s(user->getData(), size_t(user->getSize())); MemoryStream old(const_cast<char *>(s.data()), TSize(s.size() - 8));   // 0.9.0
         CHECK(rx.component->setState(itself) == kResultOk); run(.1, nullptr); CHECK(rx.text(Suggested) == "Auto");
-        CHECK(rx.component->setState(&old) == kResultOk); rx.value[Delay] = .5; run(1, nullptr); CHECK(rx.text(Suggested) != "Auto" && rx.edit->getParamNormalized(Delay) == .5);
+        CHECK(rx.component->setState(&old) == kResultOk); rx.value[Delay] = .3; run(1, nullptr); CHECK(rx.text(Suggested) != "Auto" && rx.edit->getParamNormalized(Delay) == .3);
         rx.turn(Enable, 0); run(1, nullptr); rx.turn(Enable, 1); CHECK(run(10, [&] { return rx.text(RStatus) == "Receiving"; })); rx.knobs.edited.clear();
     }
     // a restored or echoed suggestion must not move the delay
