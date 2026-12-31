@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.9.1"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.9.2"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -414,6 +414,7 @@ class Queue:
             self.keep({"id": number, "status": "waiting", "seconds": seconds, "name": name, "by": by, "tags": tags,
                        "path": path, "guest": guest, "played": False})
             self.changed()
+            self.release(guest)         # in the same step: it must not count as waiting and on its way
         self.log(f"sample {number}: {seconds:.1f} s, {rate} Hz, {channels} channels")
         return {"id": number, "run": self.run, "name": name, "tags": tags, "seconds": round(seconds, 2)}
 
@@ -889,8 +890,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 with self.uploads:
                     data = self.receive(int(length))
                     added = self.queue.add(guest, data, field.get("name"), field.get("from"), field.get("tags"))
-            finally:
+            except BaseException:       # add() has done it for one that arrived
                 self.queue.release(guest)
+                raise
             self.answer_json(201, added)
         except Refused as refused:
             self.close_connection = True
