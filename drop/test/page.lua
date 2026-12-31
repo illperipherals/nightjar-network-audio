@@ -26,7 +26,7 @@ local pads = { sound("Kick", { slot("Sampler", SAMPLER), slot("Nightjar Send", H
 local focus, mcp, rounds = 0, false, false
 NPOS = 4294967295 App = {}
 local function sampler(s) return s.slots[1] and s.slots[1].name == "Sampler" and object{ getZones = function() local v = vector(s.zones) return object{ size = v.size, getFocusObject = v.getFocusObject, calcIndex = v.calcIndex } end } or nil end
-NI = { HW = { FEATURE = { PADS = true }, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, PAGE_FILE_BROWSER_DIALOG = 99 },
+NI = { HW = { FEATURE = { PADS = true }, BUTTON_WHEEL_LEFT = 11, BUTTON_WHEEL_RIGHT = 12, BUTTON_WHEEL_UP = 13, BUTTON_WHEEL_DOWN = 14, ENC_MODE_NONE = 0, PAD_MODE_SOUND = 1, PAGE_FILE_BROWSER_DIALOG = 99 },
     UTILS = { Symbol = function(x) return x end, 
         NativeOSHelpers = { mdnsHostName = function() return "maschine-plus.local" end, isEnhancementEnabled = function(_, id) assert(id == "mcp-server") return true, mcp end } },
     GUI = { insertLabel = function(_, n) local l = w() N[n:gsub("NightjarDrop", "")] = l return l end, enableCropModeForLabel = function() end },
@@ -54,7 +54,8 @@ function browser:selectPrevNextItem(next) assert(type(next) == "boolean") local 
 NHLController = { setEncoderMode = function() end, setPadMode = function() end }
 package.preload["Scripts/Shared/Helpers/classy"] = function() return function(_, base) local c = {} c.__index = c return setmetatable(c, { __index = base, __call = function(_, ...) local o = setmetatable({}, c) o:__init(...) return o end }) end end
 for _, m in ipairs{ "Pages/PageMaschine", "Components/ScreenMaschine", "Helpers/MaschineHelper", "Helpers/LedHelper" } do package.preload["Scripts/Shared/"..m] = function() return true end end
-PageMaschine = { __init = function(s, _, c) s.Controller = c end, onShow = function() end, updateParameters = function() end }
+PageMaschine = { __init = function(s, _, c) s.Controller = c end, onShow = function() end, updateParameters = function() end,
+    onWheelButton = function() return "base" end, onWheelDirection = function() return "base" end }
 ScreenMaschine = function() local s = { ScreenLeft = w(), ScreenRight = w(), ScreenButton = {}, addScreenButtonBar = function() end } for i = 1, 8 do s.ScreenButton[i] = w() end return s end
 
 -- The page's own text with this computer's folders
@@ -134,6 +135,25 @@ local shown = N N = {} local again = NightjarDropPage(page.Controller) N = shown
 press(2) assert(b[2].text == "BACK" and b[8].text == "GO" and N.Name1.text == "Everybody clap!" and N.Row1.look == "on" and b[1].text == "") press(2) assert(b[2].text == "CALL" and N.Title.text == "Four")
 local file = io.open(SCRATCH.."/samples/Crowd calls.txt", "w") file:write("\239\187\191First one\r\n\r\n  Say it's on!  \r\n") file:close()
 press(2) assert(N.Name1.text == "First one" and N.Name2.text == "Say it's on!" and not N.Name3.visible) page:onWheel(1) page:onWheel(1) assert(N.Row2.look == "on")
+-- the calls are changed on the device: with the encoder as on Maschine's own page for names, or with knobs and buttons
+local function typed(text) for c in text:gmatch(".") do if c == " " then press(5) else for i = 1, 78 do if N["Key"..i].text == c then page:onScreenEncoder(6, 0.04 * (i - page.Edit.Key) + (i > page.Edit.Key and 0.001 or -0.001)) page.Turned[2] = 0 assert(N["Key"..i].look == "on", c) end end assert(page:onWheelButton(true) and page:onWheelButton(false)) end end end
+local function calls() local f = io.open(SCRATCH.."/samples/Crowd calls.txt") local t = f:read("a") f:close() return t end
+assert(page:onWheelButton(true) == "base" and page:onWheelDirection(true, 11) == "base" and not N.Key1.visible and not N.Edit.visible)
+press(5) assert(N.Edit.text == "Say it's on!|" and N.Key1.visible and N.Key1.look == "on" and not N.Name1.visible and not N.Title.visible and b[8].text == "SAVE" and b[2].text == "")
+press(6) typed("?") assert(N.Edit.text == "Say it's on?|") page.Turned[1] = 0 page:onScreenEncoder(1, -0.041) press(5) assert(N.Edit.text == "Say it's on |?" and N.Help.text:find("^13 of 60"))
+press(7) assert(N.Name2.text == "Say it's on!" and N.Row2.look == "on" and not N.Key1.visible and b[5].text == "EDIT") assert(calls():find("First one\r\n", 1, true))
+press(6) assert(N.Quiet.text == "New call" and N.Edit.text == "|") press(8) assert(N.Hint.text == "Write something first") press(6)
+page:onWheelDirection(true, 14) assert(N.Key27.look == "on") page:onWheelDirection(true, 12) assert(N.Key28.look == "on") page:onWheelDirection(true, 11) page:onWheelDirection(true, 13) assert(N.Key1.look == "on") page:onWheel(-1) assert(N.Key78.look == "on") page:onWheel(1)
+typed(" Bark like a dog! ") press(8) assert(calls() == "First one\nSay it's on!\nBark like a dog!\n" and N.Row3.look == "on" and N.Name3.text == "Bark like a dog!" and N.Message.text == "Saved")
+page:onWheel(-1) page:onWheel(-1) press(5) press(4) assert(N.Edit.text == "|") typed(("ab"):rep(31)) page.Turned[1] = 0 assert(N.Edit.text == "..."..("ab"):rep(20).."|" and N.Hint.text:find("at most 60")) page:onScreenEncoder(1, -1.2) assert(N.Edit.text == "..."..("ab"):rep(10).."|"..("ab"):rep(10).."...") page:onScreenEncoder(1, -9) assert(N.Edit.text == "|"..("ab"):rep(20).."...") press(8) assert(calls():find("^"..("ab"):rep(30).."\nSay"))
+file = io.open(SCRATCH.."/samples/Crowd calls.txt", "w") file:write("Olé\nSay it's on!\nx\n") file:close() press(2) press(2) press(5) assert(N.Help.text:find("^3 of")) press(6) assert(N.Edit.text == "Ol|") press(8) assert(calls():find("^Ol\nSay"))
+-- a card that can't be written loses nothing
+local rename = os.rename os.rename = function() return nil, "full" end press(5) typed("a") press(8) assert(N.Hint.text:find("^Could not save") and N.Edit.text == "Ola|") os.rename = rename press(7) assert(calls():find("^Ol\n") and not io.open(SCRATCH.."/samples/Crowd calls.txt.new"))
+-- DELETE asks first, and without calls the built-in ones are back
+press(4) assert(b[4].text == "SURE?" and b[4].selected) page:onWheel(1) assert(b[4].text == "DELETE") page:onWheel(-1) press(4) press(4) assert(calls() == "Say it's on!\nx\n" and N.Name1.text == "Say it's on!" and b[4].text == "DELETE")
+page:onWheel(1) press(4) press(4) assert(calls() == "Say it's on!\n") press(4) press(4) assert(calls() == "" and N.Name6.text == "Sing one long note!" and N.Message.text:find("built%-in"))
+press(6) typed("Hey") press(8) assert(N.Name6.text == "Hey" and calls():find("^Everybody clap!\n.*\nHey\n$"))
+file = io.open(SCRATCH.."/samples/Crowd calls.txt", "w") file:write("First one\nSay it's on!\n") file:close() press(2) press(2) assert(N.Row2.look == "on")
 press(8) untilTrue("call", function() return b[2].text == "CANCEL" end) assert(N.Title.text == "Say it's on!" and N.Quiet.text:find("^In %d+ seconds") and N.Hint.text == "0 phones are in" and b[8].text == "")
 press(2) untilTrue("cancelled", function() return b[2].text == "CALL" end) assert(N.Title.text == "Four")
 local before = page.Queue page.Queue = { Open = true, Address = "", Items = { before.Items[1], { Id = "9", Name = "Crowd", By = "37 phones", Tags = "crowd", Seconds = "2", Has = { crowd = true } } }, Call = { Phase = "mix", Id = "9", Left = -9, Joined = 40, Takes = 37, Text = "Clap" } }

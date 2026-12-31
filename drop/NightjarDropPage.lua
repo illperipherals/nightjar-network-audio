@@ -25,7 +25,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.9.3"       -- as in server.py
+local VERSION = "0.10.0"       -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -50,6 +50,12 @@ local HEAD_HEIGHT = 35          -- Maschine's row of buttons
 
 -- What the performer can ask the crowd for, without a file of their own
 local CALLS = { "Everybody clap!", "Say the city's name!", "Everybody shout HEY!", "Stomp your feet!", "Make some noise!", "Sing one long note!" }
+
+-- The keyboard for calls. The server takes 60 characters, and only letters, digits and punctuation
+local KEYS = { "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123456789!?'.,:;-&/()\"#@*" }
+local KEYS_IN_ROW = 26
+local MAX_CALL = 60
+local EDIT_WIDTH = 40           -- characters that fit in the field, also capitals
 
 local ATTR_LOOK = NI.UTILS.Symbol("look")
 
@@ -162,7 +168,41 @@ local function readCalls()
             Calls[#Calls + 1] = Text
         end
     end
-    return #Calls > 0 and Calls or CALLS
+    if #Calls == 0 then
+        for Index, Text in ipairs(CALLS) do     -- a copy: the performer may change it
+            Calls[Index] = Text
+        end
+    end
+    return Calls
+
+end
+
+-- Puts the list in the performer's file, by way of a second file: a full card must not cost the calls that were there
+local function writeCalls(Calls)
+
+    local New = CALLS_FILE..".new"
+    local File = io.open(New, "wb")
+    if not File then
+        return false
+    end
+    local Written = File:write(#Calls > 0 and table.concat(Calls, "\n").."\n" or "")
+    local Closed = File:close()
+    if Written and Closed and os.rename(New, CALLS_FILE) then
+        return true
+    end
+    os.remove(New)
+    return false
+
+end
+
+-- A text as a list of characters. In UTF-8 one can be more than a byte
+local function splitText(Text)
+
+    local Characters = {}
+    for Character in string.gmatch(Text, "[^\128-\191][\128-\191]*") do
+        Characters[#Characters + 1] = Character
+    end
+    return Characters
 
 end
 
@@ -298,6 +338,14 @@ function NightjarDropPage:setupScreen()
         insert(Right, "Chip"..Chip, "Chip", (Chip - 1) * 120 + 4, 167, true)
     end
     insert(Right, "Address", "Address", 16, 202, true)
+    insert(Right, "Field", "Row", 6, 8)
+    insert(Right, "Edit", "Edit", 14, 8, true)
+    for Row, Keys in ipairs(KEYS) do
+        for Column = 1, KEYS_IN_ROW do
+            insert(Right, "Key"..(Row - 1) * KEYS_IN_ROW + Column, "Key", 6 + (Column - 1) * 18, 56 + (Row - 1) * 36)
+        end
+    end
+    insert(Right, "Help", "Text", 16, 170, true)
 
 end
 
@@ -386,6 +434,7 @@ end
 function NightjarDropPage:move(Steps)
 
     if self.Calls then
+        self.Sure = false
         self.CallIndex = math.max(1, math.min(#self.Calls, self.CallIndex + Steps))
         return
     end
@@ -726,7 +775,7 @@ function NightjarDropPage:pressCall()
             send("cancel")
         end
     elseif self.Calls then
-        self.Calls = nil
+        self.Calls, self.Sure = nil, false
     elseif self.Queue then
         self.Calls = readCalls()
         self.CallIndex = math.max(1, math.min(#self.Calls, self.CallIndex or 1))
@@ -737,7 +786,170 @@ end
 function NightjarDropPage:startCall()
 
     send("call", self.Calls[self.CallIndex])
-    self.Calls = nil
+    self.Calls, self.Sure = nil, false
+
+end
+
+-- Keeps the list as Calls. On an error the old one stays
+function NightjarDropPage:saveCalls(Calls)
+
+    if not writeCalls(Calls) then
+        self:say("Could not save the calls on the card")
+        return false
+    end
+    self.Calls = readCalls()
+    self.CallIndex = math.max(1, math.min(#self.Calls, self.CallIndex))
+    return true
+
+end
+
+function NightjarDropPage:copyCalls()
+
+    local Copy = {}
+    for Index, Text in ipairs(self.Calls) do
+        Copy[Index] = Text
+    end
+    return Copy
+
+end
+
+-- The first press asks, the second deletes
+function NightjarDropPage:deleteCall()
+
+    if not self.Sure then
+        self.Sure = true
+        return
+    end
+    self.Sure = false
+    local Calls = self:copyCalls()
+    table.remove(Calls, self.CallIndex)
+    if self:saveCalls(Calls) then
+        self:say(#Calls > 0 and "Deleted" or "The built-in calls are back")
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Writing a call, with the controls of Maschine's own page for names
+------------------------------------------------------------------------------------------------------------------------
+
+-- Index is the place in the list, one after the last for a new call. Cursor is how many characters are before it
+function NightjarDropPage:startEdit(Index)
+
+    local Characters = splitText(self.Calls[Index] or "")
+    self.Edit = { Index = Index, New = self.Calls[Index] == nil, Characters = Characters, Cursor = #Characters, Key = 1 }
+    self.Sure, self.Message = false, nil
+
+end
+
+function NightjarDropPage:typeCharacter(Character)
+
+    local Edit = self.Edit
+    if #Edit.Characters >= MAX_CALL then
+        self:say("A call has at most "..MAX_CALL.." characters")
+        return
+    end
+    Edit.Cursor = Edit.Cursor + 1
+    table.insert(Edit.Characters, Edit.Cursor, Character)
+
+end
+
+function NightjarDropPage:typeKey()
+
+    local Row = math.floor((self.Edit.Key - 1) / KEYS_IN_ROW)
+    local Column = self.Edit.Key - Row * KEYS_IN_ROW
+    self:typeCharacter(string.sub(KEYS[Row + 1], Column, Column))
+
+end
+
+function NightjarDropPage:moveKey(Steps)
+
+    self.Edit.Key = (self.Edit.Key - 1 + Steps) % (#KEYS * KEYS_IN_ROW) + 1
+
+end
+
+function NightjarDropPage:moveCursor(Steps)
+
+    self.Edit.Cursor = math.max(0, math.min(#self.Edit.Characters, self.Edit.Cursor + Steps))
+
+end
+
+function NightjarDropPage:saveEdit()
+
+    local Edit = self.Edit
+    local Text = string.match(table.concat(Edit.Characters), "^%s*(.-)%s*$")
+    if Text == "" then
+        self:say("Write something first")
+        return
+    end
+    local Calls = self:copyCalls()
+    Calls[Edit.Index] = Text
+    if self:saveCalls(Calls) then
+        self.CallIndex, self.Edit = Edit.Index, nil
+        self:say("Saved")
+    end
+
+end
+
+function NightjarDropPage:pressEditButton(Index)
+
+    local Edit = self.Edit
+    if Index == 4 then
+        Edit.Characters, Edit.Cursor = {}, 0
+    elseif Index == 5 then
+        self:typeCharacter(" ")
+    elseif Index == 6 and Edit.Cursor > 0 then
+        table.remove(Edit.Characters, Edit.Cursor)
+        Edit.Cursor = Edit.Cursor - 1
+    elseif Index == 7 then
+        self.Edit, self.Message = nil, nil
+    elseif Index == 8 then
+        self:saveEdit()
+    end
+
+end
+
+function NightjarDropPage:refreshEdit()
+
+    local Edit = self.Edit
+    for Row = 1, ROWS do
+        self:show("Row"..Row, nil)
+        self:show("Name"..Row, nil)
+        self:show("Info"..Row, nil)
+    end
+    for Chip = 1, CHIPS do
+        self:show("Chip"..Chip, nil)
+    end
+    for _, Name in ipairs({ "Logo", "Title", "By", "Tags", "Pad", "Message" }) do
+        self:show(Name, nil)
+    end
+    self:show("Quiet", Edit.New and "New call" or "Change this call")
+    self:show("Hint", self.Message or "Turn or tilt the 4-D encoder to a letter, and press it")
+    local Count = #Edit.Characters
+    local First = math.max(0, math.min(Count - EDIT_WIDTH, Edit.Cursor - EDIT_WIDTH / 2))      -- the part around the cursor
+    local Last = math.min(Count, First + EDIT_WIDTH)
+    self:show("Field", "", "off")
+    self:show("Edit", (First > 0 and "..." or "")..table.concat(Edit.Characters, "", First + 1, Edit.Cursor).."|"
+        ..table.concat(Edit.Characters, "", Edit.Cursor + 1, Last)..(Last < Count and "..." or ""))
+    self:show("Help", Count.." of "..MAX_CALL.." characters. Knobs 1 to 4 move the cursor")
+    for Row, Keys in ipairs(KEYS) do
+        for Column = 1, KEYS_IN_ROW do
+            local Key = (Row - 1) * KEYS_IN_ROW + Column
+            self:show("Key"..Key, string.sub(Keys, Column, Column), Key == Edit.Key and "on" or "off")
+        end
+    end
+    self:setButtons({ [4] = { "CLEAR" }, [5] = { "SPACE" }, [6] = { "BACKSPACE" }, [7] = { "CANCEL" }, [8] = { "SAVE" } })
+
+end
+
+function NightjarDropPage:hideEdit()
+
+    self:show("Field", nil)
+    self:show("Edit", nil)
+    self:show("Help", nil)
+    for Key = 1, #KEYS * KEYS_IN_ROW do
+        self:show("Key"..Key, nil)
+    end
 
 end
 
@@ -765,7 +977,8 @@ function NightjarDropPage:refreshCall()
     self:show("Message", self.Message)
     self:refreshTags()
     if not Call then
-        self:setButtons({ [2] = { "BACK", true }, [8] = { "GO" } })
+        self:setButtons({ [2] = { "BACK", true }, [4] = { self.Sure and "SURE?" or "DELETE", self.Sure }, [5] = { "EDIT" },
+                          [6] = { "NEW" }, [8] = { "GO" } })
     else
         self:setButtons({ [2] = { Call.Phase == "call" and Call.Left > 0 and "CANCEL" or "" } })
     end
@@ -831,8 +1044,13 @@ end
 
 function NightjarDropPage:refresh()
 
+    if self.Edit then                   -- it stays when the server or the page goes
+        self:refreshEdit()
+        return
+    end
+    self:hideEdit()
     if not self.Queue then
-        self.Calls = nil
+        self.Calls, self.Sure = nil, false
     end
     if self.Calls or self:getCall() and not self.Load then
         self:refreshCall()
@@ -955,7 +1173,13 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
         return
     end
     self:guarded(function()
-        if Index == 1 then
+        if self.Edit then
+            self:pressEditButton(Index)
+        elseif self.Calls and Index == 4 then
+            self:deleteCall()
+        elseif self.Calls and (Index == 5 or Index == 6) then
+            self:startEdit(Index == 5 and self.CallIndex or #self.Calls + 1)
+        elseif Index == 1 then
             self:pressDoors()
         elseif Index == 2 then
             self:pressCall()
@@ -983,7 +1207,13 @@ function NightjarDropPage:onScreenEncoder(Index, EncoderInc)
         local Steps = Turned >= KNOB_STEP and math.floor(Turned / KNOB_STEP) or Turned <= -KNOB_STEP and math.ceil(Turned / KNOB_STEP) or 0
         self.Turned[Side] = Turned - Steps * KNOB_STEP
         if Steps ~= 0 then
-            if Side == 1 then self:move(Steps) else self:moveTag(Steps) end
+            if self.Edit then
+                if Side == 1 then self:moveCursor(Steps) else self:moveKey(Steps) end
+            elseif Side == 1 then
+                self:move(Steps)
+            else
+                self:moveTag(Steps)
+            end
             self:refresh()
         end
     end)
@@ -993,9 +1223,46 @@ end
 function NightjarDropPage:onWheel(Inc)
 
     self:guarded(function()
-        self:move(Inc > 0 and 1 or -1)
+        if self.Edit then
+            self:moveKey(Inc > 0 and 1 or -1)
+        else
+            self:move(Inc > 0 and 1 or -1)
+        end
         self:refresh()
     end)
+    return true
+
+end
+
+-- Pressing the 4-D encoder types the letter. Outside the keyboard it does what it does on Maschine's pages
+function NightjarDropPage:onWheelButton(Pressed)
+
+    if not self.Edit then
+        return PageMaschine.onWheelButton(self, Pressed)
+    end
+    if Pressed then
+        self:guarded(function()
+            self:typeKey()
+            self:refresh()
+        end)
+    end
+    return true
+
+end
+
+-- And tilting it moves over the keyboard
+function NightjarDropPage:onWheelDirection(Pressed, Button)
+
+    if not self.Edit then
+        return PageMaschine.onWheelDirection(self, Pressed, Button)
+    end
+    if Pressed then
+        self:guarded(function()
+            self:moveKey(Button == NI.HW.BUTTON_WHEEL_LEFT and -1 or Button == NI.HW.BUTTON_WHEEL_RIGHT and 1
+                or Button == NI.HW.BUTTON_WHEEL_UP and -KEYS_IN_ROW or KEYS_IN_ROW)
+            self:refresh()
+        end)
+    end
     return true
 
 end

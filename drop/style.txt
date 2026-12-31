@@ -128,3 +128,26 @@ Label.NightjarDropAddress
     foreground-color: rgb(255, 255, 255);
 }
 Label.NightjarDropAddress[look=bad] { foreground-color: rgb(255, 127, 143); }
+
+Label.NightjarDropEdit
+{
+    width: 452;
+    height: 36;
+    font-name: $fontPragmatica;
+    font-size: 15;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(255, 184, 77);
+}
+
+Label.NightjarDropKey
+{
+    width: 18;
+    height: 32;
+    font-name: $fontPragmatica;
+    font-size: 16;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: rgb(240, 234, 250);
+}
+Label.NightjarDropKey[look=on] { background-color: rgb(255, 184, 77); foreground-color: $colorBlack; }
