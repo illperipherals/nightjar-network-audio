@@ -75,12 +75,12 @@ local function press(i) page:onScreenButton(i, true) page:onScreenButton(i, fals
 local function post(name, tags) return assert(os.execute("curl -sf --noproxy '*' -o /dev/null --data-binary @"..SCRATCH.."/tone.wav 'http://127.0.0.1:3931/api/samples?name="..name.."&from=Ana&tags="..tags.."'")) end
 
 page:onShow(true) tick()
-assert(b[1].text == "OPEN" and b[8].text == "" and N.Quiet.text == "The doors are closed" and not N.Row1.visible and not N.Title.visible)
+assert(b[1].text == "OPEN" and b[8].text == "" and N.Quiet.text == "The doors are closed" and not N.Row1.visible and not N.Title.visible and N.Logo.visible)
 press(1) assert(b[1].text == "OPENING")
 untilTrue("open", function() return b[1].text == "CLOSE" end) assert(b[1].selected and N.Address.text:find("^maschine%-plus.local:3931"))
 post("One", "vocal,loud") post("Two", "vocal") post("Three", "clap")
 untilTrue("three", function() return N.Name3.visible end)
-assert(N.Name1.text == "One" and N.Row1.look == "on" and N.Row2.look == "off" and N.Title.text == "One" and N.Tags.text == "vocal, loud" and N.By.text:find("from Ana, 0%.5 s"))
+assert(not N.Logo.visible and N.Name1.text == "One" and N.Row1.look == "on" and N.Row2.look == "off" and N.Title.text == "One" and N.Tags.text == "vocal, loud" and N.By.text:find("from Ana, 0%.5 s"))
 assert(N.Chip1.text == "all 3" and N.Chip1.look == "on" and N.Chip2.text == "vocal 2" and N.Chip3.text == "clap 1" and N.Chip4.text == "loud 1" and N.Pad.text == "to A1 : 1  Kick" and b[8].text == "LOAD" and b[5].text == "")
 -- picking: the wheel stops at both ends, the knob in small turns, tags filter
 page:onWheel(1) assert(N.Title.text == "Two") page:onWheel(-1) page:onWheel(-1) assert(N.Title.text == "One")

@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.9.2.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.9.3.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 

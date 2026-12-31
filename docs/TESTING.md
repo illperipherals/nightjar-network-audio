@@ -34,7 +34,7 @@ Version 0.8.1, December 2026. It has the plug-ins of 0.7.0 and the script for Li
 
 ## Nightjar Drop, on a computer
 
-`drop/test/run.sh`, version 0.9.2, 30 December 2026, on Linux. It runs with every pull request.
+`drop/test/run.sh`, version 0.9.3, 30 December 2026, on Linux. It runs with every pull request.
 
 | Test | Result |
 |---|---|

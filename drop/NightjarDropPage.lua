@@ -25,7 +25,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.9.2"       -- as in server.py
+local VERSION = "0.9.3"       -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -286,6 +286,7 @@ function NightjarDropPage:setupScreen()
         insert(Left, "Name"..Row, "Name", 14, Y, true)
         insert(Left, "Info"..Row, "Info", 262, Y, true)
     end
+    insert(Right, "Logo", "Logo", 115, 20)          -- as in the mixer, but above the address
     insert(Left, "Quiet", "Quiet", 20, 82)
     insert(Left, "Hint", "Hint", 20, 114)
     insert(Right, "Title", "Title", 16, 10, true)
@@ -756,6 +757,7 @@ function NightjarDropPage:refreshCall()
     self:show("Quiet", Call and (Call.Phase == "mix" and "Mixing the crowd" or Call.Left > 0 and "In "..Call.Left.." seconds"
         or Call.Left > -4 and "NOW!" or Call.Takes.." of "..Call.Joined.." arrived") or nil)
     self:show("Hint", Joined or nil)
+    self:show("Logo", nil)
     self:show("Title", Call and Call.Text or Calls[self.CallIndex])
     self:show("By", not Call and "The phones count down 20 seconds, then record 4" or "All takes become one sound in the list")
     self:show("Tags", "Turn the music down for the moment itself")
@@ -859,8 +861,10 @@ function NightjarDropPage:refresh()
     local _, _, Reason = lookAtPad()
     self:show("Pad", Item and Pad and "to "..Pad.Label.."  "..Pad.Name or nil, Reason and "off" or "on")
     local Exposed = Queue and Queue.Open and isMcpOn()
-    self:show("Message", self.Load and "Loading..." or self.Message or Item and Reason
-        or Exposed and "MCP Server is on: guests can control this device" or nil)
+    local Message = self.Load and "Loading..." or self.Message or Item and Reason
+        or Exposed and "MCP Server is on: guests can control this device" or nil
+    self:show("Message", Message)
+    self:show("Logo", not Item and not Message and "" or nil)       -- while the right display has nothing else to show
 
     self:refreshTags()
     local Address = self.HostName ~= "" and self.HostName or Queue and Queue.Address or ""
