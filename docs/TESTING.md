@@ -34,7 +34,7 @@ Version 0.8.1, December 2026. It has the plug-ins of 0.7.0 and the script for Li
 
 ## Nightjar Drop, on a computer
 
-`drop/test/run.sh`, version 0.11.0, 31 December 2026, on Linux. It runs with every pull request.
+`drop/test/run.sh`, version 0.12.0, 31 December 2026, on Linux. It runs with every pull request.
 
 | Test | Result |
 |---|---|
@@ -122,6 +122,7 @@ The [test plan](TEST-PLAN.md) has the steps for the first point and for the main
 - **The recovery test failed now and then; fixed in 0.7.0.** On Linux, with every run in a network of its own, 10 of 32 runs failed before the changes and none of 28 after them. There were two faults in Link and one in Receive: a leaving channel could silence other listeners for up to 2 s, two peers could get the same port, and a race counted unusable audio as good (ARCHITECTURE.md, section 9, and the changelog). The test itself also started all its senders at the same moment, which Link doesn't always sort out ("Our changes to Link" in DESIGN.md). On the Mac, 0.6.0 had failed 4 of 9 runs. **With the fixes, on the Mac on 27 December 2026 (commit `fa6e185`):** recovery passes 10 of 10 runs in turn, and 16 Sends at once pass with no block skipped. The day's first run, on a very busy Mac, had passed recovery only 3 of 10 times, with its own loop up to 8 s late. On the Maschine+ they had one short try, which passed by ear.
 - **Seen once on 27 December 2026, cause unknown:** in 1 of 6 runs of the plug-in test on the Mac, one of the texts Status (of Send or Receive) and Suggested Delay was not yet back to Off or `--` a second after everything was switched off. The computer was not late. The test now prints which one.
 - 0.6.0 and 0.7.0, not tested on the Maschine+: the processor load while Live listens to many Sends, a saved project with exact sound names opened again, long stems with many Sends, or a full card, Catch with all 16 pads, over a long time or while the tempo changes.
+- **Keep in Receive, not released, not tested on the Maschine+:** the switch, the button and its lamp, writing the loop to the card while audio plays, and the loop in Drop and on a pad. On Linux the simulation, the file, the plug-in test over real Link peers (no forbidden calls in `process()`) and Drop's tests pass, 31 December 2026. The Mac tests have not run.
 - 0.8.1, not tested: the new pictures of the front panels and the mixer on the Maschine+.
 - 0.8.0, not tested: more than seven tracks made in Live, the tracks on Windows, stopping stems with the mixer's button and the files it makes, and the new front panels and mixer put on a card by the web installer.
 - Not tested by us: the beta of Live 13. One user [wrote on Elektronauts](https://www.elektronauts.com/t/building-for-maschine-community-projects-extensions-ideas/260670/47) in December 2026 that Nightjar "seems to work fine" in it. The post doesn't give the version of Nightjar, the computer or what was tried.

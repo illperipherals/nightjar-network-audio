@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.11.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.12.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, the list of saved sounds, loops from Nightjar Receive, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -59,6 +59,14 @@ Every sound is saved on the card as it arrives, with its name, sender and tags. 
 - **Send stays.** LOAD changes only the Sampler of a pad. Its Nightjar Send and its effects stay, so a new sound goes straight on to Live on the same channel.
 - **Receive is left alone.** LOAD refuses a pad with a Nightjar Receive, and one with an instrument other than the Sampler.
 - **An older sample is replaced.** UNDO should bring it back.
+
+### Loops from Nightjar Receive
+
+Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. With **Keep** that loop goes into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs a Receive that isn't released yet, and has only been tried on a computer.
+
+- It works with the doors closed and doesn't open them. If Drop isn't running yet, opening its page starts it, and that fetches the loops.
+- The loop starts on a bar line and is a whole number of bars long. It keeps the tempo it was caught at.
+- Loops are yours: guests neither see their tag in the cloud nor hear of them when they play, and loops take no place in the list from the guests.
 
 ## For the audience
 

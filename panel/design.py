@@ -18,7 +18,7 @@ P={"send":dict(name="SEND",sub="SOUND TO NETWORK",labels=["ENABLE","LEVEL","STAT
      notes={6:("Turn to set","Delay to this")}),
    "receive-details":dict(name="RECEIVE",sub="DETAILS",labels=["DEVICES","LINK TEMPO","LOST","GAPS","RESERVE","STREAM RATE","LEFT OUT","MEMORY"],page=2,
      notes={0:("Connected","over Link"),1:("BPM of the","Link session"),2:("Packets lost or","late, last minute"),3:("Dropouts,","last minute"),4:("Audio in hand,","lowest"),5:("Sample rate of","the sender"),6:("Skipped by the","sender, last min."),7:("Audio that Catch","can loop")}),
-   "receive-catch":dict(name="RECEIVE",sub="CATCH",labels=["CATCH","LENGTH","PADS","LOOP"],page=3,
+   "receive-catch":dict(name="RECEIVE",sub="CATCH",labels=["CATCH","LENGTH","PADS","LOOP","KEEP","KEPT"],page=3,
      notes={3:("What the","pads play")})}
 def svg(w,h,body,scale=1):
     s=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">{body}</svg>'
@@ -117,7 +117,7 @@ def preview(key,vals,texts,turn,where):
 A=preview("send",[("switch",1),("knob",1),("send-lamp",.5),("signal",.67),("knob",.05)],["On","0.0 dB","Sending","Good","Drums","2","120.0","0"],{0,1,4},("B1","Adder Kit"))
 B=preview("receive",[("switch",1),("knob",.8),("knob",.13),("knob",.5),("knob",0),("receive-lamp",1),("none",0),("signal",.34)],["On","-3.9 dB","Main - Live","200 ms","Time","Tempo differs","240 ms","Low"],{0,1,2,3,4,6},("16","From Live"))
 C=preview("receive-details",[],["2","120.0","3","0","140 ms","44.1k","60 ms","21 s"],(),("16","From Live"))
-D=preview("receive-catch",[("switch",1),("knob",.67),("switch",1)],["On","4 bars","Slices","Slice 5"],{0,1,2},("16","From Live"))
+D=preview("receive-catch",[("switch",1),("knob",.67),("switch",1),("none",0),("switch",1),("stems-lamp",.5)],["On","4 bars","Slices","Slice 5","On","Saved"],{0,1,2,4},("16","From Live"))
 E=preview("send-stems",[("switch",1),("stems-lamp",1/6),("none",0),("knob",1/47)],["On","Recording","2:35","Kick"],{0,3},("B1","Adder Kit"))
 s=Image.new("RGBA",(960,1626),(0,0,0,255))
 for n,i in enumerate((A,E,B,C,D)): s.paste(i,(0,282*n))

@@ -174,4 +174,14 @@ untilTrue("ended", function() return page.Queue == nil end) assert(N.Quiet.text 
 press(3) untilTrue("saved after a restart", function() return N.Name1.visible end) assert(b[1].text == "OPEN" and b[3].selected and page.Selected == "s1" and N.Name3.text == "One")
 press(8) untilTrue("an old one", function() return (N.Message.text or ""):find("^Loaded on") end)
 io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close() untilTrue("ended", function() return page.Queue == nil end)
+-- a loop that Nightjar Receive has kept: opening the page fetches it with the doors closed, and picks it
+press(3) assert(not b[3].selected and b[1].text == "OPEN" and N.Quiet.text == "The doors are closed")
+local function keep(name) local w = assert(io.open(SCRATCH.."/tone.wav", "rb")):read("a") local kept = SCRATCH.."/samples/Kept loops/" os.execute("mkdir -p '"..kept.."'")
+    local info = "INFOINAM"..string.pack("<s4", name.."\0")..(#name % 2 == 0 and "\0" or "")
+    local f = io.open(kept..name..".wav", "wb") f:write(w, "acid", string.pack("<s4", string.pack("<I4I2I2I4I4I2I2f", 0, 60, 0x8000, 0, 4, 4, 4, 98.5)), "LIST", string.pack("<s4", info)) f:close() io.open(kept.."New", "w"):close() end
+page:onShow(false) keep("Bass") page:onShow(true) assert(N.Quiet.text == "Fetching the loop..." and b[1].text == "OPEN")
+untilTrue("the loop", function() return N.Title.text == "Bass" and N.Title.visible end) assert(b[1].text == "OPEN" and N.By.text == "0.5 s, 1 bar, 98.5 BPM" and N.Info1.text == "loop" and b[8].text == "LOAD")
+press(1) untilTrue("open", function() return b[1].text == "CLOSE" end) post("Five", "") untilTrue("five", function() return N.Name2.visible end) assert(N.Title.text == "Bass") page:onWheel(1) assert(N.Title.text == "Five")
+page:onShow(false) keep("Drums") sleep(1) page:onShow(true) assert(N.Title.text == "Drums") tick(3) page:onWheel(-1) assert(N.Title.text == "Five") tick(3) assert(N.Title.text == "Five")
+io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close() untilTrue("ended", function() return page.Queue == nil end)
 print("page: all good")

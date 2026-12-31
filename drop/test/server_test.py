@@ -147,6 +147,36 @@ class Running(unittest.TestCase):
         self.assertEqual(len(self.queue()), 2)                  # none of them waits
         self.assertEqual(self.ask("GET", "/api/state")[1]["tags"], [])
 
+    def test_loops(self):
+        """What Nightjar Receive keeps comes into the list with its bars and tempo, also with closed doors"""
+        kept = self.samples / "Kept loops"
+        with tempfile.TemporaryDirectory() as folder:       # written by Receive's own code
+            program = Path(folder, "loop")
+            source = HERE.parents[1] / "plugins/linkreceive/test/loop_test.cpp"
+            subprocess.run(["g++", "-std=c++20", source, "-o", program], check=True)
+            subprocess.run([program, kept], check=True)
+            (kept / "broken.wav").write_bytes(b"RIFF")
+            data = next(kept.glob("Loop *.wav")).read_bytes()
+            self.wait(lambda: any(line[0] == "item" for line in self.queue()))
+            (kept / "Loop 2.wav").write_bytes(data[:data.index(b"acid")])       # one without a word about it
+            (kept / "New").touch()
+            self.wait(lambda: sum(line[0] == "item" for line in self.queue()) == 2)
+        first, second = [line for line in self.queue() if line[0] == "item"]
+        self.assertEqual(first[1:7] + first[8:], ["1", "waiting", "4.0", "Bass é", "Ana's Mac", "loop", "2", "121.50"])
+        self.assertEqual(second[3:7] + second[8:], ["4.0", "Loop", "", "loop", "0", "0.00"])
+        self.assertEqual(Path(first[7]).read_bytes(), data)
+        self.assertEqual([path.name for path in kept.iterdir()], ["broken.wav"])
+        state = self.ask("GET", "/api/state")[1]            # the guests hear nothing of it
+        self.assertEqual((state["open"], state["waiting"], state["tags"]), (False, 0, []))
+        (kept / "Loop 3.wav").write_bytes(data)             # and one from while no server ran
+        self.tell("quit")
+        self.server.wait(5)
+        self.start()
+        self.wait(lambda: any(line[0] == "item" for line in self.queue()))
+        saved = [line.split("\t") for line in (self.state / "saved.tsv").read_text(encoding="utf-8").splitlines()[:-1]]
+        self.assertEqual([line[4:7] + line[8:] for line in saved[:3]],
+                         [["Bass é", "Ana's Mac", "loop", "2", "121.50"], ["Loop", "", "loop", "", ""], ["Bass é", "Ana's Mac", "loop", "2", "121.50"]])
+
     def test_playing(self):
         """A sound that plays reaches those who listen at once, over both kinds of connection, and they hold no place"""
         self.tell("open")
