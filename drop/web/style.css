@@ -148,6 +148,8 @@ details input { margin-bottom: 14px; }
 .blocks i:is(:nth-child(5), :nth-child(6), :nth-child(8), :nth-child(13)) { background: var(--rose); }
 .blocks i:is(:nth-child(3), :nth-child(9), :nth-child(11), :nth-child(14)) { background: var(--blue); }
 .blocks i:is(:nth-child(7), :nth-child(12), :nth-child(15), :nth-child(16)) { background: var(--good); }
+.guest #chop-ask > * { flex: none; }
+.guest #chop-ask p { min-height: 0; margin-bottom: 18px; }
 .guest .chop { gap: 9px; padding: 10px 0 6px; justify-content: flex-start; align-items: stretch; }
 .chop h1 { font-size: min(5.9vw, 23px); margin: 0; }
 .mix { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
@@ -169,5 +171,5 @@ details input { margin-bottom: 14px; }
 #chop-form { flex: none; width: 100%; padding: 0; text-align: left; }
 #chop-form label { display: block; font-weight: 700; margin: 10px 0 8px; }
 #chop-form .main { margin-top: 16px; }
-@media (max-height: 610px) { .guest .chop { gap: 6px; padding-top: 6px; } .pads { gap: 6px; } .chop .main { min-height: 56px; } .guest .chop .tools button { min-height: 44px; } }
+@media (max-height: 610px) { #chop-ask .blocks { margin: 12px 0; } .guest #chop-ask p { font-size: 19px; margin-bottom: 10px; } .guest .chop { gap: 6px; padding-top: 6px; } .pads { gap: 6px; } .chop .main { min-height: 56px; } .guest .chop .tools button { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; animation: none !important; } }

@@ -39,12 +39,13 @@ local VALUE_Y = 192             -- top of the value window, below the head row
 local FRAMES = 64
 
 local BUTTON_INDEX_BACK = 1
+local BUTTON_INDEX_KEEP = 6     -- next to CATCH
 local BUTTON_INDEX_DELAY = 7    -- above Suggested Delay
 local BUTTON_INDEX_CATCH = 8
 local POLL_TICKS = 2            -- the controller timer runs at 50 ticks a second
 
 -- Where Receive has what the buttons work, on any of its pages: {page, index} from 0
-local SUGGESTED, CATCH = { 0, 6 }, { 2, 0 }
+local SUGGESTED, CATCH, KEEP, KEPT = { 0, 6 }, { 2, 0 }, { 2, 4 }, { 2, 5 }
 
 local ATTR_PANEL = NI.UTILS.Symbol("panel")
 local ATTR_FRAME = NI.UTILS.Symbol("frame")
@@ -57,6 +58,8 @@ local LAMPS = {
     nightjarsendstems = { [2] = { "Ready", "Recording", "Saving", "Saved", "No card", "Can't write", "Card full" } },
     nightjarreceive = { [6] = { "Off", "Searching", "Connecting", "Receiving", "Gaps", "In use", "Tempo differs" },
                      [8] = SIGNALS },
+    -- The strip of the stems' lamp: a loop goes to the card too. The plug-in never says "Recording"
+    nightjarreceivecatch = { [6] = { "--", "Recording", "Saving", "Saved", "No card", "Can't write", "Card full" } },
 }
 
 -- The look of a panel while a later page of its plug-in's parameters shows. The second page is number 1
@@ -408,7 +411,8 @@ local function getText(Param)
 
 end
 
--- Receive's buttons: "USE 70 ms" takes the suggested delay, CATCH is lit while a loop plays. Send has none.
+-- Receive's buttons: "USE 70 ms" takes the suggested delay, CATCH is lit while a loop plays. Then KEEP saves the loop for
+-- Nightjar Drop, and is lit once it is on the card. Send has none.
 function NightjarPanelPage:updateReceiveButtons()
 
     local Suggested, Catch = getText(getReceiveParam(SUGGESTED)), getText(getReceiveParam(CATCH))
@@ -426,6 +430,9 @@ function NightjarPanelPage:updateReceiveButtons()
     end
     set(BUTTON_INDEX_DELAY, string.find(Suggested, "%d") and "USE "..Suggested or "", false)
     set(BUTTON_INDEX_CATCH, Catch ~= "" and "CATCH" or "", Catch == "On")
+    local Keep, Kept = getText(getReceiveParam(KEEP)), getText(getReceiveParam(KEPT))
+    set(BUTTON_INDEX_KEEP, Keep ~= "" and Catch == "On" and (Kept == "Saving" and "SAVING" or Kept == "Saved" and "KEPT" or "KEEP") or "",
+        Kept == "Saved")
     if Changed then
         self:updateScreenButtons()
     end
@@ -437,6 +444,13 @@ end
 -- suggestion again, and the next turn has to go down a part of it.
 local function pressReceiveButton(Index)
 
+    if Index == BUTTON_INDEX_KEEP then
+        local Keep = getReceiveParam(KEEP)
+        if getText(Keep) == "Off" and getText(getReceiveParam(CATCH)) == "On" then
+            NI.DATA.ParameterAccess.addParameterWheelDelta(App, Keep, 200, true, true)
+        end
+        return
+    end
     local Param = getReceiveParam(Index == BUTTON_INDEX_CATCH and CATCH or SUGGESTED)
     local Text = getText(Param)
     if Param and Index == BUTTON_INDEX_CATCH then
@@ -646,7 +660,7 @@ function NightjarPanelPage:onScreenButton(Index, Pressed)
         end
         return
     end
-    if Index == BUTTON_INDEX_DELAY or Index == BUTTON_INDEX_CATCH then
+    if Index == BUTTON_INDEX_KEEP or Index == BUTTON_INDEX_DELAY or Index == BUTTON_INDEX_CATCH then
         if Pressed then
             self:guarded(function() pressReceiveButton(Index) end)
         end

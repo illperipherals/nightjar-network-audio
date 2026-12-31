@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Catch.h"
+#include "LoopFile.h"
 
 #include <atomic>
 #include <chrono>
@@ -52,6 +53,8 @@ public:
     LinkReceiver &operator=(const LinkReceiver &) = delete;
 
     // Not real-time
+    /// Where kept loops go, before start(). Empty: there is no card
+    void setLoopFolder(std::string folder) { loopFolder_ = std::move(folder); }
     void start();
     void stop();
     void setFormat(double rate) { rate_.store(rate, std::memory_order_relaxed); }
@@ -86,6 +89,8 @@ public:
     bool perform(float *left, float *right, int frames, int bars, bool heard, const Catch::Event *events, int count);
     /// The loop, for the audio thread. Null until the receiver was switched on for the first time.
     const Catch *caught() const { return catch_.load(std::memory_order_acquire); }
+    /// How it stands with keeping the loop that is there now. Catch::Kind::Keep asks for it.
+    KeepStatus keepStatus() const;
 
 private:
     struct Engine;
@@ -99,6 +104,7 @@ private:
     void report();
     void updateStatus();
     void updateDetails();
+    void saveLoop();
 
     std::thread worker_;
     std::mutex mutex_;
@@ -118,6 +124,10 @@ private:
     // Made when first switched on, then kept until the end
     std::atomic<Catch *> catch_{nullptr};
     std::unique_ptr<Catch> memory_;
+    std::atomic<int> keptNumber_{0};   // of the last loop that was written, with keptStatus_ set before it
+    std::atomic<KeepStatus> keptStatus_{KeepStatus::None};
+    std::string loopFolder_;
+    ChannelName heardFrom_;            // worker thread only: what was subscribed to last
     Catch::Clock clock_;   // audio thread only: of the last process()
 
     mutable std::mutex names_;   // never taken on the audio thread

@@ -58,8 +58,9 @@ PANELS = {
     "nightjarreceivedetails": {"background": "link-receive-details", "knobs": ["link-none"] * 8,
                             "turn": set(), "page": True},
     "nightjarreceivecatch": {"background": "link-receive-catch",
-                             "knobs": ["link-switch", "link-knob", "link-switch"] + ["link-none"] * 5,
-                             "turn": {1, 2, 3}, "page": True},
+                             "knobs": ["link-switch", "link-knob", "link-switch", "link-none", "link-switch", "link-stems-lamp"]
+                                      + ["link-none"] * 2,
+                             "turn": {1, 2, 3, 5}, "page": True},
 }
 
 BRASS, CREAM, LABEL = "rgb(255, 195, 106)", "rgb(241, 231, 204)", "rgb(193, 195, 173)"   # as in design.py

@@ -1,8 +1,8 @@
 # Nightjar Drop
 
-People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
+People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.11.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.13.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, crowd chop, the list of saved sounds, loops from Nightjar Receive, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -38,6 +38,7 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 |---|---|
 | OPEN / CLOSE | Lets people send sounds, or stops them. Closed after every start |
 | CALL | Asks the whole crowd for one sound: see [Crowd calls](#crowd-calls) |
+| CHOP / END CHOP | Offers the picked sound to the phones, to be put in a new order: see [Crowd chop](#crowd-chop) |
 | SAVED | Shows every sound on the card instead of the waiting ones: see [Saved sounds](#saved-sounds) |
 | 4-D encoder or knobs 1 to 4 | Pick a sound |
 | Knobs 5 to 8 | Scroll through the tags above them. The list shows only the sounds with the picked tag |
@@ -59,6 +60,14 @@ Every sound is saved on the card as it arrives, with its name, sender and tags. 
 - **Send stays.** LOAD changes only the Sampler of a pad. Its Nightjar Send and its effects stay, so a new sound goes straight on to Live on the same channel.
 - **Receive is left alone.** LOAD refuses a pad with a Nightjar Receive, and one with an instrument other than the Sampler.
 - **An older sample is replaced.** UNDO should bring it back.
+
+### Loops from Nightjar Receive
+
+Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. With **Keep** that loop goes into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs a Receive that isn't released yet, and has only been tried on a computer.
+
+- It works with the doors closed and doesn't open them. If Drop isn't running yet, opening its page starts it, and that fetches the loops.
+- The loop starts on a bar line and is a whole number of bars long. It keeps the tempo it was caught at.
+- Loops are yours: guests neither see their tag in the cloud nor hear of them when they play, and loops take no place in the list from the guests.
 
 ## For the audience
 
@@ -129,6 +138,25 @@ Press **CALL**. EDIT changes the picked call, NEW adds one, and DELETE asks once
 A call has at most 60 characters. When you delete the last one, the built-in calls come back.
 
 You can also write the list on a computer: it is the text file `Crowd calls.txt`, one call a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press CALL.
+
+### Crowd chop
+
+You give the crowd a loop, and they send it back in an order of their own.
+
+![The phones: the invitation "Chop the beat", the 16 colored pads with the new order above them, "Who made this?" with a name, and "Sent!"](images/drop-chop.png)
+
+1. Press **OPEN**, so that people can send.
+2. Pick a sound that loops, such as [one from Nightjar Receive](#loops-from-nightjar-receive), and press **CHOP**. It also works in the SAVED list.
+3. Every open page shows **Chop the beat**, within a few seconds. Who says "Not now", or is recording, finds a button for it on the first page.
+4. On the phone the loop is cut into 16 equal slices, and plays. Each tap on a pad puts that slice in the white box and moves on to the next one. **Mix it up** makes a new order by itself, and **Undo** takes back a step. A name is optional.
+5. The new beats arrive in your list with the tag `chop`. Load them like any other sound. When one plays, its phone lights up.
+6. **END CHOP** takes the loop back. Beats that people are still making count for 2 minutes more.
+
+- **A beat that comes back has exactly the loop's length**, so it stays in time with it. The phone sends only the order, and the Maschine+ cuts the new sound from its own file. So the quality is that of your loop.
+- **Use a loop of whole bars.** The slices are equal parts: a loop of one bar gives sixteenth notes, one of four bars quarter notes. Other sounds work too, from 1 to 30 seconds.
+- People hear the loop from their phone, which is hard in a loud room. The lit box shows where it is.
+- Each phone can have 5 sounds waiting, beats included. Pick or skip some to let more in.
+- Everyone who has the page open can get the loop while it is offered.
 
 ### "That's you!"
 

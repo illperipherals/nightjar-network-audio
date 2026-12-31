@@ -34,12 +34,14 @@ Version 0.8.1, December 2026. It has the plug-ins of 0.7.0 and the script for Li
 
 ## Nightjar Drop, on a computer
 
-`drop/test/run.sh`, version 0.11.0, 31 December 2026, on Linux. It runs with every pull request.
+`drop/test/run.sh`, version 0.13.0, 31 December 2026, on Linux. It runs with every pull request.
 
 | Test | Result |
 |---|---|
 | The server: good and bad WAV files, limits, tags, hidden tags, HTTP and HTTPS at one port, certificates | Pass |
 | The phone page's audio code: trimming in quiet and loud rooms, level, length | Pass |
+| Crowd chop: the new sound has the loop's length to the sample, with 16 and 24 bit, mono and stereo, and lengths that don't divide by 16; bad orders are refused | Pass |
+| Crowd chop by hand in Chromium at two phone sizes with the real server, from the invitation to "That's you!" (not part of the script) | Pass. By the numbers in the file, not by ear |
 | The QR code on the big screen, read back by two QR readers on the computer, for addresses of every length up to 106 characters | Pass. Not yet tried with a phone |
 | The page for the Maschine+ against the real server, with an imitation of Maschine: list, knobs, tags, pads, LOAD, SKIP, SAVED also after a restart, writing, changing and deleting calls | Pass |
 
@@ -110,7 +112,7 @@ Network: both devices go through a GL.iNet Opal router. The earlier results are 
 
 The [test plan](TEST-PLAN.md) has the steps for the first point and for the main untested setups.
 
-- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, phones and tags that light up when a sound plays, crowd calls (both 0.8), writing calls on the device (0.10), SAVED, sounds kept on the phone, above all on an iPhone (both 0.9), a pad's old sample after LOAD, and UNDO.
+- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, phones and tags that light up when a sound plays, crowd calls (both 0.8), crowd chop (0.13), writing calls on the device (0.10), SAVED, sounds kept on the phone, above all on an iPhone (both 0.9), a pad's old sample after LOAD, and UNDO.
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
@@ -122,6 +124,7 @@ The [test plan](TEST-PLAN.md) has the steps for the first point and for the main
 - **The recovery test failed now and then; fixed in 0.7.0.** On Linux, with every run in a network of its own, 10 of 32 runs failed before the changes and none of 28 after them. There were two faults in Link and one in Receive: a leaving channel could silence other listeners for up to 2 s, two peers could get the same port, and a race counted unusable audio as good (ARCHITECTURE.md, section 9, and the changelog). The test itself also started all its senders at the same moment, which Link doesn't always sort out ("Our changes to Link" in DESIGN.md). On the Mac, 0.6.0 had failed 4 of 9 runs. **With the fixes, on the Mac on 27 December 2026 (commit `fa6e185`):** recovery passes 10 of 10 runs in turn, and 16 Sends at once pass with no block skipped. The day's first run, on a very busy Mac, had passed recovery only 3 of 10 times, with its own loop up to 8 s late. On the Maschine+ they had one short try, which passed by ear.
 - **Seen once on 27 December 2026, cause unknown:** in 1 of 6 runs of the plug-in test on the Mac, one of the texts Status (of Send or Receive) and Suggested Delay was not yet back to Off or `--` a second after everything was switched off. The computer was not late. The test now prints which one.
 - 0.6.0 and 0.7.0, not tested on the Maschine+: the processor load while Live listens to many Sends, a saved project with exact sound names opened again, long stems with many Sends, or a full card, Catch with all 16 pads, over a long time or while the tempo changes.
+- **Keep in Receive, not released, not tested on the Maschine+:** the switch, the button and its lamp, writing the loop to the card while audio plays, and the loop in Drop and on a pad. On Linux the simulation, the file, the plug-in test over real Link peers (no forbidden calls in `process()`) and Drop's tests pass, 31 December 2026. The Mac tests have not run.
 - 0.8.1, not tested: the new pictures of the front panels and the mixer on the Maschine+.
 - 0.8.0, not tested: more than seven tracks made in Live, the tracks on Windows, stopping stems with the mixer's button and the files it makes, and the new front panels and mixer put on a card by the web installer.
 - Not tested by us: the beta of Live 13. One user [wrote on Elektronauts](https://www.elektronauts.com/t/building-for-maschine-community-projects-extensions-ideas/260670/47) in December 2026 that Nightjar "seems to work fine" in it. The post doesn't give the version of Nightjar, the computer or what was tried.

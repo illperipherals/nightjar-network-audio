@@ -159,6 +159,12 @@ press(2) untilTrue("cancelled", function() return b[2].text == "CALL" end) asser
 local before = page.Queue page.Queue = { Open = true, Address = "", Items = { before.Items[1], { Id = "9", Name = "Crowd", By = "37 phones", Tags = "crowd", Seconds = "2", Has = { crowd = true } } }, Call = { Phase = "mix", Id = "9", Left = -9, Joined = 40, Takes = 37, Text = "Clap" } }
 page:followCall() page:refresh() assert(N.Quiet.text == "Mixing the crowd" and b[2].text == "") page.Queue.Call.Phase = "done" page:followCall() page:refresh() assert(N.Title.text == "Crowd" and N.Message.text == "37 phones made this sound" and b[8].text == "LOAD")
 page.Queue, page.Selected = before, nil page:refresh()
+-- crowd chop: the picked sound goes to the phones when the doors are open, and comes back as another sound of the list
+assert(b[4].text == "CHOP") press(4) assert(N.Message.text == "This sound is too short to chop" and page.Queue.Chop == nil)
+page.Queue.Items[1].Seconds = "2.0" page.Queue.Open = false page:pressChop() assert(N.Message.text ~= nil and page.Message == "Press OPEN first, so that people can send") page.Queue.Open = true
+page:pressChop() assert(page.Sharing) page.Sharing = 1 tick() tick() assert(N.Message.text == "This sound can't be chopped" and b[4].text == "CHOP")      -- the server finds it too short as well
+page.Sharing, page.Text = 9, page.Text page.Queue.Chop = { Id = "1", Count = 3, Name = "Four" } page:followChop() page:refresh() assert(N.Message.text == "On the phones: Four" and b[4].text == "END CHOP" and b[4].selected)
+page:pressChop() assert(page.Message == "Chop ended, 3 beats came back") page.Queue.Chop = nil page:refresh() assert(b[4].text == "CHOP" and not b[4].selected)
 -- SAVED has all but the skipped one, newest first, also those that were loaded; LOAD leaves the list as it is
 press(3) untilTrue("saved", function() return N.Name3.visible and N.Name1.text == "Four" end) assert(b[3].selected and b[6].text == "" and N.Name3.text == "One" and not N.Name4.visible)
 assert(N.Chip1.text == "all "..#page.Saved and N.By.text:find("^from Ana, 0%.5 s, %d+%-%d%d%-%d%d$"))
@@ -173,5 +179,15 @@ untilTrue("ended", function() return page.Queue == nil end) assert(N.Quiet.text 
 -- after a restart they are still there, and looking at them doesn't open the doors
 press(3) untilTrue("saved after a restart", function() return N.Name1.visible end) assert(b[1].text == "OPEN" and b[3].selected and page.Selected == "s1" and N.Name3.text == "One")
 press(8) untilTrue("an old one", function() return (N.Message.text or ""):find("^Loaded on") end)
+io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close() untilTrue("ended", function() return page.Queue == nil end)
+-- a loop that Nightjar Receive has kept: opening the page fetches it with the doors closed, and picks it
+press(3) assert(not b[3].selected and b[1].text == "OPEN" and N.Quiet.text == "The doors are closed")
+local function keep(name) local w = assert(io.open(SCRATCH.."/tone.wav", "rb")):read("a") local kept = SCRATCH.."/samples/Kept loops/" os.execute("mkdir -p '"..kept.."'")
+    local info = "INFOINAM"..string.pack("<s4", name.."\0")..(#name % 2 == 0 and "\0" or "")
+    local f = io.open(kept..name..".wav", "wb") f:write(w, "acid", string.pack("<s4", string.pack("<I4I2I2I4I4I2I2f", 0, 60, 0x8000, 0, 4, 4, 4, 98.5)), "LIST", string.pack("<s4", info)) f:close() io.open(kept.."New", "w"):close() end
+page:onShow(false) keep("Bass") page:onShow(true) assert(N.Quiet.text == "Fetching the loop..." and b[1].text == "OPEN")
+untilTrue("the loop", function() return N.Title.text == "Bass" and N.Title.visible end) assert(b[1].text == "OPEN" and N.By.text == "0.5 s, 1 bar, 98.5 BPM" and N.Info1.text == "loop" and b[8].text == "LOAD")
+press(1) untilTrue("open", function() return b[1].text == "CLOSE" end) post("Five", "") untilTrue("five", function() return N.Name2.visible end) assert(N.Title.text == "Bass") page:onWheel(1) assert(N.Title.text == "Five")
+page:onShow(false) keep("Drums") sleep(1) page:onShow(true) assert(N.Title.text == "Drums") tick(3) page:onWheel(-1) assert(N.Title.text == "Five") tick(3) assert(N.Title.text == "Five")
 io.open(SCRATCH.."/state/cmd-99999999999999", "w"):write("quit"):close() untilTrue("ended", function() return page.Queue == nil end)
 print("page: all good")

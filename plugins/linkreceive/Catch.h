@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -14,7 +15,7 @@ namespace linkreceive {
 
 /// Remembers the last seconds of what Receive played. A take makes a loop of the last bars, which goes on from
 /// there on the session's bars; slices of it play from the pads. Everything runs on the audio thread, without
-/// allocations: only the constructor allocates.
+/// allocations: only the constructor allocates. One other thread may fetch the loop, with lent() and giveBack().
 ///
 /// A loop holds the bars up to the moment of the take, so it starts wherever that was, not on a bar line. Where it
 /// plays follows from the beat alone, so it needs no waiting for the next bar.
@@ -33,7 +34,7 @@ public:
         double tempo = 0.0;        // BPM
     };
 
-    enum class Kind { Take, Release, Toggle, Slice, Lift };
+    enum class Kind { Take, Release, Toggle, Slice, Lift, Keep };
     struct Event
     {
         int at = 0;       // frame in the block. Events come in order
@@ -95,7 +96,8 @@ public:
         }
         for (; e < count; ++e)   // none should be left
             act(events[e], frames - 1, frames, bars);
-        keep(frames);
+        copy(frames);
+        lend();
         return sounded || heard;
     }
 
@@ -106,6 +108,20 @@ public:
             release();
         filled_ = 0;
     }
+
+    /// The loop for another thread, once Keep asked for it and it is copied out of the ring. Its frames stay as they
+    /// are until giveBack(): a new loop then plays from the ring, which has room for a third of a second of waiting.
+    struct Lent
+    {
+        const int16_t *samples = nullptr;   // stereo
+        int64_t length = 0, first = 0;      // frames. `first`: where a bar begins, as slice 1 does
+        int bars = 0, number = 0;           // `number`: what keeping() gives while this loop is there
+        double tempo = 0.0, rate = 0.0;
+    };
+    const Lent *lent() const { return lending_.load(std::memory_order_acquire) ? &lent_ : nullptr; }
+    void giveBack() { lending_.store(false, std::memory_order_release); }
+    /// The number of the wish to keep the loop that is there now, or 0. A new Keep has a new number.
+    int keeping() const { return keeping_; }
 
     bool caught() const { return caught_; }
     int bars() const { return caught_ ? loops_[current_].bars : 0; }
@@ -171,6 +187,12 @@ private:
             else
                 take(at, frames, bars);
             break;
+        case Kind::Keep:
+            if (caught_) {
+                keeping_ = ++wishes_;
+                asked_ = true;
+            }
+            break;
         case Kind::Slice:
             if (!caught_) {
                 take(at, frames, bars);   // the first pad catches
@@ -181,8 +203,7 @@ private:
             {
                 // Slice 1 begins on the first bar line in the loop
                 const Loop &loop = loops_[current_];
-                const double line = std::ceil(loop.start / kBeatsPerBar - 1e-6) * kBeatsPerBar - loop.start;
-                const double beats = line + static_cast<double>(held_ * loop.bars * kBeatsPerBar) / kSlices;
+                const double beats = toLine(loop) + static_cast<double>(held_ * loop.bars * kBeatsPerBar) / kSlices;
                 const auto length = static_cast<double>(loop.length);
                 play(Source::Loop, turn(std::round(beats * framesPerBeat(loop)) - kAttack, length), 1.0f / kAttack);
             }
@@ -212,6 +233,7 @@ private:
             loop.copied = 0;
             loop.bars = bars;
             loop.tempo = tempo_;
+            forget();
             // It goes on from where it was, less the part of the delay that isn't whole bars: so it is on the bar
             const double odd = delay_ - std::round(delay_ / kBeatsPerBar) * kBeatsPerBar;
             loop.start = beat_ + at * perFrame_ - odd - bars * kBeatsPerBar;
@@ -235,7 +257,21 @@ private:
     {
         caught_ = false;
         held_ = -1;
+        forget();
         play(Source::Live, 0.0, 1.0f / kFade);
+    }
+
+    /// The loop that was to be kept is gone. What is lent already stays.
+    void forget()
+    {
+        keeping_ = 0;
+        asked_ = false;
+    }
+
+    /// Beats from the loop's first frame to the first bar line in it.
+    static double toLine(const Loop &loop)
+    {
+        return std::ceil(loop.start / kBeatsPerBar - 1e-6) * kBeatsPerBar - loop.start;
     }
 
     double framesPerBeat(const Loop &loop) const
@@ -294,10 +330,11 @@ private:
     }
 
     /// Copies the loop out of the ring, once nothing plays the one before it any more.
-    void keep(int frames)
+    void copy(int frames)
     {
         Loop &loop = loops_[current_];
-        if (!caught_ || loop.copied >= loop.length || used(1 - current_))
+        if (!caught_ || loop.copied >= loop.length || used(1 - current_)
+            || lending_.load(std::memory_order_acquire))
             return;
         const int64_t body = loop.length - kFade;
         for (int64_t left = static_cast<int64_t>(frames) * kCopy; left > 0 && loop.copied < body;) {
@@ -311,6 +348,17 @@ private:
             std::memcpy(&store_[static_cast<size_t>(2 * body)], loop.seam.data(), sizeof loop.seam);
             loop.copied = loop.length;
         }
+    }
+
+    void lend()
+    {
+        const Loop &loop = loops_[current_];
+        if (!asked_ || loop.copied < loop.length || lending_.load(std::memory_order_acquire))
+            return;
+        asked_ = false;
+        lent_ = {store_.data(), loop.length, std::llround(toLine(loop) * framesPerBeat(loop)) % loop.length, loop.bars, keeping_,
+                 loop.tempo, rate_};
+        lending_.store(true, std::memory_order_release);
     }
 
     const int16_t *frame(const Loop &loop, int64_t at) const
@@ -363,6 +411,10 @@ private:
     int current_ = 0;
     bool caught_ = false;
     int held_ = -1, note_ = -1;
+    int keeping_ = 0, wishes_ = 0;
+    bool asked_ = false;   // and not lent yet
+    Lent lent_;            // the other thread's while lending_
+    std::atomic<bool> lending_{false};
     int64_t end_ = 0, filled_ = 0;
     double rate_ = 48000.0, tempo_ = 0.0, perFrame_ = 0.0, delay_ = 0.0;
     double beat_ = 0.0, next_ = 0.0, speed_ = 1.0;

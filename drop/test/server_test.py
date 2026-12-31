@@ -147,6 +147,36 @@ class Running(unittest.TestCase):
         self.assertEqual(len(self.queue()), 2)                  # none of them waits
         self.assertEqual(self.ask("GET", "/api/state")[1]["tags"], [])
 
+    def test_loops(self):
+        """What Nightjar Receive keeps comes into the list with its bars and tempo, also with closed doors"""
+        kept = self.samples / "Kept loops"
+        with tempfile.TemporaryDirectory() as folder:       # written by Receive's own code
+            program = Path(folder, "loop")
+            source = HERE.parents[1] / "plugins/linkreceive/test/loop_test.cpp"
+            subprocess.run(["g++", "-std=c++20", source, "-o", program], check=True)
+            subprocess.run([program, kept], check=True)
+            (kept / "broken.wav").write_bytes(b"RIFF")
+            data = next(kept.glob("Loop *.wav")).read_bytes()
+            self.wait(lambda: any(line[0] == "item" for line in self.queue()))
+            (kept / "Loop 2.wav").write_bytes(data[:data.index(b"acid")])       # one without a word about it
+            (kept / "New").touch()
+            self.wait(lambda: sum(line[0] == "item" for line in self.queue()) == 2)
+        first, second = [line for line in self.queue() if line[0] == "item"]
+        self.assertEqual(first[1:7] + first[8:], ["1", "waiting", "4.0", "Bass é", "Ana's Mac", "loop", "2", "121.50"])
+        self.assertEqual(second[3:7] + second[8:], ["4.0", "Loop", "", "loop", "0", "0.00"])
+        self.assertEqual(Path(first[7]).read_bytes(), data)
+        self.assertEqual([path.name for path in kept.iterdir()], ["broken.wav"])
+        state = self.ask("GET", "/api/state")[1]            # the guests hear nothing of it
+        self.assertEqual((state["open"], state["waiting"], state["tags"]), (False, 0, []))
+        (kept / "Loop 3.wav").write_bytes(data)             # and one from while no server ran
+        self.tell("quit")
+        self.server.wait(5)
+        self.start()
+        self.wait(lambda: any(line[0] == "item" for line in self.queue()))
+        saved = [line.split("\t") for line in (self.state / "saved.tsv").read_text(encoding="utf-8").splitlines()[:-1]]
+        self.assertEqual([line[4:7] + line[8:] for line in saved[:3]],
+                         [["Bass é", "Ana's Mac", "loop", "2", "121.50"], ["Loop", "", "loop", "", ""], ["Bass é", "Ana's Mac", "loop", "2", "121.50"]])
+
     def test_playing(self):
         """A sound that plays reaches those who listen at once, over both kinds of connection, and they hold no place"""
         self.tell("open")
@@ -187,6 +217,35 @@ class Running(unittest.TestCase):
             data += part
         return data
 
+    def test_chop(self):
+        """A sound goes to the phones, and comes back in the order that someone tapped"""
+        self.tell("open")
+        self.ask("POST", "/api/samples?name=Break", wav(2, channels=2))
+        self.tell("share", 1)
+        self.wait(lambda: self.ask("GET", "/api/state")[1]["chop"])
+        self.assertEqual(self.ask("GET", "/api/state")[1]["chop"], {"id": 1, "name": "Break", "seconds": 2.0})
+        status, data, answer = self.ask("GET", "/api/loop/1")
+        self.assertEqual((status, answer.getheader("Content-Type"), drop.read_wav(data)[:3]), (200, "audio/wav", (1, 24000, 16)))
+        turned = ",".join(map(str, range(15, -1, -1)))
+        status, said, _ = self.ask("POST", f"/api/chop?loop=1&order={turned}&from=Maya", "chop")
+        self.assertEqual((status, said["name"], said["tags"], said["seconds"]), (201, "Maya's chop", ["chop"], 2.0))
+        lines = {line[0]: line for line in self.queue()}
+        self.assertEqual((lines["chop"], lines["item"][4:7]), (["chop", "1", "1", "Break"], ["Maya's chop", "Maya", "chop"]))
+        for bad in ("", "1,2", turned + ",0", turned.replace("15", "16"), turned.replace("15", "-1"), ",".join(map(str, range(16)))):
+            self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={bad}", "chop")[0], 422, bad)
+        self.assertEqual(self.ask("POST", f"/api/chop?loop=7&order={turned}", "chop")[0], 409)
+        self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop", {"Origin": "http://elsewhere.example"})[0], 403)
+        self.tell("share", 99)                      # nothing there: the loop stays
+        self.tell("unshare")
+        self.assertIsNone(self.ask("GET", "/api/state")[1]["chop"])
+        self.assertEqual(self.ask("GET", "/api/loop/9")[0], 404)
+        self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 201)     # someone was still at it
+        for _ in range(drop.MAX_WAITING_PER_GUEST - 3):
+            self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 201)
+        self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 429)
+        self.tell("close")
+        self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop")[0], 403)
+
     def test_refusals(self):
         self.tell("open")
         self.assertEqual(self.ask("POST", "/api/samples", b"MP3!" * 20)[0], 415)
@@ -200,7 +259,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 429)
 
     def test_pages(self):
-        for path in ("/", "/cloud", "/app.js", "/live.js", "/kept.js", "/calls.js", "/qr.js", "/style.css", "/bird.png"):
+        for path in ("/", "/cloud", "/app.js", "/live.js", "/kept.js", "/calls.js", "/chop.js", "/qr.js", "/style.css", "/bird.png"):
             status, data, answer = self.ask("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(self.ask("GET", path, headers={"If-None-Match": answer.getheader("ETag")})[0], 304)
@@ -319,6 +378,41 @@ class CrowdCalls(unittest.TestCase):
             queue.command(["call", "x"])                        # nobody joins, or it is called off
             queue.command(["cancel"])
             self.assertEqual((queue.call.phase, len(queue.waiting())), ("none", 1))
+
+
+class Chopping(unittest.TestCase):
+    def make(self, frames, channels=2, bits=16, rate=48000):
+        """A loop whose every slice has a level of its own"""
+        width = bits // 8
+        pcm = b"".join(((1000 + 100 * (at * 16 // frames)) << (bits - 16)).to_bytes(width, "little") * channels for at in range(frames))
+        with tempfile.NamedTemporaryFile(suffix=".wav") as file:
+            file.write(drop.make_wav(channels, rate, bits, pcm))
+            file.flush()
+            return drop.Loop(1, {"path": file.name, "name": "x"})
+
+    def test_cut(self):
+        order = [3, 4, 5, 5, 0, 15, 0, 1, 2, 9, 9, 9, 12, 13, 14, 2]
+        for frames, channels, bits, rate in ((96000, 2, 16, 48000), (96007, 2, 24, 48000), (50001, 1, 16, 44100)):
+            loop = self.make(frames, channels, bits, rate)
+            made = drop.read_wav(loop.chop(order))
+            data = array.array("h", made[3])
+            self.assertEqual((made[0], made[1], made[2], len(data)), (channels, rate, 16, frames * channels))      # exactly as long
+            middle = [data[int((at + 0.5) * frames / 16) * channels] for at in range(16)]
+            self.assertEqual(middle, [1000 + 100 * piece for piece in order])
+            edge = lambda at: round(frames * at / 16) * channels
+            self.assertEqual((data[edge(1) + 2 * channels], data[edge(3)], data[edge(3) - 1]), (1400, 0, 0))        # neighbours stay as they are
+            light = drop.read_wav(loop.light)
+            self.assertEqual(light[0], 1)
+            self.assertAlmostEqual(light[4], frames / rate, delta=0.001)
+
+    def test_short(self):
+        with self.assertRaises(drop.Refused):
+            self.make(20000)
+
+    def test_a_long_loop_is_quick(self):
+        start = time.monotonic()
+        self.make(48000 * 21).chop([1] * 16)
+        self.assertLess(time.monotonic() - start, 10)
 
 
 class Loading(unittest.TestCase):
