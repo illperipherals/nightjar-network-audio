@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+/* Bold solid colours: no gradients, no soft glows. What lights up gets a solid ring */
 :root {
   --night: #0f0f20; --dusk: #1b1838; --raised: #252148; --line: #3d3768;
-  --text: #ece9f7; --soft: #b7b1d6; --sun: #ffb84d; --rose: #ff7f8f; --blue: #5cc8f5; --good: #86e29b;
+  --text: #ece9f7; --soft: #b7b1d6; --sun: #ffb84d; --rose: #ff7f8f; --blue: #5cc8f5; --good: #86e29b; --sky: #24144d; --ring: #5e2350;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -28,10 +29,10 @@ h2 { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 18px 0 10px; }
 h1:focus, h2:focus { outline: 0; }
 .away { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
-/* The sun of the logo is the button to record. Its stripes are gaps, so the black shows through */
-.sun { position: relative; display: grid; place-items: center; width: min(66vw, 36vh, 270px); aspect-ratio: 1; border-radius: 50%; cursor: pointer;
+/* The sun of the logo is the button to record. Its stripes are gaps, so the black shows through: the mask only cuts, with hard edges */
+.sun { position: relative; display: grid; place-items: center; width: min(66vw, 36vh, 270px); aspect-ratio: 1; border-radius: 50%; cursor: pointer; margin: 10px 0;
   animation: breathe 3.2s ease-in-out infinite; }
-.sun::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(#ffc24d 20%, #ff9160 55%, #ff5f8a);
+.sun::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--sun);
   mask: linear-gradient(#000 0 62%, #0000 0 64%, #000 0 71%, #0000 0 74%, #000 0 80%, #0000 0 84%, #000 0 89%, #0000 0 94%, #000 0);
   -webkit-mask: linear-gradient(#000 0 62%, #0000 0 64%, #000 0 71%, #0000 0 74%, #000 0 80%, #0000 0 84%, #000 0 89%, #0000 0 94%, #000 0); }
 button.sun, button.sun:active { background: none; border: 0; padding: 0; }
@@ -39,13 +40,13 @@ button.sun, button.sun:active { background: none; border: 0; padding: 0; }
 /* It sits in front of the sun as in the logo, as black as the night around it */
 .sun svg { position: absolute; right: 17%; bottom: 0; height: 58%; fill: var(--night); }
 .sun:active { transform: scale(.95); }
-/* While it records, the glow follows how loud it is: --level goes from 0 to 1 */
-.recording .sun { animation: none; box-shadow: 0 0 calc(20px + 90px * var(--level, 0)) calc(50px * var(--level, 0)) rgb(255 90 120 / .75); }
+/* While it records, the ring follows how loud it is: --level goes from 0 to 1 */
+.recording .sun { animation: none; box-shadow: 0 0 0 calc(4px + 18px * var(--level, 0)) var(--rose); }
 .recording #hint { color: var(--text); font-size: 26px; font-weight: 800; }
 .recording #start :is(.wide, .small) { visibility: hidden; }
 #trust ul { list-style: none; margin: 8px 0; padding: 0; text-align: left; width: 100%; }
 #trust li { background: var(--dusk); border-radius: 16px; padding: 14px 18px; margin-bottom: 10px; }
-@keyframes breathe { 50% { box-shadow: 0 0 60px 6px rgb(255 112 120 / .5); } }
+@keyframes breathe { 50% { box-shadow: 0 0 0 10px var(--ring); } }
 .closed #start .sun { filter: grayscale(.7) brightness(.55); animation: none; }
 
 .away:focus-visible + label, :focus-visible { outline: 4px solid var(--blue); outline-offset: 3px; }
@@ -68,14 +69,14 @@ details input { margin-bottom: 14px; }
 .guest .cloud { gap: 10px; justify-content: flex-start; }
 
 /* Send stays under the thumb, whatever the page above it does */
-.bar { position: sticky; bottom: 0; z-index: 1; padding: 24px 0 max(16px, env(safe-area-inset-bottom)); background: linear-gradient(#0000, #000 20px); }
+.bar { position: sticky; bottom: 0; z-index: 1; padding: 14px 0 max(16px, env(safe-area-inset-bottom)); background: #000; }
 .bar:not(:has(> :not([hidden]))) { padding: 0; background: none; }
 .message { font-weight: 700; background: var(--raised); border-radius: 16px; padding: 14px 18px; margin: 0 0 10px; overflow-wrap: anywhere; }
 .message.bad { background: #5a1a2a; }
 .main { position: relative; overflow: hidden; display: block; width: 100%; min-height: 84px; font-size: 30px; font-weight: 800; border: 0; border-radius: 22px;
-  color: #1a0d05; background: linear-gradient(100deg, #ffc24d, #ff9160 60%, #ff7f8f); }
+  color: #1a0d05; background: var(--sun); }
 .main span { position: relative; }
-.main:active { background: #ffb84d; }
+.main:active { background: #ffd38c; }
 .main:disabled { background: var(--raised); color: #c9c3e6; cursor: default; }
 /* How much has arrived, from 0 to 1 */
 .main.busy::before { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--sent, 0)); background: #a8475f; transition: transform .2s; }
@@ -85,24 +86,24 @@ details input { margin-bottom: 14px; }
 #sent .sun { width: min(46vw, 26vh, 200px); cursor: default; animation: rise .7s cubic-bezier(.2, .8, .3, 1), breathe 3.2s .7s ease-in-out infinite; }
 @keyframes rise { from { transform: translateY(60%); opacity: 0; } }
 
-/* A tag's weight goes from 0 to 1: its size, and its colour from the night's blue over purple to the sunset */
+/* A tag's weight goes from 0 to 1: its size, and its colour from the night's blue over purple to the sun's */
 .cloud > :not(p) { font-weight: 600; line-height: 1.25; border: 0; background: none; padding: 5px 3px; border-radius: 6px; overflow-wrap: anywhere;
   font-size: calc(17px + 23px * var(--weight, 0)); color: color-mix(in oklch longer hue, var(--sun) calc(100% * var(--weight, 0)), var(--blue));
   transition: font-size .6s, color .6s; }
 .cloud > [aria-pressed=true] { background: var(--sun); color: #21130a; padding: 5px 10px; transition: none; }
-.big { height: 100vh; display: flex; flex-direction: column; background: linear-gradient(#0f0f20 35%, #3b1c4d 80%, #96405f); }
+.big { height: 100vh; display: flex; flex-direction: column; background: var(--sky); }
 .big .cloud { flex: 1; align-content: center; gap: 1vh 3vw; padding: 4vh 5vw; overflow: hidden; }
 .big .cloud > :not(p) { font-size: calc(3.4vmin + 11vmin * var(--weight, 0)); }
 .big .cloud p { font-size: 5vmin; }
-.big footer { display: flex; justify-content: center; align-items: baseline; gap: 1.2vw; padding: 2.5vh; font-size: 4vmin; background: rgb(10 10 24 / .6); }
+.big footer { display: flex; justify-content: center; align-items: baseline; gap: 1.2vw; padding: 2.5vh; font-size: 4vmin; background: var(--night); }
 .big .doors { color: var(--text); }
 .big strong { color: var(--sun); }
 /* A tag whose sound plays. It lights up fast and goes out slowly */
-.big .cloud > .playing { color: #21130a; background: var(--sun); box-shadow: 0 0 5vmin var(--rose); transition: font-size .6s; }
-/* The phone whose sound plays: the whole screen is the sunset */
+.big .cloud > .playing { color: #21130a; background: var(--sun); box-shadow: 0 0 0 1vmin var(--rose); transition: font-size .6s; }
+/* The phone whose sound plays: the whole screen is the sun */
 .mine { margin: 0; font-weight: 700; color: var(--sun); text-align: center; overflow-wrap: anywhere; }
 .you { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  padding: 24px; text-align: center; color: #1a0d05; background: linear-gradient(#ffd27a, #ff9160 55%, #ff5f8a); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+  padding: 24px; text-align: center; color: #1a0d05; background: var(--sun); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
 .you.playing { opacity: 1; visibility: visible; transition: opacity .08s; }
 .you svg { height: 34vh; fill: #1a0d05; }
 .you strong { font-size: min(17vw, 84px); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
@@ -113,14 +114,14 @@ details input { margin-bottom: 14px; }
 .kept strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .kept span { grid-column: 1 / -1; color: var(--soft); font-size: 16px; margin-top: -6px; }
 .kept button { padding: 8px 4px; min-height: 52px; }
-/* A crowd call covers the page, and at the moment itself everything is the sunset */
+/* A crowd call covers the page, and at the moment itself everything is the sun */
 .call { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .guest .call { position: fixed; inset: 0; z-index: 2; padding: 24px 24px max(20px, env(safe-area-inset-bottom)); background: #000; }
 .call h1, .call p { margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
 .guest .call h1 { font-size: 44px; }
 .call strong { font-size: min(44vw, 34vh); font-weight: 800; line-height: 1.1; color: var(--sun); font-variant-numeric: tabular-nums; min-height: 1.1em; }
 .guest .call p { min-height: 3em; font-size: 22px; }
-.now .call { background: linear-gradient(#ffd27a, #ff9160 55%, #ff5f8a); color: #1a0d05; }
+.now .call { background: var(--sun); color: #1a0d05; }
 .now .call strong { color: #1a0d05; font-size: min(27vw, 34vh); }
 .big .call { flex: 1; padding: 2vh 5vw; }
 .big .call p { font-size: 11vmin; font-weight: 800; line-height: 1.1; }

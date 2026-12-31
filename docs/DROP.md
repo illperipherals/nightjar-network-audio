@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.9.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.9.1.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -64,7 +64,7 @@ Every sound is saved on the card as it arrives, with its name, sender and tags. 
 
 The address is at the bottom of the page, such as `maschine-plus.local:3030`. Type `http://` in front of it. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router and make a QR code of that one: `http://192.168.8.50:3030`, for example.
 
-![The page on a phone: a big sun to record, the recording with a glow, the sound with tags to tap, "Sent!" with the hint to keep the page open, and the note about the phone's warning](images/drop-guest.png)
+![The page on a phone: a big sun to record, the recording with a ring, the sound with tags to tap, "Sent!" with the hint to keep the page open, and the note about the phone's warning](images/drop-guest.png)
 
 The page is made for a dark, loud room: black, with big buttons, and everything that happens can be seen. People tap the sun to record with the microphone, or pick a sound file. Then they tap up to five tags and send. A name is optional. The phone trims both ends, brings the loudest point to -1 dB (by 18 dB at most) and keeps the first 30 seconds. It measures how loud the room is and trims to what stands out from it, so it also works where it is never silent. It says so under the waveform. Sounds sent from a program stay as they are. The **tag cloud** shows what others used and updates itself every few seconds.
 
@@ -72,7 +72,7 @@ The page is made for a dark, loud room: black, with big buttons, and everything 
 
 Each recording also stays on the phone that made it, by itself, even if it was never sent. **My sounds** on the first page has them: send one again, save it as a file, or delete it. After sending, **Save it to my phone** makes a file right away.
 
-![The first page with "My sounds (2)", "Sent!" with "Save it to my phone", and the list with Use, Save and Delete](images/drop-kept.png)
+![The first page with "My sounds (1)", "Sent!" with "Save it to my phone", and the list with Use, Save and Delete](images/drop-kept.png)
 
 - The phone's browser keeps the last 30, for this address only. It may clear them after some days, and the page can only be reached at the show. So people should save as a file what they want to keep.
 - A private window forgets them when it is closed. The recordings that a phone makes in a crowd call are not kept.
@@ -108,10 +108,10 @@ You ask, everyone does it at the same moment, and all phones together make one b
 
 When a sound plays, the phone that sent it lights up, and its tags light up on the big screen.
 
-![A phone that says the sound is on a pad, the same phone lit up with "That's you!", and the big screen with the tags clap and shout lit](images/drop-you.png)
+![A phone that says the sound is on a pad, the same phone lit up with "That's you!", and the big screen with the tag voice lit](images/drop-you.png)
 
 - **It listens to the pad's output**, on every page of the Maschine+ and in every group. So it should work for pads, patterns and scenes alike. A sound that is muted or very quiet lights nothing.
-- **It is one calm glow** of about 1.6 seconds, never a strobe, however fast you play.
+- **It lights up calmly, once,** for about 1.6 seconds, never a strobe, however fast you play.
 - **The page has to be open on the phone.** Over HTTPS the page also keeps the screen on, for 20 minutes after the last sound that was sent or played. Over plain HTTP the phone locks as always. A phone that was locked shows afterwards that its sound is in the show.
 - **It stops** when you load another sample on the pad, move the pad to another place, or open another project.
 - **No names go out.** Everyone's page hears only the number and the tags of a sound that plays.

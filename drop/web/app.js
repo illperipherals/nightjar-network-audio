@@ -67,9 +67,7 @@ function stop() {
 function drawWave(played = 1) {
   const canvas = at("wave"), pen = canvas.getContext("2d"), data = sound.channels[0], middle = canvas.height / 2;
   pen.clearRect(0, 0, canvas.width, canvas.height);
-  const sky = pen.createLinearGradient(0, 0, 0, canvas.height);
-  for (const [place, color] of [[0, "#ffc24d"], [0.5, "#ff9160"], [1, "#ff5f8a"]]) sky.addColorStop(place, color);
-  pen.fillStyle = sky;
+  pen.fillStyle = "#ffb84d";
   for (let x = 0; x < canvas.width; x += 12) {
     const from = Math.floor(x / canvas.width * data.length), to = Math.max(from + 1, Math.floor((x + 12) / canvas.width * data.length));
     let peak = 0;

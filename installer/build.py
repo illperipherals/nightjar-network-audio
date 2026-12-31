@@ -51,12 +51,13 @@ for name in ("core.js", "folder.js", "style.css", "app.js", "index.html"):      
         text = re.sub(rf'"((?:\./)?{re.escape(other)})"', rf'"\1?{digest}"', text)
     (out / name).write_text(text, encoding="utf-8")
     asked[name] = hashlib.sha256(text.encode()).hexdigest()[:12]
-for name, path in {"nightjar-logo.png": "panel/nightjar-logo.png", "mixer.png": "docs/images/mixer.png",
+for name, path in {"mixer.png": "docs/images/mixer.png",
                    "panel.png": "docs/images/send-panel.png", "plugin.png": "docs/images/send-plugin-page.png"}.items():
     (out / "images").mkdir(exist_ok=True)
     shutil.copy(source / path, out / "images" / name)
 shutil.copy(here.parent / "docs/images/drop-page.png", out / "images/drop.png")
 shutil.copy(here.parent / "drop/web/bird.png", out / "images/bird.png")
+shutil.copy(here.parent / "panel/nightjar-logo-flat.png", out / "images/nightjar-logo.png")
 (out / "data").mkdir()
 (out / "licences").mkdir()
 
