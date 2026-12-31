@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Nightjar Receive: an instrument that plays one Link Audio channel from the network.
 // It never changes the session's tempo or transport. Based on the structure of NI's Zacken example.
+#include "AutoDelay.h"
 #include "LinkReceiver.h"
 #include "../linkshared/Card.h"
 #include "../linkshared/Readouts.h"
@@ -72,8 +73,10 @@ constexpr std::array<const char *, 6> kKeepStates = {"--", "Saving", "Saved", "N
 constexpr int kMostSeconds = 30;   // more than Memory ever holds: 24 s at 44.1 kHz
 constexpr int kFirstPad = 60;      // the note of slice 1
 constexpr int kReserveStep = 10;   // ms
+constexpr int kAutoStep = linkshared::DelayAdvisor::kMax / linkshared::DelayAdvisor::kStep + 1;   // Suggested Delay says "Auto"
 constexpr int kLeftOutStep = 10, kMostLeftOut = 5000;   // ms
 constexpr uint32_t kNameMagic = lab::vst::stateMagic('N', 'A', 'M', 'E');
+constexpr uint32_t kAutoMagic = lab::vst::stateMagic('A', 'U', 'T', 'O');
 constexpr uint32_t kMaxName = 256;
 
 int stepOf(double value, int steps) { return std::min(steps, static_cast<int>(value * (steps + 1))); }
@@ -107,6 +110,13 @@ struct Switch
             quiet = static_cast<int>(rate / 2);
         shown = truth;
         return untold = true;
+    }
+    /// It stands as a project was saved: nobody turned it.
+    void adopt(bool wanted)
+    {
+        shown = wanted;
+        untold = false;
+        quiet = 0;
     }
     void tell(IParameterChanges *changes)   // a host may leave the list out of a block
     {
@@ -183,28 +193,34 @@ public:
     {
         const tresult result = ParamEffect::setParamNormalized(id, value);
         handOver(kDelay, takenDelay_);
-        for (Switch *s : {&catch_, &keep_})
+        for (Switch *s : {&enable_, &catch_, &keep_})
             handOver(s->id, s->taken);
         return result;
     }
 
-    // The state is the common one, then the name of the chosen channel. A reader of the common
-    // part alone stops before the name, and a state without it only lacks the name.
+    // The state is the common one, then the name of the chosen channel, then whether Delay sets itself. A reader of
+    // the common part alone stops before the name, and a state without the rest only lacks that: up to 0.9.0 the
+    // Delay was the user's own.
     tresult PLUGIN_API getState(IBStream *stream) override
     {
         if (const tresult result = ParamEffect::getState(stream); result != kResultOk)
             return result;
         const ChannelName name = receiver_.pinned();
         return writeInt(stream, kNameMagic) && writeText(stream, name.peer) && writeText(stream, name.channel)
+                       && writeInt(stream, kAutoMagic) && writeInt(stream, auto_.load() ? 1 : 0)
                    ? kResultOk
                    : kResultFalse;
     }
 
     tresult PLUGIN_API setState(IBStream *stream) override
     {
-        takenDelay_.store(kNone);   // the state brings a Delay of its own
-        if (const tresult result = ParamEffect::setState(stream); result != kResultOk)
+        takenDelay_.store(kNone);   // the state brings a Delay of its own, and Enable
+        enable_.taken.store(kNone);
+        const bool automatic = auto_.exchange(false);   // or it could change the Delay that comes
+        if (const tresult result = ParamEffect::setState(stream); result != kResultOk) {
+            auto_.store(automatic);
             return result;
+        }
         for (Switch *s : {&catch_, &keep_}) {   // the audio of a loop isn't saved
             s->taken.store(kNone);
             setNormalized(s->id, 0.0);
@@ -215,12 +231,17 @@ public:
         if (!readInt(stream, magic) || magic != kNameMagic || !readText(stream, name.peer)
             || !readText(stream, name.channel))
             name = {};
+        uint32_t itself = 0;
+        auto_.store(readInt(stream, magic) && magic == kAutoMagic && readInt(stream, itself) && itself == 1);
         const int slot = stepOf(normalized(kChannel), steps(kChannel));
         receiver_.setSlot(slot);   // first, or the worker could drop the name with the old slot
         receiver_.pin(slot, name);
         for (auto *readout : {&status_, &suggested_, &signal_, &devices_, &tempo_, &lost_, &gaps_, &reserve_, &rate_, &leftOut_,
                               &memory_, &loop_, &kept_})
             readout->resend();   // the state put back what they showed when it was saved
+        for (ParamID id : {kEnable, kDelay})   // the audio thread may have changed them meanwhile
+            setNormalized(id, getParamNormalized(id));
+        loaded_.store(true);
         return kResultOk;
     }
 
@@ -247,6 +268,8 @@ public:
     {
         if (state)
             receiver_.start();
+        else
+            autoDelay_.leave();
         return ParamEffect::setActive(state);
     }
 
@@ -263,21 +286,13 @@ public:
         applyParameterChanges(data.inputParameterChanges);
         if (const double taken = takenDelay_.load(); taken != kNone && std::fabs(normalized(kDelay) - taken) > 1e-4)
             takenDelay_.store(kNone);   // the user has turned Delay since
-        receiver_.setSlot(stepOf(normalized(kChannel), steps(kChannel)));
+        updateEnable(data);
+        receiver_.setSlot(slot_);
         receiver_.setEnabled(normalized(kEnable) >= 0.5);
         if (const ProcessContext *c = data.processContext; c && (c->state & ProcessContext::kTempoValid))
             receiver_.setHostTempo(c->tempo);
         status_.send(static_cast<int>(receiver_.status()), data.inputParameterChanges, data.outputParameterChanges);
-        const int advice = receiver_.suggestedDelay();
-        if (suggested_.send(advice / linkshared::DelayAdvisor::kStep, data.inputParameterChanges,
-                            data.outputParameterChanges)
-            && advice > 0) {   // turning the suggestion takes it
-            const double value = lab::vst::toNormalized(kParams[kDelay], advice);
-            setNormalized(kDelay, value);
-            if (data.outputParameterChanges)
-                linkshared::Readout::tell(data.outputParameterChanges, kDelay, value);
-            takenDelay_.store(value);
-        }
+        updateDelay(data);
         devices_.send(receiver_.peers(), data.inputParameterChanges, data.outputParameterChanges);
         tempo_.send(linkshared::tempoStep(receiver_.sessionTempo()), data.inputParameterChanges, data.outputParameterChanges);
         lost_.send(receiver_.lost(), data.inputParameterChanges, data.outputParameterChanges);
@@ -314,6 +329,70 @@ public:
     REFCOUNT_METHODS(ParamEffect)
 
 private:
+    static bool changed(const ProcessData &data, ParamID id)
+    {
+        for (int32 i = 0, n = data.inputParameterChanges ? data.inputParameterChanges->getParameterCount() : 0; i < n; ++i)
+            if (auto *queue = data.inputParameterChanges->getParameterData(i); queue && queue->getParameterId() == id)
+                return true;
+        return false;
+    }
+
+    // Audio thread. Choosing a channel switches Receive on. A project that brings another channel doesn't, nor a host
+    // that sends the channel first of all, or again.
+    void updateEnable(ProcessData &data)
+    {
+        const bool wanted = normalized(kEnable) >= 0.5;
+        const int slot = stepOf(normalized(kChannel), steps(kChannel));
+        const bool loaded = loaded_.exchange(false);
+        if (loaded) {
+            enable_.adopt(wanted);
+            autoDelay_.leave();
+            delay_ = kNone;
+        }
+        enable_.turned(wanted, data.numSamples);
+        const bool chosen = !loaded && slot_ >= 0 && slot != slot_ && changed(data, kChannel) && !changed(data, kEnable);
+        slot_ = slot;
+        const bool on = enable_.shown || chosen;
+        if (enable_.settle(on, wanted, processSetup.sampleRate))
+            setNormalized(kEnable, on ? 1.0 : 0.0);
+        enable_.tell(data.outputParameterChanges);
+    }
+
+    // Audio thread. Delay sets itself until the user turns it, and again once they turn the suggestion.
+    void updateDelay(ProcessData &data)
+    {
+        const double now = normalized(kDelay);
+        if (delay_ != kNone && std::fabs(now - delay_) > 1e-4 && quietDelay_ <= 0 && changed(data, kDelay))
+            auto_.store(false);
+        quietDelay_ = std::max(0, quietDelay_ - data.numSamples);   // what a host sends back late is no turn
+
+        const bool on = normalized(kEnable) >= 0.5;
+        const int advice = receiver_.suggestedDelay();
+        const int shown = on && auto_.load() ? kAutoStep : advice / linkshared::DelayAdvisor::kStep;
+        const bool asked = suggested_.send(shown, data.inputParameterChanges, data.outputParameterChanges);
+        int to = 0;
+        if (on && asked && advice > 0) {
+            auto_.store(true);
+            to = autoDelay_.take(advice);
+        } else if (on && auto_.load()) {
+            to = autoDelay_.update(data.numSamples / processSetup.sampleRate, advice, plain(kDelay),
+                                   receiver_.status() == Status::Gaps);
+        } else {
+            autoDelay_.leave();
+        }
+        if (to > 0) {
+            const double value = lab::vst::toNormalized(kParams[kDelay], to);
+            setNormalized(kDelay, value);
+            untoldDelay_ = true;
+            quietDelay_ = static_cast<int>(processSetup.sampleRate / 2);
+            takenDelay_.store(value);
+        }
+        delay_ = normalized(kDelay);
+        if (untoldDelay_ && data.outputParameterChanges   // a host may leave the list out of a block
+            && linkshared::Readout::tell(data.outputParameterChanges, kDelay, delay_))
+            untoldDelay_ = false;
+    }
+
     // Maschine shows a value that comes out of process(), but its knob goes on from the one it had. Only
     // an edit moves the knob too, and that is for the UI thread.
     void handOver(ParamID id, std::atomic<double> &taken)
@@ -385,7 +464,7 @@ private:
         case kChannel: return LinkReceiver::kSlots;
         case kAlign: return 2;
         case kStatus: return static_cast<int>(kStatuses.size()) - 1;
-        case kSuggested: return linkshared::DelayAdvisor::kMax / linkshared::DelayAdvisor::kStep;
+        case kSuggested: return kAutoStep;
         case kSignal: return static_cast<int>(kSignals.size()) - 1;
         case kDevices: return linkshared::kMostDevices;
         case kTempo: return linkshared::kTempoSteps;
@@ -412,7 +491,7 @@ private:
         if (id == kStatus)
             return kStatuses[static_cast<size_t>(step)];
         if (id == kSuggested)
-            return step == 0 ? "--" : std::to_string(step * linkshared::DelayAdvisor::kStep) + " ms";
+            return step == 0 ? "--" : step == kAutoStep ? "Auto" : std::to_string(step * linkshared::DelayAdvisor::kStep) + " ms";
         if (id == kDevices)
             return std::to_string(step);
         if (id == kTempo)
@@ -479,9 +558,17 @@ private:
         rate_{kRate, steps(kRate)}, leftOut_{kLeftOut, steps(kLeftOut)}, memory_{kMemory, steps(kMemory)}, loop_{kLoop, steps(kLoop)},
         kept_{kKept, steps(kKept)};
     float gain_ = 1.0f;
-    Switch catch_{kCatch}, keep_{kKeep};
+    Switch enable_{kEnable}, catch_{kCatch}, keep_{kKeep};
+    int slot_ = -1;                       // the channel of the last block
+    std::atomic<bool> loaded_{false};     // a state came
+    static inline SharedDelay shared_;    // by all Receives of this host
+    AutoDelay autoDelay_{shared_};
+    std::atomic<bool> auto_{true};        // Delay sets itself
+    int quietDelay_ = 0;                  // for how many frames echoes of its own changes may still come
+    bool untoldDelay_ = false;            // the host doesn't know it yet
     static constexpr double kNone = Switch::kNone;
-    std::atomic<double> takenDelay_{kNone};   // from Suggested Delay, until the host's knob has it
+    double delay_ = kNone;                // as the last block left it
+    std::atomic<double> takenDelay_{kNone};   // not turned by the user, until the host's knob has it
 };
 
 } // namespace linkreceive
