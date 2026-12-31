@@ -92,12 +92,19 @@ details input { margin-bottom: 14px; }
   transition: font-size .6s, color .6s; }
 .cloud > [aria-pressed=true] { background: var(--sun); color: #21130a; padding: 5px 10px; transition: none; }
 .big { height: 100vh; display: flex; flex-direction: column; background: var(--sky); }
+.big main { flex: 1; min-height: 0; display: flex; align-items: center; }
+.big .cloud, .big .call { align-self: stretch; min-width: 0; }
 .big .cloud { flex: 1; align-content: center; gap: 1vh 3vw; padding: 4vh 5vw; overflow: hidden; }
 .big .cloud > :not(p) { font-size: calc(3.4vmin + 11vmin * var(--weight, 0)); }
 .big .cloud p { font-size: 5vmin; }
 .big footer { display: flex; justify-content: center; align-items: baseline; gap: 1.2vw; padding: 2.5vh; font-size: 4vmin; background: var(--night); }
 .big .doors { color: var(--text); }
 .big strong { color: var(--sun); }
+/* White around the code is part of it: readers need the edge. Its size is what counts from the back of the room */
+.scan { flex: none; display: flex; flex-direction: column; align-items: center; margin-right: 4vw; background: #fff; color: #0f0f20; border-radius: 1.5vmin; padding-bottom: 2vmin;
+  font-size: 4.5vmin; font-weight: 800; line-height: 1; }
+.scan svg { display: block; width: 44vmin; height: 44vmin; }
+@media (max-aspect-ratio: 1) { .big main { flex-direction: column; } .scan { margin: 0 0 3vh; } }
 /* A tag whose sound plays. It lights up fast and goes out slowly */
 .big .cloud > .playing { color: #21130a; background: var(--sun); box-shadow: 0 0 0 1vmin var(--rose); transition: font-size .6s; }
 /* The phone whose sound plays: the whole screen is the sun */
@@ -127,6 +134,9 @@ details input { margin-bottom: 14px; }
 .big .call p { font-size: 11vmin; font-weight: 800; line-height: 1.1; }
 .big .call strong { font-size: 42vmin; line-height: 1; min-height: 1em; }
 .big .call span { font-size: 5vmin; min-height: 1.5em; }
+/* A long call and the countdown need less room next to the code */
+.big .call:has(+ .scan:not([hidden])) p { font-size: 8vmin; }
+.big .call:has(+ .scan:not([hidden])) strong { font-size: 30vmin; }
 /* On the phones the tags are buttons, big enough for a thumb */
 .guest .cloud > button { min-height: 54px; padding: 6px 17px; border: 2px solid; border-radius: 99px; font-weight: 700;
   font-size: calc(19px + 13px * var(--weight, 0)); }

@@ -34,12 +34,13 @@ Version 0.8.1, December 2026. It has the plug-ins of 0.7.0 and the script for Li
 
 ## Nightjar Drop, on a computer
 
-`drop/test/run.sh`, version 0.10.0, 31 December 2026, on Linux. It runs with every pull request.
+`drop/test/run.sh`, version 0.11.0, 31 December 2026, on Linux. It runs with every pull request.
 
 | Test | Result |
 |---|---|
 | The server: good and bad WAV files, limits, tags, hidden tags, HTTP and HTTPS at one port, certificates | Pass |
 | The phone page's audio code: trimming in quiet and loud rooms, level, length | Pass |
+| The QR code on the big screen, read back by two QR readers on the computer, for addresses of every length up to 106 characters | Pass. Not yet tried with a phone |
 | The page for the Maschine+ against the real server, with an imitation of Maschine: list, knobs, tags, pads, LOAD, SKIP, SAVED also after a restart, writing, changing and deleting calls | Pass |
 
 ## On the Maschine+
