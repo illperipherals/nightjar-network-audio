@@ -1,4 +1,4 @@
-"""Draws preview.png from the real page and stylesheet: python3 preview.py. The font and the row of buttons are stand-ins."""
+"""Draws preview.png and the guide's mixer-live.png from the real page and stylesheet: python3 preview.py. The font and the row of buttons are stand-ins."""
 import re, subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -36,3 +36,6 @@ def draw(which):
 s=Image.new("RGB",(960,3*272+2*14),(0,0,0))
 for n,k in enumerate(("full","few","none")): s.paste(draw(k).convert("RGB"),(0,n*286))
 s.save(here/"preview.png")
+both=Image.new("RGB",(960,2*272+14),(0,0,0))
+for n,k in enumerate(("full","caught")): both.paste(draw(k).convert("RGB"),(0,n*286))
+both.save(here.parents[1]/"docs/images/mixer-live.png")

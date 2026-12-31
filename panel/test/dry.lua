@@ -27,7 +27,12 @@ function PANEL_BUTTONS(p,tick,setName)
   -- KEEP only while a loop plays, and only with a Receive that has it
   turns={}; catch.text="On"; tick(); assert(not b[6].visible); press(6); keep,kept={v=0,text="Off"},{v=0,text="--"}; tick(); assert(b[6].text=="KEEP" and b[6].visible and not b[6].selected); press(6); assert(turns[1]=="K200")
   keep.text,kept.text="On","Saving"; tick(); assert(b[6].text=="SAVING" and not b[6].selected); press(6); kept.text="Saved"; tick(); assert(b[6].text=="KEPT" and b[6].selected); press(6); assert(#turns==1)
-  keep.text,kept.text="Off","Card full"; tick(); assert(b[6].text=="KEEP" and not b[6].selected); press(6); assert(#turns==2); catch.text="Off"; tick(); assert(not b[6].visible); press(6); assert(#turns==2); turns={1,2,3,4,5}
+  keep.text,kept.text="Off","Card full"; tick(); assert(b[6].text=="KEEP" and not b[6].selected); press(6); assert(table.concat(turns," ")=="K200 K-200 K200"); catch.text="Off"; tick(); assert(not b[6].visible); press(6); assert(#turns==3); turns={1,2,3,4,5}
+  -- CATCH keeps its loop by itself: again when Receive did not take it yet, not once it is saved or the card refused, not after a second press
+  local function many() for _=1,80 do tick() end end; local function count(k) local n=0 for _,x in ipairs(turns) do if x==k then n=n+1 end end return n end
+  turns={}; catch.v,keep.v,keep.text,kept.text=0,0,"Off","--"; press(8); assert(turns[1]=="C200" and #turns==1); catch.text="On"; many(); assert(count("K200")>=3 and count("K200")<=5 and turns[3]=="K-200",table.concat(turns," ")); local n=#turns; many(); assert(#turns==n)
+  turns={}; catch.v,catch.text=1,"Off"; press(8); assert(table.concat(turns," ")=="C-200 C200"); catch.text,keep.text,kept.text="On","On","Saved"; many(); assert(#turns==2); press(8); keep.text,kept.text="Off","--"; many(); assert(#turns==3)
+  catch.text="Off"; press(8); catch.text,kept.text="On","No card"; n=#turns; many(); assert(#turns==n); catch.text="Off"; turns={1,2,3,4,5}
   setName("Nightjar Send"); tick(); assert(not b[6].visible and not b[7].visible and not b[8].visible); press(7); press(8); assert(#turns==5 and not p.Failed); p:onShow(false)
 end
 dofile(arg[1]); NightjarPanelPage.PageID=9

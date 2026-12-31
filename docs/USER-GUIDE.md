@@ -13,7 +13,7 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 **New in 0.8.1:** the front panels and the network mixer have bold solid colours. Nothing works differently, and the pictures from the Maschine+ in this guide still show the old look.
 
-**New in 0.8.0:** [tracks in Live with one button](#tracks-in-live-with-one-button), [more buttons in the network mixer](#more-buttons-with-shift), [two buttons for Receive](#the-front-panel) on its panel, and a [web installer](https://illperipherals.github.io/nightjar-network-audio/). The plug-ins are those of 0.7.0, unchanged. Update the mixer, the front panels and the script for Live.
+**New in 0.8.0:** [tracks in Live with one button](#tracks-in-live-with-one-button), [more buttons in the network mixer](#the-buttons), [two buttons for Receive](#the-front-panel) on its panel, and a [web installer](https://illperipherals.github.io/nightjar-network-audio/). The plug-ins are those of 0.7.0, unchanged. Update the mixer, the front panels and the script for Live.
 
 **New in 0.7.0:** [the colours of your sounds in Live](#the-colours-of-your-sounds-in-live), and full names in the network mixer. For the colours, update Send and the mixer, and install the script for Live.
 
@@ -71,13 +71,15 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 **SHIFT + MIXER** opens it, and closes it again.
 
-![The network mixer on a Maschine+: eight strips for the Sends of one Group. Four are sending, with green lamps and lit arrows, one is waiting, and three are switched off and grey](images/mixer.png)
+> **The buttons below are not released yet**, and not tried on a Maschine+. In 0.8.1 the buttons switch the strips, and with SHIFT they are SEND A1, ALL OFF, REC STEMS, TRACKS A1 and LINK.
 
-*The network mixer on a Maschine+ with eight Sends. Version 0.6.0 cut the middle out of a long name; since 0.7.0 it has two lines, as here.*
+![Drawing of the network mixer with eight strips. The buttons above are LIVE, SOUNDS, CROWD, LINK, ALL OFF, REC STEMS, CATCH and A1 TO LIVE; below, the same with CAUGHT lit in place of CATCH](images/mixer-live.png)
+
+*Drawings, not photos.*
 
 | On the page | What it does |
 |---|---|
-| Buttons above the screen | Switch that Send or Receive on and off, like Enable on its own page |
+| Buttons above the screen | See [The buttons](#the-buttons). Hold **SHIFT**, and each switches the Send or Receive below it on and off, like Enable on its own page |
 | Knobs below the screen | Turn its level: Send Level or Receive's Level. Hold SHIFT for small steps |
 | Arrow buttons | Show the next eight, when there are more |
 | Orange strip, arrows to the right | A Send. The arrows move while audio goes out |
@@ -91,37 +93,35 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 - Switching a Send off stops it on the network. The sound goes on playing on the Maschine+.
 - With no Send or Receive in the project, the page says "All quiet out there".
 
-### More buttons with SHIFT
-
-*New in 0.8.0. Tried briefly on a Maschine+.* Hold **SHIFT** in the mixer, and the first five buttons above the screen do this:
+### The buttons
 
 | Button | What it does |
 |---|---|
-| SEND A1 | Puts a Send on every sound of the Group: see [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel) |
+| LIVE | This page |
+| SOUNDS, CROWD | The page of [Nightjar Drop](DROP.md), if you have it. Its first button brings you back |
+| LINK | Switches Maschine's own Link on and off, the same switch as in its settings. Lit is on. Set the tempo first, because Link can change it for everyone |
 | ALL OFF, ALL ON | Switches every Send in the project off or on, also the ones on other pages. ALL ON also switches on those that were off before |
 | REC STEMS | Starts to [record stems](#record-stems-to-the-sd-card) with all Sends, at once and also when nothing plays: then it records silence. While it records, the button shows the time and stops it |
-| TRACKS A1 | Makes a track in Live for each Send of the Group: see [Tracks in Live with one button](#tracks-in-live-with-one-button) |
-| LINK | Switches Maschine's own Link on and off, the same switch as in its settings. Lit is on. Set the tempo first, because Link can change it for everyone |
+| CATCH | Loops the last bars of every Receive that is on, all at the same moment, and [saves the loops](#keep-a-loop-for-nightjar-drop) for Nightjar Drop. It says CAUGHT when they are on the card. Press it again for the live audio. LISTENING means that there isn't a whole bar yet |
+| A1 TO LIVE | Puts the Group into Ableton Live, each drum on a track of its own: see [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel) |
 
 A button is empty when there is nothing for it to do.
 
 ## Send a whole Group, each drum on its own channel
 
-*New in 0.6.0. Tried on a Maschine+ with one kit of 16 sounds.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, so that each drum of a kit reaches Live on a channel of its own. For the names it needs Send 0.6.0 or later.
-
-![Drawing of the network mixer while SHIFT is held: the first button says SEND A1, and the others are empty](images/mixer-send-group.png)
-
-*The mixer while you hold SHIFT (a drawing, not a photo).*
+*Sending a Group was tried on a Maschine+ with one kit of 16 sounds. The one button for all of it is not released yet.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, and then asks Live for a track for each, so that each drum of a kit has a track of its own. For the names it needs Send 0.6.0 or later. For the tracks, Live needs [Nightjar's script](#tracks-in-live-with-one-button); without it, choose the channels yourself.
 
 **Send the Group**
 1. Select the Group, then press **SHIFT + MIXER**.
-2. Hold **SHIFT**. The first button above the screen says **SEND A1**, or whichever Group it is. Press it.
-3. The button counts the sounds. Stay on the page and leave the pads alone until it says **DONE**, because it selects one sound after the other.
-4. In Live, choose the channels as the inputs of your tracks: see [Use with Ableton Live](#use-with-ableton-live).
+2. Press the last button above the screen. It says **A1 TO LIVE**, or whichever Group it is.
+3. The button counts the sounds. Stay on the page and leave the pads alone meanwhile, because it selects one sound after the other.
+4. Then it says **ASKING** and counts down from 20, and the tracks come in Live. Without the script, choose the channels as the inputs of your tracks: see [Use with Ableton Live](#use-with-ableton-live).
 
-To stop it halfway, press the button again. The Sends that are there already stay.
+To stop it halfway, press the button again. The Sends that are there already stay, and no tracks are made.
 
-**Take the Sends off again:** hold **SHIFT**. The button now says **UNSEND A1**. Press it. It removes the Sends that this button added, and any other Send in the Group whose Sound Name isn't Off. If the button says SEND, some sounds have no Send yet: press it, and after that it says UNSEND.
+If you have put a Send on some of the sounds by hand, the button leaves it at those, and only asks for their tracks.
+
+**Take the Sends off again:** switch them off first, with **ALL OFF**. The button now says **REMOVE A1**. Press it. It removes the Sends that this button added, and any other Send in the Group whose Sound Name isn't Off.
 
 **Channel names**
 - Each channel has the full name of its sound, such as "TomRoll[71] Resonate", up to 60 characters. If two sounds have the same name, the second one gets a number.
@@ -139,8 +139,9 @@ To stop it halfway, press the button again. The Sends that are there already sta
 | The button says | Meaning | What to do |
 |---|---|---|
 | STOP 3/16 | It is working on the third of 16 sounds | Wait, or press it to stop |
-| DONE | All sounds are done | Nothing |
-| DONE 14/16 | Some sounds were left out, because they changed meanwhile | Press the button again if it still says SEND |
+| DONE | All sounds are done | Nothing. The tracks follow by themselves |
+| ASKING 20 | It asks Live for the tracks, for 20 seconds | Wait, or press it to stop |
+| DONE 14/16 | Some sounds were left out, because they changed meanwhile | Press the button again |
 | STOPPED | You stopped it, left the page or selected another Group | Start it again: it goes on with the sounds that have no Send |
 | FAILED | A Send didn't arrive, came to the wrong place or didn't switch on. It leaves the other sounds alone | Look at the plug-ins of the selected sound and remove a Send that is off. Then try again |
 | CHECK 3 | Sound 3 lost a plug-in. It leaves the other sounds alone | Press UNDO until the plug-in is back |
@@ -294,7 +295,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 ### Keep a loop for Nightjar Drop
 
-*Not released yet, and not tried on a Maschine+.* While a loop plays, turn **Keep** on, or press **KEEP** in the front panel. The loop goes to the SD card, and [Nightjar Drop](DROP.md#loops-from-nightjar-receive) (0.12.0 or later) has it in its list, with its length and tempo. LOAD puts it on a pad.
+*Not released yet, and not tried on a Maschine+.* While a loop plays, turn **Keep** on, or press **CATCH** in the front panel or the mixer, which does both. The front panel's **KEEP** is for a loop that you caught with a pad or the knob. The loop goes to the SD card, and [Nightjar Drop](DROP.md#loops-from-nightjar-receive) (0.12.0 or later) has it in its list, with its length and tempo. LOAD puts it on a pad.
 
 - The whole loop is saved as it came in, from its first bar line on, without Receive's Level. Slices that you play are not in it.
 - Keep stays on for as long as that loop plays, and goes off with it. **Kept** says how it stands: Saving, Saved, or No card, Can't write or Card full. After one of the last three, Keep is off and you can turn it on again.
@@ -359,7 +360,7 @@ The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Me
 **Two buttons for Receive** (new in 0.8.0, tried briefly on a Maschine+), above the right screen on every page of its panel:
 
 - **USE 70 ms** sets Delay to the Suggested Delay, whatever that is now. It is there once Receive has a suggestion.
-- **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays.
+- **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays. The newest panel (not released yet) also saves the loop, as with KEEP.
 - **KEEP** (not released yet) is there while a loop plays. It [saves the loop for Nightjar Drop](#keep-a-loop-for-nightjar-drop), and is lit and says KEPT when it is on the card.
 
 **The colours:** brass is what you can change, and the network. Cream is a reading, and the sound on the Maschine+. The small drawing at the top shows where the sound goes.
@@ -426,7 +427,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 1. In Live, open your Set. **Link Audio** must be on under Settings > Link. Link itself comes on with the button, and Live's tempo may change to that of the session.
 2. On the Maschine+, select the Group and open the mixer. Its Sends must be on.
-3. Hold **SHIFT** and press **TRACKS A1**. Stay in the mixer while the button counts down from 20.
+3. Press **A1 TO LIVE** (in 0.8.1: hold **SHIFT** and press **TRACKS A1**). Stay in the mixer while the button counts down from 20.
 4. The tracks come one after the other at the end of the Set, in the order of the sounds.
 
 - A Send that a track listens to already gets no second one, so you can press the button again after you add sounds.

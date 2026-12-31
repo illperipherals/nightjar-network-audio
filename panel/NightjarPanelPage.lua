@@ -39,10 +39,11 @@ local VALUE_Y = 192             -- top of the value window, below the head row
 local FRAMES = 64
 
 local BUTTON_INDEX_BACK = 1
-local BUTTON_INDEX_KEEP = 6     -- next to CATCH
+local BUTTON_INDEX_KEEP = 6     -- next to CATCH, for a loop that a pad or the knob caught
 local BUTTON_INDEX_DELAY = 7    -- above Suggested Delay
 local BUTTON_INDEX_CATCH = 8
 local POLL_TICKS = 2            -- the controller timer runs at 50 ticks a second
+local KEEP_STEPS, KEEP_AGAIN = 75, 15   -- in polls: how long a loop from CATCH is asked to be kept, and how often
 
 -- Where Receive has what the buttons work, on any of its pages: {page, index} from 0
 local SUGGESTED, CATCH, KEEP, KEPT = { 0, 6 }, { 2, 0 }, { 2, 4 }, { 2, 5 }
@@ -355,7 +356,7 @@ function NightjarPanelPage:onShow(Show)
 
     if Show then
 
-        self.Failed = false
+        self.Failed, self.Keeping = false, nil
         self:guarded(function()
             self:placeWidgets()
             self:updateCpu()
@@ -411,8 +412,8 @@ local function getText(Param)
 
 end
 
--- Receive's buttons: "USE 70 ms" takes the suggested delay, CATCH is lit while a loop plays. Then KEEP saves the loop for
--- Nightjar Drop, and is lit once it is on the card. Send has none.
+-- Receive's buttons: "USE 70 ms" takes the suggested delay, CATCH is lit while a loop plays, and saves it for Nightjar
+-- Drop. KEEP does that for a loop that a pad or the knob caught, and is lit once it is on the card. Send has none.
 function NightjarPanelPage:updateReceiveButtons()
 
     local Suggested, Catch = getText(getReceiveParam(SUGGESTED)), getText(getReceiveParam(CATCH))
@@ -439,22 +440,56 @@ function NightjarPanelPage:updateReceiveButtons()
 
 end
 
+-- When it went off by itself, Maschine may still have the old value and a turn to it would be none
+local function switchOn(Param)
+
+    if (MaschineHelper.getModulatedValueNormalized(Param) or 0) >= 0.5 then
+        NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, -200, true, true)
+    end
+    NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, 200, true, true)
+
+end
+
+local function keepLoop()
+
+    local Keep = getReceiveParam(KEEP)
+    if getText(Keep) == "Off" and getText(getReceiveParam(CATCH)) == "On" then
+        switchOn(Keep)
+    end
+
+end
+
+-- After the button CATCH. Receive ignores Keep for half a second after it let go of a loop, so it is asked again until it
+-- saves, but not when the card refused.
+function NightjarPanelPage:keepCaught()
+
+    if self.Keeping then
+        self.Keeping = self.Keeping > 1 and self.Keeping - 1 or nil
+        if (self.Keeping or 0) % KEEP_AGAIN == KEEP_AGAIN - 1 and getText(getReceiveParam(KEPT)) == "--" then
+            keepLoop()
+        end
+    end
+
+end
+
 -- Turns the parameter as its knob would. Any turn of Suggested Delay takes it, except to a value that it showed a while
 -- ago, which the plug-in holds for an echo: so the turn goes far up. Maschine then keeps that value, though it shows the
 -- suggestion again, and the next turn has to go down a part of it.
-local function pressReceiveButton(Index)
+function NightjarPanelPage:pressReceiveButton(Index)
 
     if Index == BUTTON_INDEX_KEEP then
-        local Keep = getReceiveParam(KEEP)
-        if getText(Keep) == "Off" and getText(getReceiveParam(CATCH)) == "On" then
-            NI.DATA.ParameterAccess.addParameterWheelDelta(App, Keep, 200, true, true)
-        end
+        keepLoop()
         return
     end
     local Param = getReceiveParam(Index == BUTTON_INDEX_CATCH and CATCH or SUGGESTED)
     local Text = getText(Param)
     if Param and Index == BUTTON_INDEX_CATCH then
-        NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, Text == "On" and -200 or 200, true, true)
+        if Text == "On" then
+            NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param, -200, true, true)
+        else
+            switchOn(Param)
+        end
+        self.Keeping = Text ~= "On" and KEEP_STEPS or nil
     elseif Param and string.find(Text, "%d") then
         NI.DATA.ParameterAccess.addParameterWheelDelta(App, Param,
             (MaschineHelper.getModulatedValueNormalized(Param) or 0) > 0.9 and -50 or 200, true, true)
@@ -638,6 +673,7 @@ function NightjarPanelPage:onControllerTimer()
             self.ParameterHandler.Parameters[Index] = NI.DATA.ParameterCache.getParameterByPosition(App, Index - 1)
         end
         self:updateKnobs()
+        self:keepCaught()
         self:updateReceiveButtons()
         self:updateMeter()
         self:updateWhere()
@@ -662,7 +698,7 @@ function NightjarPanelPage:onScreenButton(Index, Pressed)
     end
     if Index == BUTTON_INDEX_KEEP or Index == BUTTON_INDEX_DELAY or Index == BUTTON_INDEX_CATCH then
         if Pressed then
-            self:guarded(function() pressReceiveButton(Index) end)
+            self:guarded(function() self:pressReceiveButton(Index) end)
         end
         return
     end
