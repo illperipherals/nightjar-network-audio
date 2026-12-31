@@ -260,7 +260,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 4. To chop, set **Pads** to Slices, press **KEYBOARD** and play the pads.
 5. Turn **Catch** off to go back to the live audio.
 
-![Drawing of the third page of Receive's front panel: Catch On, Length 4 bars, Pads Slices, Loop Slice 5](images/receive-panel-catch.png)
+![Drawing of the third page of Receive's front panel: Catch On, Length 4 bars, Pads Slices, Loop Slice 5, Keep On, Kept Saved](images/receive-panel-catch.png)
 
 *The Catch page of the front panel, while slice 5 plays (a drawing, not a photo).*
 
@@ -270,6 +270,8 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 | Length | 1, 2, 4, 8 bars | 4 bars | How much to catch. If there isn't that much yet, or it is longer than 21 seconds, you get half of it, a quarter and so on |
 | Pads | Catch, Slices | Catch | What the pads do |
 | Loop | Display only | -- | **Filling**: less than one bar is there. **Ready**: you can catch. Then the length of the loop, or the slice that plays |
+| Keep | Off, On | Off | On saves the loop for Nightjar Drop: [see below](#keep-a-loop-for-nightjar-drop). Not released yet |
+| Kept | Display only | -- | Whether the loop is on the card |
 
 **With one pad (Pads on Catch).** Press Receive's own pad to catch, and again to go back to live. Each catch takes the newest bars.
 
@@ -287,8 +289,16 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 - A new Length counts from the next catch.
 - The loop goes on if the sender stops or the network fails. Turning Enable off ends it.
 - A new tempo changes the loop's speed and, like a record, its pitch.
-- **A loop isn't saved with the project.** To keep one, sample it: see below.
-- In a project saved with an older version, the third page appears after you remove and add Receive.
+- **A loop isn't saved with the project.** Keep it with Nightjar Drop, or sample it: see below.
+- In a project saved with an older version, the third page and Keep appear after you remove and add Receive.
+
+### Keep a loop for Nightjar Drop
+
+*Not released yet, and not tried on a Maschine+.* While a loop plays, turn **Keep** on, or press **KEEP** in the front panel. The loop goes to the SD card, and [Nightjar Drop](DROP.md#loops-from-nightjar-receive) (0.12.0 or later) has it in its list, with its length and tempo. LOAD puts it on a pad.
+
+- The whole loop is saved as it came in, from its first bar line on, without Receive's Level. Slices that you play are not in it.
+- Keep stays on for as long as that loop plays, and goes off with it. **Kept** says how it stands: Saving, Saved, or No card, Can't write or Card full. After one of the last three, Keep is off and you can turn it on again.
+- Without Drop you find the loops on the card in `Native Instruments/Nightjar Drop/Kept loops`. They are WAV files with 16 bit.
 
 ## Sample and slice what you receive
 
@@ -350,6 +360,7 @@ The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Me
 
 - **USE 70 ms** sets Delay to the Suggested Delay, whatever that is now. It is there once Receive has a suggestion.
 - **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays.
+- **KEEP** (not released yet) is there while a loop plays. It [saves the loop for Nightjar Drop](#keep-a-loop-for-nightjar-drop), and is lit and says KEPT when it is on the card.
 
 **The colours:** brass is what you can change, and the network. Cream is a reading, and the sound on the Maschine+. The small drawing at the top shows where the sound goes.
 

@@ -56,8 +56,10 @@ Two VST3 plug-ins that carry stereo audio over a local network between a standal
 | `plugins/linkreceive/LinkReceiver.{h,cpp}` | Receive's engine: discovery, choice of channel, subscription, recovery, status |
 | `plugins/linkreceive/Playout.h` | Jitter buffer, clock-drift correction, resampler, fades. Knows nothing of Link or beats |
 | `plugins/linkreceive/Catch.h` | Memory of what was played, the loop and its slices. Knows the session's beat, nothing else of Link |
+| `plugins/linkreceive/LoopFile.h` | Writes a kept loop to a WAV file on the card, for Nightjar Drop. Knows nothing of Link or VST3 |
 | `plugins/linkreceive/Sinc.h` | The resampling filter that `Playout` and `Catch` share |
 | `plugins/linkshared/Watch.h` | Pure logic: `SignalWatch`, `TempoWatch`, `DelayAdvisor`, `MinuteCount` |
+| `plugins/linkshared/Card.h` | The path of the card's folder, from the path of the plug-in |
 | `plugins/linkshared/Readouts.h` | `Readout`: display-only values shown through ordinary VST3 parameters |
 | `patches/link-5.0b4.patch` | Seven local fixes to Ableton Link; unit tests for six, a stress test for the other |
 | `patches/ni-examples.patch` | Adds both plug-ins to NI's example build, and `setNormalized()` |
@@ -151,6 +153,7 @@ Details:
 - **Position from the beat.** Where the loop has to be is computed from the session's beat, less the whole bars of the delay. So it is on the bar without waiting for one. An error up to 10 ms bends the speed as in `Playout`, a larger one jumps with a crossfade. Without a session the beat runs on by itself.
 - **Slices** start 48 frames early and fade in over those, so that a hit on the slice's edge stays whole. They run freely; on release the loop comes back at the beat's position.
 - **The switch and the pads** both work the loop. After a pad, the plug-in moves the Catch switch itself, and for half a second ignores what Maschine sends back for it.
+- **Keep.** Once the loop is copied out of the ring, `Catch` lends it to the worker with one atomic flag. The worker copies it, gives it back and writes the file. Meanwhile a newer loop plays from the ring and is copied later; the ring leaves a third of a second for that. A wish has a number, so a result can't be taken for that of another loop. The file starts on the first bar line, so its 16 equal parts are the pads' slices. Chunk `acid` holds the beats and the tempo, `LIST` the names of the channel and the device. It goes to `Native Instruments/Nightjar Drop/Kept loops` under a second name first, and then an empty file `New` says that it is there.
 
 **Recovery**
 - No packets after subscribing: unsubscribe and try again after 400 ms, doubling up to 5 s. Once packets have come, the wait is 2 s. This counts **all** packets, also unusable ones (wrong format or another session).
@@ -168,7 +171,7 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 | 0-3 | Enable, Send Level, Status, Signal | Enable, Level, Channel, Delay (20-2,000 ms, default 200) |
 | 4-7 | Channel Name, Devices, Link Tempo, Skipped | Align, Status, Suggested Delay, Signal |
 | 8-14 | 8-11: Record Stems, Stems, Stems Length, Sound Name | Devices, Link Tempo, Lost, Gaps, Reserve, Stream Rate, Left Out (from 0.5.3) |
-| 15-19 | | Memory; then Catch, Length, Pads, Loop on a page of their own |
+| 15-21 | | Memory; then Catch, Length, Pads, Loop, Keep, Kept (20 and 21) on a page of their own |
 
 - **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
 - **Suggested Delay moves Delay's knob.** The likely reason for a knob that stuck: Maschine shows a value that `process()` sends out, but its knob goes on from the value it had. So `process()` also leaves the new Delay in `takenDelay_`, and the next `setParamNormalized()`, which the host calls on its UI thread, passes it on as an edit (`beginEdit`, `performEdit`, `endEdit`). A turn of Delay or a loaded state in between cancels it. **[the knob follows on the device, checked once from 200 down to 20 ms and then up; the cause itself is not proven]**
@@ -186,6 +189,7 @@ The network mixer in `panel/mixer/` is separate: a mod for the shared mod loader
 - `web/` is the page for phones. Recording, trimming and levelling happen there (`sound.js`), so the server gets a finished WAV.
 - LOAD hands the file to the pad's Sampler through Maschine's own file browser (`FindPath.lua`) and leaves the other modules of the sound alone.
 - The files on the card are the only store of saved sounds: a folder for each night, with `Sounds.txt` beside the sounds for name, sender and tags. The server reads them once at its start and writes `saved.tsv` for the page. Sounds from before that start have ids with an `s`, so they can't be mistaken for numbers of this run. A phone keeps its recordings in IndexedDB (`kept.js`).
+- A loop from Receive comes as a file in `Kept loops`. The server looks for `New` there twice a second, moves the loops into the night's folder and lists them like any sound, with `loop` set to bars and tempo. The page starts the server, with the doors closed, if `New` is there when it opens.
 - A crowd call lives in the server (`Call`, `Crowd`). The news carries the time that is left, so no clocks have to agree. Each take is lined up by its loudness curve with the sum of those before it, added, and forgotten, so memory does not grow with the crowd. It is plain Python: about 50 ms a take on a computer, more on the device, at the lowest priority.
 - `Pads.lua` finds out when a sent sound plays. Scripts are told neither about the notes of a pattern nor about pads outside the focused group, so it reads the level at the sound's output 25 times a second, from the controller's timer. The server passes a start on to the browsers as a server-sent event. Those connections have no thread each: the main loop writes to all of them, and drops one that doesn't take its data at once.
 - Playing a file for a pre-listen through Maschine's scripts crashed it **[measured once]**, so there is no such button.
@@ -212,7 +216,7 @@ Known and not fixed: joining sometimes takes about 5 seconds. Three or more peer
 ## 10. Build and test
 
 - `scripts/setup.sh` fetches and patches the sources. `scripts/build.sh` cross-compiles in a Docker image made from NI's SDK and runs the VST3 validator (47 of 47 for each). Output: `dist/*.vst3`.
-- `scripts/test-mac.sh [playout catching counts watch names feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
+- `scripts/test-mac.sh [playout catching loops counts watch names feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
 - `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
 - `drop/test/run.sh` tests Nightjar Drop: the server, the phone page's audio code, and the Lua page against the real server. `node installer/test/run.mjs <mod loader>` tests the installer. Both run on Linux with every pull request.
 - `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
