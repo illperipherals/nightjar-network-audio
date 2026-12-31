@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.10.0"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.11.0"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -369,13 +369,13 @@ class Queue:
             write(os.path.join(self.state, "queue.tsv"), "\n".join(lines).encode() + b"\n")
 
     def public(self):
-        """What every guest may see: no addresses, no paths"""
+        """What every guest may see: no addresses but this device's own, no paths"""
         with self.lock:
             return {"open": self.open, "waiting": len(self.waiting()), "sent": self.number,
                     "tags": [{"tag": tag, "count": count} for tag, count in self.cloud()],
                     "run": self.run, "pads": {item["id"]: item["played"] for item in self.items if item["status"] == "loaded"},
                     "call": self.public_call(),
-                    "secure": self.secure, "secure_name": self.secure_name,
+                    "secure": self.secure, "secure_name": self.secure_name, "address": self.address,
                     "limits": {"seconds": MAX_SECONDS, "tags": MAX_TAGS, "tag": MAX_TAG, "name": MAX_NAME}}
 
     def reserve(self, guest):

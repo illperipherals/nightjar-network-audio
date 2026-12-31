@@ -25,7 +25,7 @@ NightjarDropPage = class( 'NightjarDropPage', PageMaschine )
 NightjarDropPage.trace = function() end     -- the loader's log, set by mod.lua
 NightjarDropPage.Showing = false
 
-local VERSION = "0.10.0"       -- as in server.py
+local VERSION = "0.11.0"       -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -56,6 +56,8 @@ local KEYS = { "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123
 local KEYS_IN_ROW = 26
 local MAX_CALL = 60
 local EDIT_WIDTH = 40           -- characters that fit in the field, also capitals
+
+local NOTHING = {}              -- the list while there is none
 
 local ATTR_LOOK = NI.UTILS.Symbol("look")
 
@@ -394,23 +396,29 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 
 -- What the list is about: the sounds that wait, or with SAVED all that are on the card
+-- It is another table whenever it changes: what is worked out from the up to 500 sounds is kept until then
 function NightjarDropPage:getAll()
 
     if not self.Queue then
-        return {}
+        return NOTHING
     end
-    return self.ShowSaved and self.Saved or not self.ShowSaved and self.Queue.Items or {}
+    return self.ShowSaved and self.Saved or not self.ShowSaved and self.Queue.Items or NOTHING
 
 end
 
 function NightjarDropPage:getItems()
 
+    local All = self:getAll()
+    if self.ItemListOf == All and self.ItemListTag == self.Tag then
+        return self.ItemList
+    end
     local Items = {}
-    for _, Item in ipairs(self:getAll()) do
+    for _, Item in ipairs(All) do
         if not self.Tag or Item.Has[self.Tag] then
             Items[#Items + 1] = Item
         end
     end
+    self.ItemList, self.ItemListOf, self.ItemListTag = Items, All, self.Tag
     return Items
 
 end
@@ -418,6 +426,10 @@ end
 -- The picked sample and where it is. When it is gone, the one that took its place
 function NightjarDropPage:getSelected(Items)
 
+    local Same = Items[self.Position]
+    if Same and Same.Id == self.Selected then
+        return Same, self.Position
+    end
     for Index, Item in ipairs(Items) do
         if Item.Id == self.Selected then
             self.Position = Index
@@ -448,8 +460,12 @@ end
 -- The tags of the samples that wait, most used first. The guests' cloud also counts those that were loaded
 function NightjarDropPage:getWaitingTags()
 
+    local All = self:getAll()
+    if self.TagListOf == All then
+        return self.TagList, self.TagCounts
+    end
     local Tags, Counts = {}, {}
-    for _, Item in ipairs(self:getAll()) do
+    for _, Item in ipairs(All) do
         for Tag in pairs(Item.Has) do
             if not Counts[Tag] then
                 Tags[#Tags + 1] = Tag
@@ -461,6 +477,7 @@ function NightjarDropPage:getWaitingTags()
         if Counts[A] ~= Counts[B] then return Counts[A] > Counts[B] end
         return A < B
     end)
+    self.TagList, self.TagCounts, self.TagListOf = Tags, Counts, All
     return Tags, Counts
 
 end

@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.10.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.11.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -62,7 +62,7 @@ Every sound is saved on the card as it arrives, with its name, sender and tags. 
 
 ## For the audience
 
-The address is at the bottom of the page, such as `maschine-plus.local:3030`. Type `http://` in front of it. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router and make a QR code of that one: `http://192.168.8.50:3030`, for example.
+The address is at the bottom of the page, such as `maschine-plus.local:3030`. Type `http://` in front of it. Some phones can't find that name. The number next to it does not depend on the name, so give the Maschine+ a fixed address in the router. The [big screen](#the-big-screen) shows a QR code of it.
 
 ![The page on a phone: a big sun to record, the recording with a ring, the sound with tags to tap, "Sent!" with the hint to keep the page open, and the note about the phone's warning](images/drop-guest.png)
 
@@ -77,9 +77,15 @@ Each recording also stays on the phone that made it, by itself, even if it was n
 - The phone's browser keeps the last 30, for this address only. It may clear them after some days, and the page can only be reached at the show. So people should save as a file what they want to keep.
 - A private window forgets them when it is closed. The recordings that a phone makes in a crowd call are not kept.
 
-### The tag cloud
+### The big screen
 
-`/cloud` at the same address, such as `http://192.168.8.50:3030/cloud`, shows the cloud on a big screen, with the address below it.
+A page for everyone in the room to look at: `/cloud` at the same address, such as `http://192.168.8.50:3030/cloud`. Open it in a browser on a laptop with a projector or a TV, or on a tablet at the bar, on the same network as the Maschine+.
+
+![The big screen: the tag cloud on the left, a QR code with "Scan to send" on the right, and the address below](images/drop-screen.png)
+
+It shows a QR code of the guests' page, the tag cloud, and the countdown of a crowd call. The code is there while the doors are open and while people can join a call. It holds the number of the Maschine+, because some phones can't find its name, or your own domain if you have [a certificate for it](#recording-and-the-phones-warning).
+
+**Without a screen:** open the page before the show and print the code. It works as long as the Maschine+ keeps its address, so fix that in the router first. The phones must be on the same Wi-Fi: the code doesn't bring them onto it.
 
 **Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press OPEN or CLOSE. The names of sounds are not filtered, but only you see them.
 

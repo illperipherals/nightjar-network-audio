@@ -200,7 +200,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/samples", wav())[0], 429)
 
     def test_pages(self):
-        for path in ("/", "/cloud", "/app.js", "/live.js", "/kept.js", "/calls.js", "/style.css", "/bird.png"):
+        for path in ("/", "/cloud", "/app.js", "/live.js", "/kept.js", "/calls.js", "/qr.js", "/style.css", "/bird.png"):
             status, data, answer = self.ask("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(self.ask("GET", path, headers={"If-None-Match": answer.getheader("ETag")})[0], 304)
@@ -217,6 +217,7 @@ class Running(unittest.TestCase):
         host = socket.gethostname().split(".")[0].lower()
         state = ask(made, host + ".local")
         self.assertEqual((state["secure"], state["secure_name"]), (True, ""))
+        self.assertEqual(state["address"], drop.get_address())                  # for the code on the big screen
         self.assertEqual(self.ask("GET", "/api/state")[1], state)               # and without it, still
         with self.assertRaises(ssl.SSLCertVerificationError):
             ask(made, "elsewhere.example")

@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { makeWav, prepare } from "../web/sound.js";
 import { weigh } from "../web/cloud.js";
+import { makeQr } from "../web/qr.js";
+import { createHash } from "node:crypto";
 
 const rate = 48000, tone = (n, level) => Float32Array.from({ length: n }, (_, i) => level * Math.sin(i * 0.1));
 const pad = (data, before, after) => { const all = new Float32Array(before + data.length + after); all.set(data, before); return all; };
@@ -30,4 +32,8 @@ assert(prepare([tone(rate * 2, 0.8).map((x, i) => x * Math.exp(-i / rate * 3))],
 const wav = new DataView(makeWav({ channels: [Float32Array.of(0, 1, -1, 2)], rate }));
 assert.equal(wav.byteLength, 52); assert.deepEqual([44, 46, 48, 50].map((at) => wav.getInt16(at, true)), [0, 32767, -32767, 32767]);
 assert.equal(weigh(1, 1), 0.35); assert.equal(weigh(1, 9), 0); assert.equal(weigh(9, 9), 1);
+// QR codes: these two were read back by two readers, jsQR and ZBar, and so were 200 others of every length
+const code = (text) => createHash("sha256").update(makeQr(text).map((row) => row.map(Number).join("")).join("\n")).digest("hex").slice(0, 16);
+assert.equal(code("http://192.168.8.50:3030"), "8c75a843a2c302e2"); assert.equal(code(`https://drop.example.com:3030/${"x".repeat(70)}`), "722fb4078350a217");
+assert.equal(makeQr("x".repeat(106)).length, 37); assert.equal(makeQr("x".repeat(107)), null);
 console.log("sound: all good");
