@@ -12,6 +12,7 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "../../linkshared/Readouts.h"
 #include "../../linksend/SoundName.h"
+#include "../AutoDelay.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -166,28 +167,52 @@ int main()
     }
     tx.turn(Enable, 1); run(1, nullptr); tx2.turn(Name, 1. / 19); tx2.turn(Enable, 1); run(.5, nullptr);
     printf("names: %s, %s\n", tx.text(Name).c_str(), tx2.text(Name).c_str());
-    rx.turn(Enable, 1);   // Auto leaves out our own Send, so choose it as a user would
+    // Auto leaves out our own Send, so choose it as a user would
     ParameterInfo ci; for (int i = 0; i < rx.edit->getParameterCount(); ++i) { ParameterInfo p; rx.edit->getParameterInfo(i, p); if (p.id == Channel) ci = p; }
     auto pick = [&](const char *want) { const double keep = rx.value[Channel]; for (int s = 0; s <= ci.stepCount; ++s) { rx.value[Channel] = double(s) / ci.stepCount; if (rx.text(Channel) == want) { rx.turn(Channel, rx.value[Channel]); return true; } } rx.value[Channel] = keep; return false; };
+    {   // choosing a channel switches Receive on, its knob too; the late echo of Off doesn't switch it off, the user does
+        auto edits = [&] { return std::count(rx.knobs.edited.begin(), rx.knobs.edited.end(), ParamID(Enable)); };
+        run(.1, nullptr); CHECK(rx.text(Enable) == "Off"); rx.turn(Channel, 0); run(.1, nullptr); CHECK(rx.text(Enable) == "Off");   // the same one again
+        rx.turn(Channel, 1. / ci.stepCount); run(.1, nullptr); CHECK(rx.text(Enable) == "On" && rx.knobs.at[Enable] == 1 && edits() == 1);
+        rx.turn(Enable, 0); run(.1, nullptr); CHECK(rx.text(Enable) == "On"); run(.6, nullptr);
+        rx.turn(Enable, 0); run(1, nullptr); CHECK(rx.text(Enable) == "Off" && rx.text(RStatus) == "Off");
+        rx.turn(Channel, 2. / ci.stepCount); rx.turn(Enable, 0); run(.1, nullptr); CHECK(rx.text(Enable) == "Off");   // a host that sends both
+        rx.turn(Channel, 1. / ci.stepCount); auto off = save(rx); run(1, nullptr); CHECK(rx.text(Enable) == "On");
+        auto s2 = save(rx); std::string t(s2->getData(), size_t(s2->getSize())); CHECK(rx.component->setState(off) == kResultOk); rx.value[Enable] = 0; run(1, nullptr);
+        CHECK(rx.text(Enable) == "Off" && rx.edit->getParamNormalized(Enable) == 0);   // a project that was saved off stays off
+        rx.turn(Enable, 1); run(1, nullptr); CHECK(rx.text(Enable) == "On" && rx.text(Suggested) == "Auto" && rx.text(Delay).starts_with("200"));
+    }
     CHECK(run(8, [&] { return pick("Drums 2 - Maschine+"); })); CHECK(pick("Drums - Maschine+")); run(1, nullptr); CHECK(rx.text(Channel) == "Drums - Maschine+");
     CHECK(run(10, [&] { return rx.text(RStatus) == "Receiving" && tx.text(Status) == "Sending"; }));
+    {   // Delay sets itself, and Maschine's knob; a second Receive follows; a turn ends it, and a project remembers which
+        linkreceive::AutoDelay::measured = 1; Host rx2(newReceive(), false); rx2.turn(Enable, 1);
+        CHECK(run(25, [&] { rx2.block(); return !rx.text(Delay).starts_with("200"); })); run(.1, [&] { rx2.block(); return false; });
+        printf("the delay set itself to %s, the other's %s\n", rx.text(Delay).c_str(), rx2.text(Delay).c_str());
+        CHECK(rx.text(Suggested) == "Auto" && std::fabs(rx.knobs.at[Delay] - rx.value[Delay]) < 1e-9 && rx2.text(Delay) == rx.text(Delay));
+        rx.turn(Delay, rx.value[Delay]); run(.1, nullptr); CHECK(rx.text(Suggested) == "Auto"); run(.6, nullptr);   // echoes
+        auto itself = save(rx); rx.turn(Delay, .3); run(.1, nullptr); CHECK(rx.text(Suggested) != "Auto" && rx.value[Delay] == .3); run(2, nullptr); CHECK(rx.value[Delay] == .3);
+        auto user = save(rx); const std::string s(user->getData(), size_t(user->getSize())); MemoryStream old(const_cast<char *>(s.data()), TSize(s.size() - 8));   // 0.9.0
+        CHECK(rx.component->setState(itself) == kResultOk); run(.1, nullptr); CHECK(rx.text(Suggested) == "Auto");
+        CHECK(rx.component->setState(&old) == kResultOk); rx.value[Delay] = .3; run(1, nullptr); CHECK(rx.text(Suggested) != "Auto" && rx.edit->getParamNormalized(Delay) == .3);
+        rx.turn(Enable, 0); run(1, nullptr); rx.turn(Enable, 1); CHECK(run(10, [&] { return rx.text(RStatus) == "Receiving"; })); rx.knobs.edited.clear();
+    }
     // a restored or echoed suggestion must not move the delay
     const double before = rx.value[Delay]; rx.turn(Suggested, .3); run(.1, nullptr); CHECK(rx.value[Delay] == before); CHECK(rx.text(Suggested) == "--");
     CHECK(run(20, [&] { return rx.text(Suggested) != "--"; }));
     run(1, nullptr); rx.turn(Suggested, rx.value[Suggested]); run(.1, nullptr); CHECK(rx.value[Delay] == before);
     printf("this computer ran up to %.0f ms late, a thread of normal priority up to %.0f ms\n", worst, held.load()); printf("suggested %s, delay %s, devices %s, tempo %s, lost %s, gaps %s, reserve %s, rate %s\n", rx.text(Suggested).c_str(), rx.text(Delay).c_str(), rx.text(RDevices).c_str(), rx.text(RTempo).c_str(), rx.text(Lost).c_str(), rx.text(Gaps).c_str(), rx.text(Reserve).c_str(), rx.text(Rate).c_str());
     CHECK(rx.text(RTempo) == "120.0" && rx.text(Rate) == "48k" && rx.text(RDevices) != "0" && rx.text(Reserve) != "--" && rx.text(LeftOut).ends_with(" ms"));
-    // the readout springs back to the suggestion. That can change by itself at any time, so compare with the one after the turn
-    const double turned = rx.value[Suggested] + .02; rx.turn(Suggested, turned); rx.block(); const std::string advised = rx.text(Suggested);
-    CHECK(std::fabs(rx.value[Suggested] - turned) > 1e-6); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
+    // a turn takes the suggestion, and Delay sets itself from then on. The suggestion can change by itself at any time
+    const std::string advised = rx.text(Suggested); rx.turn(Suggested, rx.value[Suggested] + .02); rx.block(); rx.block();
+    CHECK(rx.text(Suggested) == "Auto"); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 30);
     {   // Delay's knob goes on from the suggestion, all the way down
         auto edits = [&] { return std::count(rx.knobs.edited.begin(), rx.knobs.edited.end(), ParamID(Delay)); };
         const double taken = rx.value[Delay]; CHECK(edits() == 1 && rx.knobs.edited.size() == 1 && rx.knobs.open == 0); CHECK(std::fabs(rx.knobs.at[Delay] - taken) < 1e-9);
-        rx.turn(Delay, 0); run(.1, nullptr); CHECK(rx.text(Delay).starts_with("20")); CHECK(edits() == 1);
-        rx.turn(Suggested, rx.value[Suggested] + .02); run(.1, nullptr); CHECK(edits() == 2 && rx.value[Delay] > 0);
+        run(.6, nullptr); rx.turn(Delay, 0); run(.1, nullptr); CHECK(rx.text(Delay).starts_with("20")); CHECK(edits() == 1);
+        rx.turn(Suggested, rx.value[Suggested] + .02); run(.1, nullptr); CHECK(edits() == 2 && rx.value[Delay] > 0); run(.6, nullptr);
         const double from = rx.value[Delay]; rx.turnBy(Delay, -.02); CHECK(rx.value[Delay] < from && rx.value[Delay] > from - .021);
         rx.turnBy(Delay, -1); run(.1, nullptr); CHECK(rx.text(Delay).starts_with("20")); CHECK(edits() == 2);
-        rx.turn(Suggested, rx.value[Suggested] + .02); run(.1, nullptr); CHECK(edits() == 3);
+        rx.turn(Suggested, rx.value[Suggested] + .02); run(.1, nullptr); CHECK(edits() == 3); run(.6, nullptr); rx.turn(Delay, .5); run(.1, nullptr);
     }
     printf("after a turn: suggested %s, delay %s\n", advised.c_str(), rx.text(Delay).c_str());
     {   // what the new readout says, and that the user can't set it
@@ -236,7 +261,7 @@ int main()
     // states: the new ones
     tx.turn(Level, .5); run(.1, nullptr); auto state = save(tx); tx2.component->setState(state); CHECK(std::fabs(tx2.edit->getParamNormalized(Level) - .5) < 1e-6);
     CHECK(std::fabs(tx2.edit->getParamNormalized(Name) - 1. / 19) < 1e-6);
-    auto rs = save(rx); CHECK(rx.component->setState(rs) == kResultOk); run(.5, nullptr); CHECK(std::fabs(std::stod(rx.text(Delay)) - std::stod(advised)) <= 1);
+    auto rs = save(rx); CHECK(rx.component->setState(rs) == kResultOk); run(.5, nullptr); CHECK(rx.value[Delay] == .5);
     CHECK(wrong == 0); printf("local sound: %ld of %ld blocks changed\n", wrong, 2 * k);
     tx.turn(Enable, 0); tx2.turn(Enable, 0); rx.turn(Enable, 0); run(1, nullptr); CHECK(tx.text(Status) == "Off" && rx.text(RStatus) == "Off" && rx.text(Suggested) == "--");
     printf("switched off: Send %s, Receive %s, suggested %s\n", tx.text(Status).c_str(), rx.text(RStatus).c_str(), rx.text(Suggested).c_str());

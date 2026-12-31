@@ -22,6 +22,7 @@ function PANEL_BUTTONS(p,tick,setName)
   local b=p.Screen.ScreenButton; local function press(i) p:onScreenButton(i,true); p:onScreenButton(i,false) end
   setName("Nightjar Receive"); p:onShow(true); tick(); assert(b[7].text=="USE 70 ms" and b[7].visible and b[8].text=="CATCH" and not b[8].selected)
   press(7); press(7); press(7); press(8); catch.text="On"; tick(); assert(b[8].selected); press(8); assert(table.concat(turns," ")=="S200 S-50 S200 C200 C-200",table.concat(turns," "))
+  sug.text="Auto"; tick(); assert(b[7].text=="" and not b[7].visible)   -- Delay sets itself: nothing to use
   sug.text="--"; tick(); assert(b[7].text=="" and not b[7].visible); press(7); assert(#turns==5)
   pages=2; tick(); assert(not b[8].visible); press(8); assert(#turns==5); pages=3; sug.text="70 ms"
   -- KEEP only while a loop plays. A Receive from an older project has no Keep, and the button says so

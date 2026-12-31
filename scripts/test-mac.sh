@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and runs the tests on a Mac. Needs Xcode's command line tools and scripts/setup.sh.
 # The peers of these tests stay inside this computer and use a port of their own: they don't meet Live or a Maschine+.
-#   scripts/test-mac.sh [playout catching loops counts watch stems names many feature recovery safety plugin link]     default: all
+#   scripts/test-mac.sh [playout auto catching loops counts watch stems names many feature recovery safety plugin link]     default: all
 . "$(dirname "$0")/common.sh"
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
@@ -15,6 +15,7 @@ for f in linksend/LinkSender.h linksend/LinkSender.cpp linkreceive/LinkReceiver.
 done
 
 playout() { "${CXX[@]}" -std=c++20 linkreceive/test/playout_test.cpp -o "$OUT/playout"; "$OUT/playout"; }
+auto() { "${CXX[@]}" -std=c++20 linkreceive/test/auto_test.cpp -o "$OUT/auto"; "$OUT/auto"; }
 catching() { "${CXX[@]}" -std=c++20 linkreceive/test/catch_test.cpp -o "$OUT/catch"; "$OUT/catch"; }
 loops() { "${CXX[@]}" -std=c++20 linkreceive/test/loop_test.cpp -o "$OUT/loops"; "$OUT/loops"; }
 counts() { "${CXX[@]}" -std=c++20 linkreceive/test/count_test.cpp -o "$OUT/counts"; "$OUT/counts"; }
@@ -85,6 +86,6 @@ link() {
         xcrun clang++ -isysroot "$SDK" "${o[@]}" -o "$OUT/link_$part"; echo "Link, $part:"; "$OUT/link_$part" | tail -n 3
     done
 }
-[ $# -gt 0 ] || set -- playout catching loops counts watch stems names many feature recovery safety plugin link
+[ $# -gt 0 ] || set -- playout auto catching loops counts watch stems names many feature recovery safety plugin link
 for t in "$@"; do echo "== $t"; $t; done
 echo "All passed"

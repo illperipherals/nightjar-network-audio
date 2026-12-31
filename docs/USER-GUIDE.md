@@ -181,6 +181,8 @@ If you update from 0.5.6 or older, remove the Send from the sound and add it aga
 3. Turn **Enable** on. Audio normally starts within a second or two.
 4. Turn **Channel** to pick a source, or leave it on Auto.
 
+*After 0.9.0, not released yet:* turning **Channel** also turns Enable on, so step 3 is not needed. The names of the channels appear a moment later.
+
 ![The plug-in page on the Maschine+ with Nightjar Receive on sound 1: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, Status Receiving, Suggested Delay 70 ms, Signal Good](images/receive-plugin-page.png)
 
 *Nightjar Receive playing Live's Main channel.*
@@ -244,6 +246,13 @@ Signal holds its highest reading for about 2 seconds. On Receive, None means sil
 Network audio arrives unevenly, so Receive holds some back to stay smooth. A longer delay is safer; a shorter one is closer to live.
 
 **Suggested Delay** measures this for you. Let Receive run for **at least a minute**, then turn **Suggested Delay** to set Delay to the suggestion, or set Delay higher yourself. It starts with a value after about 10 seconds and can rise as slower audio arrives: in one test it went from 240 to 310 ms. It leaves out the few worst moments of a minute, so a rare short gap can remain. It changes Delay only when you turn it, and it can't fix audio that the network loses or that Live leaves out.
+
+*After 0.9.0, not released yet:* Delay does this by itself, and Suggested Delay says **Auto**.
+
+- It starts at 200 ms and goes down once, after about a minute of audio. After that it only goes up, when there are gaps that a longer delay covers. Each change is a short jump in the sound, so let it settle before you record or sample.
+- Several Receives on Auto share one delay, so they stay in time with each other.
+- Turn **Delay** to set it yourself. Turn **Suggested Delay**, or press USE in the front panel, to go back to Auto.
+- Projects saved with 0.9.0 or older keep the Delay they have.
 
 | Situation | Try |
 |---|---|

@@ -162,6 +162,8 @@ Details:
 
 **Suggested Delay** (`DelayAdvisor`): the worst lateness of each of the last 60 seconds, leaving out stalls over 500 ms as long as at least 10% of the seconds with audio are *not* such stalls, and then the worst 5% of what remains (3 of 60). Then `(need + host extra) x 1.1 + 20 ms`, rounded up to 10 ms, clamped to 20-2,000 ms. It doesn't depend on the delay in use. Turning the parameter applies it.
 
+**Automatic delay** (`AutoDelay`, after 0.9.0): on until the user turns Delay, and on again when they turn Suggested Delay, which says "Auto" meanwhile. Each change makes the playout jump, so it goes down once, after 50 s with a suggestion and only by 20 ms or more, and up only while Status is Gaps and the suggestion is longer, at most every 10 s. `SharedDelay` holds one delay for all Receives in the process, the longest that any of them needs: two channels of one Live would be out of time with each other otherwise. A new Receive takes the shared delay at once; when the last one leaves, it is forgotten.
+
 ## 7. Parameters and saved state
 
 IDs are positions in an enum and are **append-only**: projects store the numbers.
@@ -175,7 +177,8 @@ IDs are positions in an enum and are **append-only**: projects store the numbers
 
 - **Readouts.** Maschine hides read-only parameters, so displays are normal parameters that snap back when turned. Maschine also echoes shown values back later, as if the user had turned the knob. `Readout` remembers the last 64 values it sent and ignores them.
 - **Suggested Delay moves Delay's knob.** The likely reason for a knob that stuck: Maschine shows a value that `process()` sends out, but its knob goes on from the value it had. So `process()` also leaves the new Delay in `takenDelay_`, and the next `setParamNormalized()`, which the host calls on its UI thread, passes it on as an edit (`beginEdit`, `performEdit`, `endEdit`). A turn of Delay or a loaded state in between cancels it. **[the knob follows on the device, checked once from 200 down to 20 ms and then up; the cause itself is not proven]**
-- **State.** Magic numbers `MPLS` (Send) and `MPLR` (Receive), version 1. Receive appends magic `NAME`, the peer name and the channel name, each with a length and at most 256 bytes. Older states without it still load.
+- **State.** Magic numbers `MPLS` (Send) and `MPLR` (Receive), version 1. Receive appends magic `NAME`, the peer name and the channel name, each with a length and at most 256 bytes. Older states without it still load. After 0.9.0 the magic `AUTO` and a 0 or 1 follow, for the automatic delay. Without them Delay is the user's own.
+- **Channel switches Receive on** (after 0.9.0), if a turn changes the channel. The first block, a loaded state, a value sent again and a host that sends Enable with it don't count. Enable is a `Switch` like Catch, which moves the host's knob too.
 - **Status enums are append-only** too. `InUse` is obsolete but keeps its number.
 
 ## 8. Front panel (optional)
@@ -220,7 +223,7 @@ Known and not fixed: joining sometimes takes about 5 seconds. Three or more peer
 ## 10. Build and test
 
 - `scripts/setup.sh` fetches and patches the sources. `scripts/build.sh` cross-compiles in a Docker image made from NI's SDK and runs the VST3 validator (47 of 47 for each). Output: `dist/*.vst3`.
-- `scripts/test-mac.sh [playout catching loops counts watch stems names many feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `stems`, `names`, `many`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
+- `scripts/test-mac.sh [playout auto catching loops counts watch stems names many feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `stems`, `names`, `many`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
 - `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
 - `drop/test/run.sh` tests Nightjar Drop: the server, the phone page's audio code, and the Lua page against the real server. `node installer/test/run.mjs <mod loader>` tests the installer. Both run on Linux with every pull request.
 - `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
