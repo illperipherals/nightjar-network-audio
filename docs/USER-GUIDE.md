@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.8.1, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.9.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -11,7 +11,9 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 
 > **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
 
-**New in 0.8.1:** the front panels and the network mixer have bold solid colours. Nothing works differently, and the pictures from the Maschine+ in this guide still show the old look.
+**New in 0.9.0:** [one page with three views](#the-buttons), LIVE, SOUNDS and CROWD, for the network mixer and [Nightjar Drop](DROP.md). One press [puts a Group into Live](#send-a-whole-group-each-drum-on-its-own-channel), and CATCH [keeps the loop](#keep-a-loop-for-nightjar-drop) for your pads. For Keep, update Receive, and remove and add it again in saved projects.
+
+**New in 0.8.1:** the front panels and the network mixer have bold solid colours. Nothing works differently.
 
 **New in 0.8.0:** [tracks in Live with one button](#tracks-in-live-with-one-button), [more buttons in the network mixer](#the-buttons), [two buttons for Receive](#the-front-panel) on its panel, and a [web installer](https://illperipherals.github.io/nightjar-network-audio/). The plug-ins are those of 0.7.0, unchanged. Update the mixer, the front panels and the script for Live.
 
@@ -71,11 +73,15 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 
 **SHIFT + MIXER** opens it, and closes it again.
 
-> **The buttons below are not released yet**, and not tried on a Maschine+. In 0.8.1 the buttons switch the strips, and with SHIFT they are SEND A1, ALL OFF, REC STEMS, TRACKS A1 and LINK.
+*The buttons are new in 0.9.0, and tried only briefly on a Maschine+.* Before, they switched the strips, and the others needed SHIFT.
 
 ![Drawing of the network mixer with eight strips. The buttons above are LIVE, SOUNDS, CROWD, LINK, ALL OFF, REC STEMS, CATCH and A1 TO LIVE; below, the same with CAUGHT lit in place of CATCH](images/mixer-live.png)
 
 *Drawings, not photos.*
+
+![The network mixer on the Maschine+ with eight Sends of a drum kit: seven say Waiting, the snare is Off, and the meters show their levels](images/mixer.png)
+
+*On the Maschine+. Nobody listens yet, so the Sends are waiting.*
 
 | On the page | What it does |
 |---|---|
@@ -102,14 +108,14 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | LINK | Switches Maschine's own Link on and off, the same switch as in its settings. Lit is on. Set the tempo first, because Link can change it for everyone |
 | ALL OFF, ALL ON | Switches every Send in the project off or on, also the ones on other pages. ALL ON also switches on those that were off before |
 | REC STEMS | Starts to [record stems](#record-stems-to-the-sd-card) with all Sends, at once and also when nothing plays: then it records silence. While it records, the button shows the time and stops it |
-| CATCH | Loops the last bars of every Receive that is on, all at the same moment, and [saves the loops](#keep-a-loop-for-nightjar-drop) for Nightjar Drop. It says CAUGHT when they are on the card. Press it again for the live audio. LISTENING means that there isn't a whole bar yet |
+| CATCH | Loops the last bars of every Receive that is on, all at the same moment, and [saves the loops](#keep-a-loop-for-nightjar-drop) for Nightjar Drop. It says CAUGHT when they are on the card. Press it again for the live audio. LISTENING means that there isn't a whole bar yet. NOT SAVED means that the loop plays, but that Receive comes from a project saved before 0.9.0: [remove it and add it again](#if-something-isnt-right) |
 | A1 TO LIVE | Puts the Group into Ableton Live, each drum on a track of its own: see [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel) |
 
 A button is empty when there is nothing for it to do.
 
 ## Send a whole Group, each drum on its own channel
 
-*Sending a Group was tried on a Maschine+ with one kit of 16 sounds. The one button for all of it is not released yet.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, and then asks Live for a track for each, so that each drum of a kit has a track of its own. For the names it needs Send 0.6.0 or later. For the tracks, Live needs [Nightjar's script](#tracks-in-live-with-one-button); without it, choose the channels yourself.
+*Sending a Group was tried on a Maschine+ with one kit of 16 sounds. The one button for all of it is new in 0.9.0, and was tried there once.* One button in the [network mixer](#the-network-mixer) puts a Send on every sound of a Group, and then asks Live for a track for each, so that each drum of a kit has a track of its own. For the names it needs Send 0.6.0 or later. For the tracks, Live needs [Nightjar's script](#tracks-in-live-with-one-button); without it, choose the channels yourself.
 
 **Send the Group**
 1. Select the Group, then press **SHIFT + MIXER**.
@@ -271,7 +277,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 | Length | 1, 2, 4, 8 bars | 4 bars | How much to catch. If there isn't that much yet, or it is longer than 21 seconds, you get half of it, a quarter and so on |
 | Pads | Catch, Slices | Catch | What the pads do |
 | Loop | Display only | -- | **Filling**: less than one bar is there. **Ready**: you can catch. Then the length of the loop, or the slice that plays |
-| Keep | Off, On | Off | On saves the loop for Nightjar Drop: [see below](#keep-a-loop-for-nightjar-drop). Not released yet |
+| Keep | Off, On | Off | On saves the loop for Nightjar Drop: [see below](#keep-a-loop-for-nightjar-drop). New in 0.9.0 |
 | Kept | Display only | -- | Whether the loop is on the card |
 
 **With one pad (Pads on Catch).** Press Receive's own pad to catch, and again to go back to live. Each catch takes the newest bars.
@@ -295,7 +301,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 ### Keep a loop for Nightjar Drop
 
-*Not released yet, and not tried on a Maschine+.* While a loop plays, turn **Keep** on, or press **CATCH** in the front panel or the mixer, which does both. The front panel's **KEEP** is for a loop that you caught with a pad or the knob. The loop goes to the SD card, and [Nightjar Drop](DROP.md#loops-from-nightjar-receive) (0.12.0 or later) has it in its list, with its length and tempo. LOAD puts it on a pad.
+*New in 0.9.0, and tried only briefly on a Maschine+.* While a loop plays, turn **Keep** on, or press **CATCH** in the front panel or the mixer, which does both. The front panel's **KEEP** is for a loop that you caught with a pad or the knob. The loop goes to the SD card, and [Nightjar Drop](DROP.md#loops-from-nightjar-receive) (0.12.0 or later) has it in its list, with its length and tempo. LOAD puts it on a pad.
 
 - The whole loop is saved as it came in, from its first bar line on, without Receive's Level. Slices that you play are not in it.
 - Keep stays on for as long as that loop plays, and goes off with it. **Kept** says how it stands: Saving, Saved, or No card, Can't write or Card full. After one of the last three, Keep is off and you can turn it on again.
@@ -332,21 +338,19 @@ If you press OK without choosing a group, all slices stay together on one sound,
 
 With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it.
 
-![The front panel of Nightjar Send on the Maschine+: Enable On, Level -0.2 dB, green lamps for Status Sending and Signal Good, Channel Name Maschine+ Send, Devices 2, Link Tempo 120.0, Skipped 0. At the top are the group B1 Adder Kit, the CPU load, a drawing of the signal path and the Nightjar logo, and below them the Group Output meter](images/send-panel.png)
+![The front panel of Nightjar Send on the Maschine+: Enable On, Level 0.0 dB, a white lamp for Status Waiting and a green one for Signal Good, Channel Name Maschine+ Send, Devices 1, Link Tempo 88.0, Skipped 0. At the top are the number and name of the sound, Snare AllOfMe, the CPU load, a drawing of the signal path and the Nightjar logo, and below them the Sound Output meter](images/send-panel.png)
 
-*Nightjar Send on the group Adder Kit, sending to Live under its first name, "Maschine+ Send".*
+*Nightjar Send on a snare. It waits until another device listens to its channel; then Status says Sending.*
 
-Next to the title, the panel shows the group or sound that the plug-in is on, in the same format as Maschine's own top bar: its number on a tile in its colour, then its name. On the master it shows M and the project name. Use it to tell several Sends apart.
+![The front panel of Nightjar Receive on the Maschine+, its first page: Enable On, Level 0.0 dB, Channel Guitar Rig - Live, Delay 40 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 40 ms, and the Sound Output meter](images/receive-panel.png)
 
-![The front panel of Nightjar Receive on the Maschine+, its first page: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, green lamps for Status Receiving and Signal Good, Suggested 60 ms, and the Sound Output meter](images/receive-panel.png)
+*Nightjar Receive, playing a track from Live in sound 1.*
 
-*Nightjar Receive, playing Live's Main channel in sound 1.*
-
-![The second page of the same panel, the details: Devices 2, Link Tempo 120.0, Lost 0, Gaps 0, Reserve 250 ms, Stream Rate 44.1k, Left Out 0 ms](images/receive-panel-details.png)
+![The second page of the same panel, the details: Devices 2, Link Tempo 88.0, Lost 0, Gaps 0, Reserve 40 ms, Stream Rate 44.1k, Left Out 0 ms, Memory 21 s](images/receive-panel-details.png)
 
 *Its second page: nothing lost in the last minute. Over Wi-Fi, Lost and Gaps often go up for a while.*
 
-The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Memory** to Receive's second page, and these pages:
+Each panel has these pages:
 
 | Panel | Pages, with the arrow buttons |
 |---|---|
@@ -360,8 +364,8 @@ The photos are older than the pages for stems and Catch. Version 0.6.0 adds **Me
 **Two buttons for Receive** (new in 0.8.0, tried briefly on a Maschine+), above the right screen on every page of its panel:
 
 - **USE 70 ms** sets Delay to the Suggested Delay, whatever that is now. It is there once Receive has a suggestion.
-- **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays. The newest panel (not released yet) also saves the loop, as with KEEP.
-- **KEEP** (not released yet) is there while a loop plays. It [saves the loop for Nightjar Drop](#keep-a-loop-for-nightjar-drop), and is lit and says KEPT when it is on the card.
+- **CATCH** catches the last bars, and goes back to the live audio when you press it again. It is lit while the loop plays. Since 0.9.0 it also saves the loop, as with KEEP.
+- **KEEP** (since 0.9.0) is there while a loop plays. It [saves the loop for Nightjar Drop](#keep-a-loop-for-nightjar-drop), and is lit and says KEPT when it is on the card. NOT SAVED means that this Receive comes from a project saved before 0.9.0: remove it and add it again.
 
 **The colours:** brass is what you can change, and the network. Cream is a reading, and the sound on the Maschine+. The small drawing at the top shows where the sound goes.
 
@@ -427,7 +431,7 @@ You need Live 12.4 or later. Live 12 Lite works.
 
 1. In Live, open your Set. **Link Audio** must be on under Settings > Link. Link itself comes on with the button, and Live's tempo may change to that of the session.
 2. On the Maschine+, select the Group and open the mixer. Its Sends must be on.
-3. Press **A1 TO LIVE** (in 0.8.1: hold **SHIFT** and press **TRACKS A1**). Stay in the mixer while the button counts down from 20.
+3. Press **A1 TO LIVE**. Stay in the mixer while the button counts down from 20.
 4. The tracks come one after the other at the end of the Set, in the order of the sounds.
 
 - A Send that a track listens to already gets no second one, so you can press the button again after you add sounds.
@@ -470,7 +474,9 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 | Some slices are missing on the pads, or they all just catch and release | In keyboard mode, choose the chromatic scale. Set Pads to Slices, not Catch |
 | The caught loop is off the beat | Turn on Maschine's Link, then catch again |
 | The Catch or stems settings are missing | The version is 0.5.6 or older, or the project was saved with one. Remove the plug-in from the sound and add it again |
-| Stems says No card, Can't write or Card full | Check the card and its free space: at least 200 MB must be left |
+| Keep and Kept are missing, or CATCH says NOT SAVED | The Receive is older than 0.9.0, or the project was saved with an older one. Remove Receive from the sound and add it again |
+| A kept loop shows "Missing Sample" | Load it through Nightjar Drop 0.14.1 or later, not straight from the card: see [Keep a loop](#keep-a-loop-for-nightjar-drop) |
+| Stems or Kept says No card, Can't write or Card full | Check the card and its free space: at least 200 MB must be left |
 | The pads sound late in Live | That is mostly Live's Latency. See [Playing the pads through Live](#playing-the-pads-through-live) |
 | SHIFT + MIXER doesn't open the network mixer | It isn't installed, or Custom Resources need a RELOAD: see [Install the network mixer](#install-the-network-mixer) |
 | Sound Name is missing on Send's second page | The version is 0.5.6 or older, or the project was saved with one. Remove the Send from the sound and add it again |
@@ -498,7 +504,7 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 
 ### Install the network mixer
 
-The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. The [web installer](https://illperipherals.github.io/nightjar-network-audio/) does all of this for you. By hand, you need `nightjar-mixer-0.8.1.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
+The mixer is a script mod for **Custom Resources** on Maschine 3.7.3. The plug-ins work without it. The [web installer](https://illperipherals.github.io/nightjar-network-audio/) does all of this for you. By hand, you need `nightjar-mixer-0.9.0.zip` from [Releases](https://github.com/illperipherals/nightjar-network-audio/releases), the [mod loader](https://github.com/illperipherals/maschine-mod-loader), Python 3 and the SD card on your computer.
 
 1. On the Maschine+, press EXPORT once in Settings > SYSTEM > ADVANCED > Custom Resources.
 2. Connect the card, and make a copy of `Native Instruments/Maschine Resources/Custom`.

@@ -34,7 +34,7 @@ hills(207,9,3,FAR+(255,)); hills(221,7,11,NEAR+(255,))
 for to in (pic,here.parent.parent/"drop/pictures"):
     sky.crop((0,0,480,H)).convert("RGB").save(to/"sky-left.png"); sky.crop((480,0,960,H)).convert("RGB").save(to/"sky-right.png")
 logo=Image.open(here.parent/"nightjar-logo-flat.png").convert("RGBA"); logo=logo.crop(logo.getchannel("A").point(lambda v:255*(v>40)).getbbox())
-for to in (pic,here.parent.parent/"drop/pictures"): logo.resize((250,round(250*logo.height/logo.width)),Image.LANCZOS).save(to/"logo.png")
+for to,wide in ((pic,250),(here.parent.parent/"drop/pictures",222)): logo.resize((wide,round(wide*logo.height/logo.width)),Image.LANCZOS).save(to/"logo.png")     # Drop has buttons below it
 LOGO=(250,round(250*logo.height/logo.width))
 
 # one plug-in's strip, 114 x 229
