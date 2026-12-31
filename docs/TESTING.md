@@ -34,7 +34,7 @@ Version 0.9.0, December 2026. New are Keep in Receive, one page with three views
 
 ## Nightjar Drop, on a computer
 
-`drop/test/run.sh`, version 0.13.0, 31 December 2026, on Linux. It runs with every pull request.
+`drop/test/run.sh`, version 0.14.1, 31 December 2026, on Linux. It runs with every pull request.
 
 | Test | Result |
 |---|---|
@@ -114,7 +114,7 @@ The [test plan](TEST-PLAN.md) has the steps for the first point and for the main
 
 - **Tried on the Maschine+ on 31 December 2026, by the user's word (pull request 52, the Receive with Keep):** changing between LIVE, SOUNDS and CROWD works. A1 TO LIVE made the Sends and then the tracks in Live. A caught loop came into SOUNDS, but after LOAD Maschine said "Missing Sample". Drop 0.14.1 saves such loops as plain WAV files; after that everything worked, by the user's word ("looks like it all works"), with no details noted on CATCH in the mixer or on crackles. Chop a loop: one beat came back from a phone, loaded and played, and the phone said "That's you!".
 - **0.9.0, not tested on the Maschine+:** CATCH with several Receives, and whether it crackles while it saves, a full card, a chop with several phones, REMOVE A1, and stopping A1 TO LIVE halfway.
-- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, phones and tags that light up when a sound plays, crowd calls (both 0.8), crowd chop (0.13), writing calls on the device (0.10), the list of all sounds, sounds kept on the phone, above all on an iPhone (both 0.9), a pad's old sample after LOAD, and UNDO.
+- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing or at the same time, tags that light up on the big screen, crowd calls (both 0.8), writing calls on the device (0.10), the list of all sounds after a restart, sounds kept on the phone, above all on an iPhone (both 0.9), a pad's old sample after LOAD, and UNDO.
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.

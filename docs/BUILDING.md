@@ -82,6 +82,8 @@ drop/test/run.sh
 
 The version number is in three files, and they must agree: `mod.lua`, `NightjarDropPage.lua` and `server.py`. [Its guide](DROP.md#install) says how to put it on the card.
 
+`drop/test/preview.py` and `panel/mixer/preview.py` draw the guides' pictures of the pages from the real Lua code and stylesheets. Run them after a change to a page. They need Lua 5.4, Pillow and the font Inter.
+
 ## The web installer
 
 `installer/` is a page that puts the plug-ins, the front panels, the network mixer and [Nightjar Drop](DROP.md) on the SD card from Chrome or Edge, and the script for Live in the User Library. Other browsers get a ZIP to copy over. Here the panels run as a mod of the [mod loader](https://github.com/illperipherals/maschine-mod-loader), so they change none of the three files above. An older panel made with `make_overlay.py` is taken out first.

@@ -46,6 +46,16 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 | 4 | Save the project, open another one, then open it again | Channel, name and levels are as before, and the audio comes back by itself |
 | 5 | Play as you normally would, for as long as you like | No crash, no restart |
 
+With the [network mixer](USER-GUIDE.md#the-network-mixer), new in this form since 0.9.0:
+
+| | Do this | What should happen |
+|---|---|---|
+| 6 | In Live, install the [script](USER-GUIDE.md#the-colours-of-your-sounds-in-live). On the Maschine+, select a drum Group, press SHIFT + MIXER, then the last button, such as A1 TO LIVE | Every sound gets a Send, and then a track in Live with its name and colour. Live Lite allows only 8 tracks |
+| 7 | With a Receive that plays, press CATCH in the mixer | The last bars loop, without a crackle. The button says CAUGHT when the loop is on the card. Press it again for the live audio |
+| 8 | With Nightjar Drop installed, go on to SOUNDS, choose a pad and press LOAD | The loop is on the pad, and plays |
+
+In a project saved with a version before 0.9.0, remove Receive and add it again first, or the loop isn't kept.
+
 **Especially useful:** Live on Windows, a network cable at both ends, and more than one Send or Receive. We haven't tried the first two at all. With a cable at the Maschine+ only, Send and Receive worked. The Maschine+ needs a USB Ethernet adapter for a cable: tell us which one you use, and whether it works.
 
 ### Nightjar Drop
@@ -57,7 +67,8 @@ Set Maschine's tempo first, then turn on Link on both devices. In Live, also tur
 - **Several phones at once** while you play: does anything stutter?
 - **LOAD** on a pad that already has a sample: is the old one gone, and does UNDO bring it back?
 - **Crowd calls** with a few phones: do they all join and record, and does the mix sound like one crowd? And can you write a call of your own on the device, with EDIT and NEW?
-- **"That's you!":** does the phone light up when its sound plays, from the pad and from a pattern, and also with another group in focus?
+- **Crowd chop:** put a loop out with CROWD > Chop a loop. Do beats come back from several phones, and do they play in time?
+- **"That's you!":** one phone has lit up so far. Does it also work from a pattern, with another group in focus, and with several phones?
 - **SOUNDS**, turned to "all", after a restart: are the sounds of the night before there, and does LOAD work?
 - **My sounds** on the phone: does Save give you a file that plays, on an iPhone and on Android?
 - **The knobs:** 1 to 4 pick a sound, 5 to 8 scroll through the tags.
@@ -97,7 +108,7 @@ Other device and app (such as Windows 11, Live 12.4 Suite):
 Wi-Fi or cable, at which end:
 Power supply: original or other
 
-Which tests worked (1 to 5):
+Which tests worked (1 to 8):
 What went wrong, and about when:
 What you did just before:
 Does it happen again?
