@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.13.0"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.14.1"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -145,6 +145,17 @@ LOOPS = "Kept loops"                # where Nightjar Receive puts the loops that
 NEWS = "New"                        # the file there that says that one came
 
 
+def make_plain(path):
+    """A loop as Drop before 0.14.1 left it: with what Receive wrote after the audio. Maschine called it a missing sample"""
+    with open(path, "rb") as file:
+        size = struct.unpack_from("<I", file.read(44), 40)[0]
+        if os.path.getsize(path) <= 44 + size + size % 2:
+            return
+        file.seek(0)
+        data = file.read(MAX_BYTES)
+    write(path, make_wav(*read_wav(data)[:4]))
+
+
 def read_saved(samples):
     """The sounds of all nights, newest first. One that the list doesn't have goes by its file name"""
     found = []
@@ -170,6 +181,11 @@ def read_saved(samples):
         for name in files:
             path = os.path.join(folder, name)
             title, by, tags, loop = about.get(name) or [clean_text(re.sub(r"^\d{6}-\d+ ", "", name[:-4]), MAX_NAME), "", [], None]
+            try:
+                if loop or "loop" in tags:
+                    make_plain(path)
+            except (OSError, struct.error, Refused):
+                pass                    # it stays as it is
             try:
                 with open(path, "rb") as file:
                     speed = struct.unpack_from("<I", file.read(32), 28)[0]      # bytes a second, in the files made here
@@ -501,10 +517,10 @@ class Queue:
                     "secure": self.secure, "secure_name": self.secure_name, "address": self.address,
                     "limits": {"seconds": MAX_SECONDS, "tags": MAX_TAGS, "tag": MAX_TAG, "name": MAX_NAME}}
 
-    def reserve(self, guest):
-        """Refuses an upload before its data is read"""
+    def reserve(self, guest, chop=False):
+        """Refuses an upload before its data is read. A chop needs no open doors, only a loop that is offered"""
         with self.lock:
-            if not self.open:
+            if not self.open and not chop:
                 raise Refused(403, "Uploads are closed right now.")
             if len(self.crowded()) + sum(self.coming.values()) >= MAX_WAITING:
                 raise Refused(429, "The queue is full. Try again in a while.")
@@ -518,7 +534,7 @@ class Queue:
             if self.coming[guest] <= 0:
                 del self.coming[guest]
 
-    def add(self, guest, data, name, by, tags):
+    def add(self, guest, data, name, by, tags, chop=False):
         channels, rate, bits, pcm, seconds = read_wav(data)
         name, by = clean_text(name, MAX_NAME) or "Sound", clean_text(by, MAX_NAME)
         tags = clean_tags(tags, self.hidden)
@@ -531,7 +547,7 @@ class Queue:
         path = os.path.join(self.night, f"{time.strftime('%H%M%S')}-{number:03d} {file_name(name)}.wav")
         write(path, make_wav(channels, rate, bits, pcm))
         with self.lock:
-            if not self.open:           # closed while it was on its way
+            if not self.open and not chop:      # closed while it was on its way
                 os.remove(path)
                 raise Refused(403, "Uploads are closed right now.")
             self.keep({"id": number, "status": "waiting", "seconds": seconds, "name": name, "by": by, "tags": tags,
@@ -581,7 +597,7 @@ class Queue:
         if not loop:
             raise Refused(409, "This loop is over.")
         by = clean_text(by, 20)
-        added = self.add(guest, loop.chop(read_order(order)), f"{by}'s chop" if by else "Chop", by, "chop")
+        added = self.add(guest, loop.chop(read_order(order)), f"{by}'s chop" if by else "Chop", by, "chop", chop=True)
         with self.lock:
             loop.count += 1
             self.changed()
@@ -603,7 +619,7 @@ class Queue:
             try:
                 with open(old, "rb") as file:
                     data = file.read(MAX_BYTES)
-                *_, seconds = read_wav(data)
+                channels, rate, bits, pcm, seconds = read_wav(data)
                 title, by, loop = read_loop(data)
                 title = title or "Loop"
                 os.makedirs(self.night, exist_ok=True)
@@ -611,7 +627,8 @@ class Queue:
                     self.number += 1
                     number = self.number
                     path = os.path.join(self.night, f"{time.strftime('%H%M%S')}-{number:03d} {file_name(title)}.wav")
-                    os.replace(old, path)
+                    write(path, make_wav(channels, rate, bits, pcm))    # without the words beside the audio
+                    os.remove(old)
                     self.keep({"id": number, "status": "waiting", "seconds": seconds, "name": title, "by": by, "tags": ["loop"],
                                "path": path, "guest": "", "played": False, "loop": loop or (0, 0.0)})
                     self.changed()
@@ -1096,7 +1113,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if url.path == "/api/call/take":
                 self.take(field.get("token"), int(length))
                 return
-            self.queue.reserve(guest)
+            self.queue.reserve(guest, chop=url.path == "/api/chop")
             try:
                 with self.uploads:
                     if url.path == "/api/chop":

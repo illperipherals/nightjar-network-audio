@@ -45,7 +45,7 @@ local function tick(n) for _=1,n or 60 do p:onControllerTimer() end assert(not p
 local function part(k,i) return N["NightjarMixer"..k..i] end
 local function col(i) if not part("Plate",i).visible then for _,k in ipairs{"Bar","Name","NameTop","NameBottom","Fader","MeterLeft","Lamp","Value"} do assert(not part(k,i).visible) end return b[i].text.."|off|||" end return table.concat({b[i].text,b[i].selected and "on" or "off",part("Where",i).text.." "..part("Name",i).text,part("Status",i).text,part("Value",i).text},"|") end
 local function is(i,want) assert(col(i)==want,i..": "..col(i).." instead of "..want) end
-p:onShow(true); assert(N.NightjarMixerQuiet.text=="Listening..." and N.NightjarMixerQuiet.visible and N.NightjarMixerLogo.visible); tick()
+SHIFT=true; p:onShow(true); assert(N.NightjarMixerQuiet.text=="Listening..." and N.NightjarMixerQuiet.visible and N.NightjarMixerLogo.visible); tick()
 is(1,"SEND|on|MASTER Master|Sending|1.00"); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00"); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.50"); is(4,"SEND|off|B1 Pads|Sending|1.00"); is(5,"|off|||")
 assert(b[4].visible and not b[5].visible and leds=="1 1"); song.slots[1].params[1].value=0; kick.slots[2].params[1].value=0; tick(); local before=drawn; tick(); assert(drawn==before,"draws only changes"); song.slots[1].params[1].value=1; kick.slots[2].params[1].value=1; tick()
 -- looks: out and in differ, off is grey, the colour is the sound's, the logo stays while the right display is free
@@ -70,32 +70,56 @@ do local st=kick.slots[2].params[3]; local was=st.text; st.text=function() retur
 -- on and off, level, both on plug-ins that have no focus; releases and empty columns do nothing
 p:onScreenButton(3,true); p:onScreenButton(3,false); is(3,"RECEIVE|on|A1 : 3 Bass|Receiving|0.50"); p:onScreenButton(3,true); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.50"); is(4,"SEND|off|B1 Pads|Sending|1.00")
 p:onScreenEncoder(3,0.25); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75"); p:onScreenButton(7,true); p:onScreenEncoder(7,1); assert(not p.Failed)
--- SHIFT: the first button is about the group, the strips stay; without SHIFT all is as before
-NightjarSendGroup.getButton=function(shift) if NightjarSendGroup.Run then return "STOP 1/4",true end if shift then return "SEND A1",false end end; local pressed=0; NightjarSendGroup.press=function() pressed=pressed+1 end
-SHIFT=true; tick(6); assert(b[1].text=="SEND A1" and not b[1].selected and b[3].text=="" and not b[3].visible and part("Plate",2).visible and N.NightjarMixerLogo.visible); p:onScreenButton(1,true); p:onScreenButton(1,false); p:onScreenButton(3,true); assert(pressed==1); SHIFT=false; tick(6)
-is(1,"SEND|on|MASTER Master|Sending|1.00"); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75")
-NightjarSendGroup.Run={}; NightjarSendGroup.step=function() end; tick(6); assert(b[1].text=="STOP 1/4" and b[2].text=="SEND"); p:onScreenButton(1,true); assert(pressed==2); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00"); NightjarSendGroup.Run=nil; tick(6); is(1,"SEND|on|MASTER Master|Sending|1.00")
--- SHIFT: all Sends off and on, the stems of all, tracks in Live
-do local group=0; NI.DATA.StateHelper.getFocusGroupIndex=function() return group end; local stems,sent={},{}
+-- without SHIFT: the views, then what is about all; the strips stay. SHIFT brings their switches back
+do local group,look=0,{0,{0,1},{}}; NI.DATA.StateHelper.getFocusGroupIndex=function() return group end; NightjarSendGroup.look=function() return look[1],look[2],look[3] end
+  local pressed,message=0; NightjarSendGroup.getButton=function() if NightjarSendGroup.Run then return "STOP 1/4",true end return message end; NightjarSendGroup.press=function() pressed=pressed+1; if NightjarSendGroup.Run then NightjarSendGroup.Run,message=nil,"STOPPED" else NightjarSendGroup.Run={} end NightjarSendGroup.Message=message end; NightjarSendGroup.step=function() end
+  local function row() local t={} for i=1,8 do t[i]=b[i].text..(b[i].selected and "+" or "") assert(b[i].visible==(b[i].text~="")) end return table.concat(t,"|") end
+  local function wants(w) assert(row()==w,row().." instead of "..w) end
+  SHIFT=false; tick(20); wants("LIVE+|||LINK+|ALL OFF|||A1 TO LIVE"); assert(part("Plate",2).visible and N.NightjarMixerLogo.visible)
+  local opened={}; p.Views={live=error,sounds=function() opened[#opened+1]="sounds" end,crowd=function() opened[#opened+1]="crowd" end}; p:onScreenButton(1,true); p:onScreenButton(2,true); p:onScreenButton(3,true); p:onScreenButton(3,false); p:onScreenButton(7,true); assert(table.concat(opened," ")=="sounds crowd" and pressed==0); wants("LIVE+|SOUNDS|CROWD|LINK+|ALL OFF|||A1 TO LIVE")
+  SHIFT=true; tick(6); is(1,"SEND|on|MASTER Master|Sending|1.00"); is(3,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75"); SHIFT=false; tick(20)
+  -- another view takes the buttons at once: nothing is drawn on them any more
+  p.Views.sounds=function() p:onShow(false); b[1].text="theirs" end; p:onScreenButton(2,true); assert(b[1].text=="theirs"); p:onShow(true); tick(); p.Views={}
+  local stems,sent={},{}
   local function full(s,name) local q=s.params; for i=4,12 do q[i]=param("p"..i,0,function() return ({[5]=name,[12]="Off"})[i] or "" end) end q[9]=param("Record Stems",0,onoff); q[10]=param("Stems",0,function() return stems.text end); q[11]=param("Stems Length",0,function() return "1:23" end) return q end
   local late=send(1); full(late,"Late"); bass.slots[2]=late; full(kick.slots[2],"Kick"); tick()
   local open=io.open; io.open=function() return {write=function(_,t) sent[#sent+1]=t end,close=function() end} end; NightjarSoundColors.Written=nil
-  stems.text="Ready"; SHIFT=true; tick(6); local function row() local t={} for i=1,8 do t[i]=b[i].text..(b[i].selected and "+" or "") end return table.concat(t,"|") end
-  assert(row()=="SEND A1|ALL OFF+|REC STEMS|TRACKS A1|LINK+|||",row())
-  p:onScreenButton(5,true); assert(link.value==false and row():match("|LINK|")); p:onScreenButton(5,true); assert(link.value and row():match("|LINK%+|"))
+  -- some sounds were given no Send by hand: then the button is for the tracks alone
+  stems.text="Ready"; tick(20); wants("LIVE+|||LINK+|ALL OFF|REC STEMS||A1 TO LIVE")
+  p:onScreenButton(4,true); assert(link.value==false); wants("LIVE+|||LINK|ALL OFF|REC STEMS||A1 TO LIVE"); p:onScreenButton(4,true); assert(link.value)
   -- off takes all of them, on the master and in other groups too, but no Receive; then on
-  local rec=bass.slots[1].params[1]; local was=rec.value; rec.value=1; p:onScreenButton(2,true); tick(12); assert(song.slots[1].params[1].value==0 and kick.slots[2].params[1].value==0 and late.params[1].value==0 and rec.value==1); assert(row()=="SEND A1|ALL ON|REC STEMS||LINK+|||",row()); rec.value=was
-  p:onScreenButton(2,true); tick(12); assert(B.slots[1].params[1].value==1 and late.params[1].value==1 and row():match("ALL OFF%+")); B.slots[1].params[1].value=0
+  local rec=bass.slots[1].params[1]; local was=rec.value; rec.value=1; look={0,{},{}}; p:onScreenButton(5,true); tick(20); assert(song.slots[1].params[1].value==0 and kick.slots[2].params[1].value==0 and late.params[1].value==0 and rec.value==1); wants("LIVE+|||LINK+|ALL ON|REC STEMS||"); rec.value=was
+  p:onScreenButton(5,true); tick(20); assert(B.slots[1].params[1].value==1 and late.params[1].value==1 and row():match("ALL OFF")); B.slots[1].params[1].value=0
   -- a Send taken out while they are switched is passed over
-  p:onScreenButton(2,true); table.remove(bass.slots); late.dead=true; tick(); assert(kick.slots[2].params[1].value==0); p:onScreenButton(2,true); tick(12); late.dead=false; bass.slots[2]=late; B.slots[1].params[1].value=0; tick()
+  p:onScreenButton(5,true); table.remove(bass.slots); late.dead=true; tick(); assert(kick.slots[2].params[1].value==0); p:onScreenButton(5,true); tick(12); late.dead=false; bass.slots[2]=late; B.slots[1].params[1].value=0; tick()
   -- stems: start, stop, start again when Maschine has kept the old value
-  local r=kick.slots[2].params[9]; p:onScreenButton(3,true); assert(r.value==1); stems.text="Recording"; tick(6); assert(row():match("STOP 1:23%+")); p:onScreenButton(3,true); assert(r.value==0); stems.text="Saving"; tick(6); assert(row():match("SAVING")); stems.text="Card full"; tick(6); assert(row():match("CARD FULL"))
-  stems.text="Saved"; r.value=1; local turns,add={},NI.DATA.ParameterAccess.addParameterWheelDelta; NI.DATA.ParameterAccess.addParameterWheelDelta=function(a,q,d,...) turns[#turns+1]=d; add(a,q,d,...) end; p:onScreenButton(3,true); assert(r.value==1 and table.concat(turns," ")=="-200 200"); NI.DATA.ParameterAccess.addParameterWheelDelta=add
-  -- tracks: only the group's, in the order of its sounds; the file says the plain colours again after a while, on a second press, and when the page goes
-  sent={}; p:onScreenButton(4,true); assert(#sent==1 and sent[1]=="010104 Kick\n010304 Late\nend\n",sent[1]); tick(6); assert(row():match("|ASKING 20%+|")); tick(980); assert(#sent==1); tick(20); assert(#sent==2 and sent[2]=="FFFF00 Kick\nFFFF00 Late\nend\n",sent[2]); assert(row():match("TRACKS A1"))
-  p:onScreenButton(4,true); p:onScreenButton(4,true); assert(#sent==4 and sent[4]==sent[2]); p:onScreenButton(4,true); p:onShow(false); assert(#sent==6 and sent[6]==sent[2]); p:onShow(true)
-  group=1; tick(6); assert(row()=="SEND A1|ALL OFF+|REC STEMS||LINK+|||",row()); p:onScreenButton(4,true); assert(#sent==6)
-  io.open=open; SHIFT=false; table.remove(bass.slots); for i=12,4,-1 do kick.slots[2].params[i]=nil end; tick() end
+  local r=kick.slots[2].params[9]; p:onScreenButton(6,true); assert(r.value==1); stems.text="Recording"; tick(20); assert(row():match("STOP 1:23%+")); p:onScreenButton(6,true); assert(r.value==0); stems.text="Saving"; tick(20); assert(row():match("SAVING")); stems.text="Card full"; tick(20); assert(row():match("CARD FULL"))
+  stems.text="Saved"; r.value=1; local turns,add={},NI.DATA.ParameterAccess.addParameterWheelDelta; NI.DATA.ParameterAccess.addParameterWheelDelta=function(a,q,d,...) turns[#turns+1]=d; add(a,q,d,...) end; p:onScreenButton(6,true); assert(r.value==1 and table.concat(turns," ")=="-200 200"); NI.DATA.ParameterAccess.addParameterWheelDelta=add
+  -- all sounds have their Send: the button asks for the tracks, only the group's, in the order of its sounds; the file says the plain colours again after a while, on a second press, and when the page goes
+  tick(20); sent={}; p:onScreenButton(8,true); assert(#sent==1 and sent[1]=="010104 Kick\n010304 Late\nend\n" and pressed==0,sent[1]); tick(6); assert(row():match("|ASKING 20%+$")); tick(980); assert(#sent==1); tick(20); assert(#sent==2 and sent[2]=="FFFF00 Kick\nFFFF00 Late\nend\n",sent[2]); assert(row():match("A1 TO LIVE$"))
+  p:onScreenButton(8,true); p:onScreenButton(8,true); assert(#sent==4 and sent[4]==sent[2]); p:onScreenButton(8,true); p:onShow(false); assert(#sent==6 and sent[6]==sent[2]); p:onShow(true)
+  group,look=1,{1,{},{}}; tick(20); wants("LIVE+|||LINK+|ALL OFF|REC STEMS||"); p:onScreenButton(8,true); assert(#sent==6 and pressed==0)
+  -- one press: first the Sends, then, once a search has found them, the tracks. Only the button to stop shows meanwhile
+  group,look=0,{0,{4},{1}}; tick(20); p:onScreenButton(8,true); assert(pressed==1); wants("LIVE+|||||||STOP 1/4+"); p:onScreenButton(5,true); p:onScreenButton(2,true); assert(late.params[1].value==1); tick(20); assert(#sent==6)
+  NightjarSendGroup.Run,message,look=nil,"DONE",{0,{},{1,4}}; NightjarSendGroup.Message="DONE"; tick(100); assert(#sent==7 and sent[7]:match("^010104 Kick") and p.AskUntil and not p.ToLive,#sent); p:onScreenButton(8,true); assert(#sent==8); message=nil; NightjarSendGroup.Message=nil
+  -- stopped, or on another group by then: no tracks
+  look={0,{4},{1}}; tick(20); p:onScreenButton(8,true); p:onScreenButton(8,true); assert(pressed==3 and not p.ToLive); tick(100); message=nil; NightjarSendGroup.Message=nil
+  p:onScreenButton(8,true); NightjarSendGroup.Run,NightjarSendGroup.Message=nil,"NO PLUG-IN"; tick(100); assert(not p.ToLive); p:onScreenButton(8,true); NightjarSendGroup.Run,NightjarSendGroup.Message=nil,"DONE"; group=1; tick(100); assert(not p.ToLive and #sent==8); group=0; NightjarSendGroup.Message=nil
+  -- all Sends of the group are off and were put there by the button: it takes them away, and no tracks follow. By hand: it leaves them
+  look={0,{},{1,4}}; late.params[1].value=0; kick.slots[2].params[1].value=0; tick(20); assert(row():match("REMOVE A1$")); local n=pressed; p:onScreenButton(8,true); assert(pressed==n+1 and not p.ToLive); NightjarSendGroup.Run=nil; look={0,{},{}}; tick(20); assert(row():match("||$")); kick.slots[2].params[1].value=1
+  -- a Send put on one sound by hand is a choice: the others get none
+  look={0,{4},{}}; tick(20); n=pressed; p:onScreenButton(8,true); assert(pressed==n and #sent==9); p:onScreenButton(8,true)
+  -- CATCH: every Receive that is on and has memory, at once, and it is kept without another press
+  local onText=function(q) return q.value>=0.5 and "On" or "Off" end; local loop,kept="Filling","--"
+  local function memory(s,new) local q=s.params; for i=7,22 do q[i]=param("q"..i,0,function() return "" end) end q[17]=param("Catch",0,onText); q[20]=param("Loop",0,function() return loop end); if new then q[21]=param("Keep",0,onText); q[22]=param("Kept",0,function() return kept end) end return q end
+  local old=receive(1); bass.slots[3]=old; memory(old); local q=memory(bass.slots[1],true); q[1].value=1; tick(); assert(row():match("|LISTENING|")); p:onScreenButton(7,true); assert(q[17].value==0)
+  loop="Ready"; tick(20); assert(row():match("|CATCH|")); p:onScreenButton(7,true); assert(q[17].value==1 and old.params[17].value==1 and q[21].value==0); loop="4 bars"; tick(60); assert(q[21].value==1); kept="Saving"; tick(20); assert(row():match("|SAVING%+|")); kept="Saved"; tick(20); assert(row():match("|CAUGHT%+|"))
+  -- Receive did not take Keep yet: asked again, but not for ever, and not when the card refused
+  kept,q[21].value="--",0; tick(60); assert(q[21].value==1); q[21].value=0; tick(200); q[21].value=0; tick(60); assert(q[21].value==0 and not p.Keeping); kept="Card full"; tick(20); assert(row():match("|CARD FULL%+|"))
+  p:onScreenButton(7,true); assert(q[17].value==0 and old.params[17].value==0 and not p.Keeping); loop,kept="Ready","No card"; tick(20); p:onScreenButton(7,true); assert(q[17].value==1); tick(100); assert(q[21].value==0); p:onScreenButton(7,true)
+  -- a Receive that is off neither catches nor counts
+  q[1].value,old.params[1].value=0,0; tick(20); assert(row():match("|REC STEMS||")); p:onScreenButton(7,true); assert(q[17].value==0); table.remove(bass.slots); for i=22,7,-1 do q[i]=nil end
+  io.open=open; SHIFT=true; table.remove(bass.slots); for i=12,4,-1 do kick.slots[2].params[i]=nil end; tick() end
 -- a plug-in is taken out while the page shows: never touched again, and gone after the next search
 kick.slots[2].dead=true; table.remove(kick.slots,2); p:onScreenButton(2,true); p:onScreenEncoder(2,1); assert(not p.Failed,log[#log]); tick(); is(2,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75")
 -- a whole group goes

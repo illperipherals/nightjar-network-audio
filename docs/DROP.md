@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.13.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, crowd chop, the list of saved sounds, loops from Nightjar Receive, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.14.1.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, crowd chop, the page as it is since 0.14.0, the list of saved sounds, loops from Nightjar Receive, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -28,32 +28,49 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 ## On the Maschine+
 
-**SHIFT + SAMPLE** opens the page and closes it again. Uploads go on while it is closed.
+**SHIFT + SAMPLE** opens the page and closes it again. Uploads go on while it is closed. The first three buttons are the same everywhere, and the last one does the main thing:
 
-![Drawing of the page: the waiting sounds with the tag loud on the left; the picked one, its tags, the pad, the strip of tags with loud picked, and the address on the right](images/drop-page.png)
+| View | What it is for |
+|---|---|
+| LIVE | The [network mixer](USER-GUIDE.md#the-network-mixer), if you have its newest version. It is a mod of its own |
+| SOUNDS | Put a sound on a pad |
+| CROWD | Ask the room for something |
+
+### Sounds
+
+![Drawing of the page: the two new sounds on the left; the picked one, its tags, the pad, the strip with "new 2" picked, and the address on the right](images/drop-page.png)
 
 *A drawing, not a photo.*
 
 | Control | What it does |
 |---|---|
-| OPEN / CLOSE | Lets people send sounds, or stops them. Closed after every start |
-| CALL | Asks the whole crowd for one sound: see [Crowd calls](#crowd-calls) |
-| CHOP / END CHOP | Offers the picked sound to the phones, to be put in a new order: see [Crowd chop](#crowd-chop) |
-| SAVED | Shows every sound on the card instead of the waiting ones: see [Saved sounds](#saved-sounds) |
 | 4-D encoder or knobs 1 to 4 | Pick a sound |
-| Knobs 5 to 8 | Scroll through the tags above them. The list shows only the sounds with the picked tag |
-| ALL TAGS | Shows all sounds again |
+| Knobs 5 to 8 | Choose what the list shows: the **new** sounds, **all** sounds, or those with one tag |
 | Pads | Pick the pad, and play as always. A press never loads anything |
-| SKIP | Takes the sound off the list |
+| SKIP | Takes a new sound off the list |
 | LOAD | Puts the sound on the pad, and the next one is picked |
 
-### Saved sounds
+### All sounds
 
-Every sound is saved on the card as it arrives, with its name, sender and tags. You don't have to do anything for it. **SAVED** lists them all, the newest first, also those from other nights and those that you have loaded before. The tags on the knobs and LOAD work as always, and a loaded sound stays in the list. Press SAVED again for the waiting sounds.
+Every sound is saved on the card as it arrives, with its name, sender and tags. You don't have to do anything for it. **all** has them, the newest first, also those from other nights and those that you have loaded before. A loaded sound stays there.
 
-- It works with the doors closed, and doesn't open them.
 - The list has the newest 500. Skipped sounds are not in it.
 - The files are in `Native Instruments/Nightjar Drop/<date>`, skipped ones in `Skipped` below that. The names, senders and tags are in `Sounds.txt` beside them. Everything stays until you delete it on a computer, and a project that uses a sound needs its file there.
+
+### Crowd
+
+![Drawings of the page: the list of what to ask for, with "Everybody clap!" picked and the START button; the countdown with "37 phones are in"; and "Chop a loop" while it is on, with 6 beats that came back](images/drop-call-page.png)
+
+*Drawings, not photos.*
+
+Pick what you want from the room, and press **START**. **STOP** ends it. What is on says **on now** in the list, and what comes back is in SOUNDS.
+
+| In the list | What happens |
+|---|---|
+| Send us any sound | People can send sounds from their phones until you stop it. It is off after every start of the Maschine+ |
+| Chop a loop | The phones get a loop of yours to put in a new order: see [Crowd chop](#crowd-chop) |
+| Everybody clap!, and the others | Everyone makes one sound at the same moment: see [Crowd calls](#crowd-calls) |
+| Write a new call... | Adds a call of your own: see [Change the calls](#change-the-calls) |
 
 ## With Nightjar Send and Receive
 
@@ -63,9 +80,9 @@ Every sound is saved on the card as it arrives, with its name, sender and tags. 
 
 ### Loops from Nightjar Receive
 
-Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. With **Keep** that loop goes into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs a Receive that isn't released yet, and has only been tried on a computer.
+Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. CATCH also puts that loop into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs a Receive that isn't released yet, and has only been tried on a computer.
 
-- It works with the doors closed and doesn't open them. If Drop isn't running yet, opening its page starts it, and that fetches the loops.
+- It works while nobody can send. If Drop isn't running yet, opening its page starts it, and that fetches the loops.
 - The loop starts on a bar line and is a whole number of bars long. It keeps the tempo it was caught at.
 - Loops are yours: guests neither see their tag in the cloud nor hear of them when they play, and loops take no place in the list from the guests.
 
@@ -92,11 +109,11 @@ A page for everyone in the room to look at: `/cloud` at the same address, such a
 
 ![The big screen: the tag cloud on the left, a QR code with "Scan to send" on the right, and the address below](images/drop-screen.png)
 
-It shows a QR code of the guests' page, the tag cloud, and the countdown of a crowd call. The code is there while the doors are open and while people can join a call. It holds the number of the Maschine+, because some phones can't find its name, or your own domain if you have [a certificate for it](#recording-and-the-phones-warning).
+It shows a QR code of the guests' page, the tag cloud, and the countdown of a crowd call. The code is there while people can send, chop a loop or join a call. It holds the number of the Maschine+, because some phones can't find its name, or your own domain if you have [a certificate for it](#recording-and-the-phones-warning).
 
 **Without a screen:** open the page before the show and print the code. It works as long as the Maschine+ keeps its address, so fix that in the router first. The phones must be on the same Wi-Fi: the code doesn't bring them onto it.
 
-**Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press OPEN or CLOSE. The names of sounds are not filtered, but only you see them.
+**Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you start or stop "Send us any sound". The names of sounds are not filtered, but only you see them.
 
 ### Crowd calls
 
@@ -104,24 +121,20 @@ You ask, everyone does it at the same moment, and all phones together make one b
 
 ![A phone with "Everybody clap!" and a countdown, the same phone after "I'm in", at the moment itself with "NOW!", and after it; below, the big screen with the countdown and with "NOW!"](images/drop-call.png)
 
-![Drawing of the page on the Maschine+: the list of calls with "Everybody clap!" picked and the GO button, and below it the countdown with "37 phones are in"](images/drop-call-page.png)
-
-*A drawing, not a photo.*
-
-1. Press **CALL**, pick what to ask for with the encoder, and press **GO**. It works with the doors open or closed.
-2. Every phone that has the page open, and the big screen, count down from 20. People tap **I'm in** and allow the microphone. Your page shows how many are in, and CANCEL calls it off.
+1. In **CROWD**, pick what to ask for with the encoder, and press **START**.
+2. Every phone that has the page open, and the big screen, count down from 20. People tap **I'm in** and allow the microphone. Your page shows how many are in, and STOP calls it off.
 3. **Turn the music down for the moment itself.** The phones hear everything in the room.
 4. At zero everything says NOW!, and the phones record 4 seconds by themselves and send them.
 5. Drop lines the takes up, spreads them from left to right and mixes them. The sound is then picked in your list, with the tag `crowd`. LOAD puts it on a pad, and when it plays, every phone that took part lights up.
 
-- **Your own calls:** press CALL, and change the list on the device: see [Change the calls](#change-the-calls).
+- **Your own calls:** change the list on the device: see [Change the calls](#change-the-calls).
 - **Ask people to open the page and record something early in the night.** The first time, a phone shows its warning about the connection, and 20 seconds are short for that.
 - Up to 150 phones can join one call. Only the mix is saved, not the single takes.
 - A phone that is slow to send holds the mix up for 25 seconds, or up to a minute more if it has begun to send.
 
 ### Change the calls
 
-Press **CALL**. EDIT changes the picked call, NEW adds one, and DELETE asks once more before it deletes. EDIT and NEW open a keyboard, much like Maschine's own for names:
+In **CROWD**, EDIT changes the picked call, and DELETE asks once more before it deletes. **Write a new call...** at the end of the list adds one. Writing opens a keyboard, much like Maschine's own for names:
 
 ![Drawing of the keyboard page on the Maschine+: "New call" on the left; on the right the text "Bark like a dog", three rows of letters, digits and signs, and the buttons CLEAR, SPACE, BACKSPACE, CANCEL and SAVE](images/drop-call-edit.png)
 
@@ -137,7 +150,7 @@ Press **CALL**. EDIT changes the picked call, NEW adds one, and DELETE asks once
 
 A call has at most 60 characters. When you delete the last one, the built-in calls come back.
 
-You can also write the list on a computer: it is the text file `Crowd calls.txt`, one call a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press CALL.
+You can also write the list on a computer: it is the text file `Crowd calls.txt`, one call a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you open the page.
 
 ### Crowd chop
 
@@ -145,12 +158,12 @@ You give the crowd a loop, and they send it back in an order of their own.
 
 ![The phones: the invitation "Chop the beat", the 16 colored pads with the new order above them, "Who made this?" with a name, and "Sent!"](images/drop-chop.png)
 
-1. Press **OPEN**, so that people can send.
-2. Pick a sound that loops, such as [one from Nightjar Receive](#loops-from-nightjar-receive), and press **CHOP**. It also works in the SAVED list.
+1. In **CROWD**, pick **Chop a loop**. It takes the sound that is picked in SOUNDS, or else your newest [loop from Nightjar Receive](#loops-from-nightjar-receive). Knobs 5 to 8 choose another one.
+2. Press **START**. People need nothing else to be on.
 3. Every open page shows **Chop the beat**, within a few seconds. Who says "Not now", or is recording, finds a button for it on the first page.
 4. On the phone the loop is cut into 16 equal slices, and plays. Each tap on a pad puts that slice in the white box and moves on to the next one. **Mix it up** makes a new order by itself, and **Undo** takes back a step. A name is optional.
 5. The new beats arrive in your list with the tag `chop`. Load them like any other sound. When one plays, its phone lights up.
-6. **END CHOP** takes the loop back. Beats that people are still making count for 2 minutes more.
+6. **STOP** takes the loop back. Beats that people are still making count for 2 minutes more.
 
 - **A beat that comes back has exactly the loop's length**, so it stays in time with it. The phone sends only the order, and the Maschine+ cuts the new sound from its own file. So the quality is that of your loop.
 - **Use a loop of whole bars.** The slices are equal parts: a loop of one bar gives sixteenth notes, one of four bars quarter notes. Other sounds work too, from 1 to 30 seconds.
@@ -180,9 +193,9 @@ Browsers give a page the microphone only over a secure connection (HTTPS), and n
 
 30 seconds and 12 MB a sound, 5 waiting sounds for each phone, 64 in all. Uploads stop when the card has less than 200 MB free.
 
-After a restart no sound is waiting any more; all of them are under [SAVED](#saved-sounds).
+After a restart no sound is new any more; they are under [all](#all-sounds).
 
-There is no password: everyone on the network can send while it is open. Your audience needs to know that their sounds may be played and recorded; the page says so.
+There is no password: everyone on the network can send while "Send us any sound" is on. Your audience needs to know that their sounds may be played and recorded; the page says so.
 
 ## Send from a program
 

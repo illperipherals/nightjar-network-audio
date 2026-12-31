@@ -36,6 +36,7 @@ Label.NightjarDropInfo
     foreground-color: rgb(196, 190, 220);
 }
 Label.NightjarDropInfo[look=on] { foreground-color: $colorBlack; }
+Label.NightjarDropInfo[look=new] { foreground-color: rgb(143, 220, 255); }
 
 Label.NightjarDropQuiet
 {

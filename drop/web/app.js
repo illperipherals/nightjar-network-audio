@@ -395,7 +395,7 @@ watch((news) => {
   chop.follow(state);
   if (!awake && state.run === mine.run) follow();        // opened again
   at("name").maxLength = at("by").maxLength = state.limits.name;
-  doors(!state.open ? "Closed right now" : state.waiting ? `Open · ${state.waiting} waiting` : "Open");
+  doors(!state.open ? state.chop ? "Chop the beat" : "Closed right now" : state.waiting ? `Open · ${state.waiting} waiting` : "Open");
 }, () => {
   state.open = false;
   chop.follow(state);

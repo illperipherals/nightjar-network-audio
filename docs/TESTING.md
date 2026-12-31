@@ -43,7 +43,7 @@ Version 0.8.1, December 2026. It has the plug-ins of 0.7.0 and the script for Li
 | Crowd chop: the new sound has the loop's length to the sample, with 16 and 24 bit, mono and stereo, and lengths that don't divide by 16; bad orders are refused | Pass |
 | Crowd chop by hand in Chromium at two phone sizes with the real server, from the invitation to "That's you!" (not part of the script) | Pass. By the numbers in the file, not by ear |
 | The QR code on the big screen, read back by two QR readers on the computer, for addresses of every length up to 106 characters | Pass. Not yet tried with a phone |
-| The page for the Maschine+ against the real server, with an imitation of Maschine: list, knobs, tags, pads, LOAD, SKIP, SAVED also after a restart, writing, changing and deleting calls | Pass |
+| The page for the Maschine+ against the real server, with an imitation of Maschine: both views, list, knobs, new, all and tags, pads, LOAD, SKIP, all sounds also after a restart, starting and stopping uploads, a chop and calls, writing, changing and deleting calls | Pass |
 
 ## On the Maschine+
 
@@ -112,7 +112,9 @@ Network: both devices go through a GL.iNet Opal router. The earlier results are 
 
 The [test plan](TEST-PLAN.md) has the steps for the first point and for the main untested setups.
 
-- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, phones and tags that light up when a sound plays, crowd calls (both 0.8), crowd chop (0.13), writing calls on the device (0.10), SAVED, sounds kept on the phone, above all on an iPhone (both 0.9), a pad's old sample after LOAD, and UNDO.
+- **Tried on the Maschine+ on 31 December 2026, by the user's word (pull request 52, the Receive with Keep):** changing between LIVE, SOUNDS and CROWD works. A1 TO LIVE made the Sends and then the tracks in Live. A caught loop came into SOUNDS, but after LOAD Maschine said "Missing Sample". Drop 0.14.1 saves such loops as plain WAV files; after that everything worked, by the user's word ("looks like it all works"), with no details noted on CATCH in the mixer or on crackles. Chop a loop: one beat came back from a phone, loaded and played, and the phone said "That's you!".
+- **One page with three views (pull request 52), not released, not tested on the Maschine+:** CATCH with several Receives and whether it crackles while it saves, a caught loop on a pad, a chop with several phones, REMOVE A1, and stopping A1 TO LIVE halfway.
+- **Nightjar Drop, not tested on the Maschine+:** a phone's recording played on a pad, trimming in a loud room, the tags on knobs 5 to 8 (0.7), several phones while playing, phones and tags that light up when a sound plays, crowd calls (both 0.8), crowd chop (0.13), writing calls on the device (0.10), the list of all sounds, sounds kept on the phone, above all on an iPhone (both 0.9), a pad's old sample after LOAD, and UNDO.
 - **The Maschine+ switched off once** while an early Receive ran on USB-C power. A 10-minute repeat on the original supply was fine. The cause is unknown.
 - On the test network, audio from Live sometimes stalled for up to half a second. The Maschine+ also changed its network address often. The Wi-Fi is the likely cause, not proven.
 - Maschine counted audio overloads while plug-ins were being added. None were linked to Send or Receive, and the cause is unknown.
