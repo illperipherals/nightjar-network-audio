@@ -472,7 +472,9 @@ Pads that you hear through Live sound late, because the audio goes over the netw
 | Some slices are missing on the pads, or they all just catch and release | In keyboard mode, choose the chromatic scale. Set Pads to Slices, not Catch |
 | The caught loop is off the beat | Turn on Maschine's Link, then catch again |
 | The Catch or stems settings are missing | The version is 0.5.6 or older, or the project was saved with one. Remove the plug-in from the sound and add it again |
-| Stems says No card, Can't write or Card full | Check the card and its free space: at least 200 MB must be left |
+| Keep and Kept are missing | The Receive is older than 0.9.0, or the project was saved with an older one. Remove Receive from the sound and add it again |
+| A kept loop shows "Missing Sample" | Load it through Nightjar Drop 0.14.1 or later, not straight from the card: see [Keep a loop](#keep-a-loop-for-nightjar-drop) |
+| Stems or Kept says No card, Can't write or Card full | Check the card and its free space: at least 200 MB must be left |
 | The pads sound late in Live | That is mostly Live's Latency. See [Playing the pads through Live](#playing-the-pads-through-live) |
 | SHIFT + MIXER doesn't open the network mixer | It isn't installed, or Custom Resources need a RELOAD: see [Install the network mixer](#install-the-network-mixer) |
 | Sound Name is missing on Send's second page | The version is 0.5.6 or older, or the project was saved with one. Remove the Send from the sound and add it again |

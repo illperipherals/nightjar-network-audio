@@ -74,7 +74,7 @@ Other panels in the same Custom folder keep working. If an installer for other i
 
 ## Nightjar Drop
 
-There is nothing to build: `drop/` holds a Lua page for the Maschine+, a server in Python and the web pages it serves. The tests need Python 3, Node.js and Lua 5.4:
+There is nothing to build: `drop/` holds a Lua page for the Maschine+, a server in Python and the web pages it serves. The tests need Linux, Python 3, Node.js and Lua 5.4. On a Mac the server doesn't start, because it sets a priority that only Linux has:
 
 ```bash
 drop/test/run.sh

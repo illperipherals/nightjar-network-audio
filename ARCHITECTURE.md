@@ -220,7 +220,7 @@ Known and not fixed: joining sometimes takes about 5 seconds. Three or more peer
 ## 10. Build and test
 
 - `scripts/setup.sh` fetches and patches the sources. `scripts/build.sh` cross-compiles in a Docker image made from NI's SDK and runs the VST3 validator (47 of 47 for each). Output: `dist/*.vst3`.
-- `scripts/test-mac.sh [playout catching loops counts watch names feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `names`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
+- `scripts/test-mac.sh [playout catching loops counts watch stems names many feature recovery safety plugin link]` runs on macOS: simulated playout, pure logic, real Link peers over an isolated port, recovery with shortened waits, a guard that counts allocations, locks and waits in `process()`, both plug-ins as a host sees them, and Link's own unit tests. Run `stems`, `names`, `many`, `feature`, `recovery`, `safety` and `plugin` alone; they are sensitive to timing.
 - `scripts/test-panel.sh <Built-in/3.7.3>` checks the panel without a device.
 - `drop/test/run.sh` tests Nightjar Drop: the server, the phone page's audio code, and the Lua page against the real server. `node installer/test/run.mjs <mod loader>` tests the installer. Both run on Linux with every pull request.
 - `probe` separates causes: if the probe records a stream intact on the same computer, the fault is in the receiving application.
