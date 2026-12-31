@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. And with a crowd call, the whole room makes one sound together. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.9.2.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.10.0.** On one Maschine+, sounds sent from a phone were loaded on pads. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, phones that light up when their sound plays, crowd calls, changing the calls on the device, the list of saved sounds, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -99,10 +99,30 @@ You ask, everyone does it at the same moment, and all phones together make one b
 4. At zero everything says NOW!, and the phones record 4 seconds by themselves and send them.
 5. Drop lines the takes up, spreads them from left to right and mixes them. The sound is then picked in your list, with the tag `crowd`. LOAD puts it on a pad, and when it plays, every phone that took part lights up.
 
-- **Your own calls:** write them in a text file named `Crowd calls.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It replaces the built-in list, and is read each time you press CALL.
+- **Your own calls:** press CALL, and change the list on the device: see [Change the calls](#change-the-calls).
 - **Ask people to open the page and record something early in the night.** The first time, a phone shows its warning about the connection, and 20 seconds are short for that.
 - Up to 150 phones can join one call. Only the mix is saved, not the single takes.
 - A phone that is slow to send holds the mix up for 25 seconds, or up to a minute more if it has begun to send.
+
+### Change the calls
+
+Press **CALL**. EDIT changes the picked call, NEW adds one, and DELETE asks once more before it deletes. EDIT and NEW open a keyboard, much like Maschine's own for names:
+
+![Drawing of the keyboard page on the Maschine+: "New call" on the left; on the right the text "Bark like a dog", three rows of letters, digits and signs, and the buttons CLEAR, SPACE, BACKSPACE, CANCEL and SAVE](images/drop-call-edit.png)
+
+*A drawing, not a photo.*
+
+| Control | What it does |
+|---|---|
+| 4-D encoder, or knobs 5 to 8 | Turn to a letter, sign or digit. Tilting the encoder moves over the keyboard |
+| Press the 4-D encoder | Types it |
+| Knobs 1 to 4 | Move the cursor in the text |
+| SPACE, BACKSPACE, CLEAR | Type a space, take away the character before the cursor, or empty the text |
+| SAVE, CANCEL | Keep the call on the card, or leave without a change |
+
+A call has at most 60 characters. When you delete the last one, the built-in calls come back.
+
+You can also write the list on a computer: it is the text file `Crowd calls.txt`, one call a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you press CALL.
 
 ### "That's you!"
 

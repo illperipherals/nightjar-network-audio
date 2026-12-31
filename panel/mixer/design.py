@@ -21,7 +21,7 @@ def strip(w,h,frames,draw):
     for n in range(frames): i=big(w,h); draw(i,n); out.paste(small(i),(0,h*n))
     return out
 
-# the sky: one picture 960 wide, cut in two. Drop has the same
+# the sky: one picture 960 wide, cut in two. Drop has the same, and the logo
 W,H=960,237
 sky=Image.new("RGBA",(W,H),SKY+(255,)); g=ImageDraw.Draw(sky); rnd=random.Random(7)
 for _ in range(150):
@@ -34,7 +34,8 @@ hills(207,9,3,FAR+(255,)); hills(221,7,11,NEAR+(255,))
 for to in (pic,here.parent.parent/"drop/pictures"):
     sky.crop((0,0,480,H)).convert("RGB").save(to/"sky-left.png"); sky.crop((480,0,960,H)).convert("RGB").save(to/"sky-right.png")
 logo=Image.open(here.parent/"nightjar-logo-flat.png").convert("RGBA"); logo=logo.crop(logo.getchannel("A").point(lambda v:255*(v>40)).getbbox())
-logo.resize((250,round(250*logo.height/logo.width)),Image.LANCZOS).save(pic/"logo.png"); LOGO=(250,round(250*logo.height/logo.width))
+for to in (pic,here.parent.parent/"drop/pictures"): logo.resize((250,round(250*logo.height/logo.width)),Image.LANCZOS).save(to/"logo.png")
+LOGO=(250,round(250*logo.height/logo.width))
 
 # one plug-in's strip, 114 x 229
 def plate(kind):
