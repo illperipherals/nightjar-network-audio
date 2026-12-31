@@ -32,7 +32,7 @@ The mod loader's `modtool.py` leaves out files that end in `.py`, so it can't in
 
 | View | What it is for |
 |---|---|
-| LIVE | The [network mixer](USER-GUIDE.md#the-network-mixer), if you have its newest version. It is a mod of its own |
+| LIVE | The [network mixer](USER-GUIDE.md#the-network-mixer), from 0.9.0 on. It is a mod of its own |
 | SOUNDS | Put a sound on a pad |
 | CROWD | Ask the room for something |
 
@@ -80,7 +80,7 @@ Pick what you want from the room, and press **START**. **STOP** ends it. What is
 
 ### Loops from Nightjar Receive
 
-Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. CATCH also puts that loop into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs a Receive that isn't released yet, and has only been tried on a computer.
+Receive can [catch a loop](USER-GUIDE.md#catch-and-chop) of what comes from Live or another device. CATCH also puts that loop into Drop's list, with the tag `loop`, and the page shows its length in bars and its tempo. Open the page, and the newest loop is picked: choose a pad and press LOAD. This needs Receive 0.9.0 or later.
 
 - It works while nobody can send. If Drop isn't running yet, opening its page starts it, and that fetches the loops.
 - The loop starts on a bar line and is a whole number of bars long. It keeps the tempo it was caught at.
