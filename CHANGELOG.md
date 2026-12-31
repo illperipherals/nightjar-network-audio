@@ -1,6 +1,7 @@
 # Changelog
 
 ## Not released yet
+- **[ESP32-S3 receiver](esp32/README.md)** (`esp32/`): firmware for a small board with Wi-Fi and a DAC that plays one Link Audio channel from the network, with the same playback code as Receive. Tested in an emulator only, not on a real board yet. The plug-ins have no changes from it.
 - **[Nightjar Drop](docs/DROP.md)** (`drop/`, a mod for the shared mod loader): people on the same network send samples from their phones, with tags and a live tag cloud. They record with the phone's microphone or pick a file, on a page made for dark rooms. Recordings are trimmed and brought to an even level. The sounds wait in a list on the Maschine+, where knobs scroll through sounds and tags, and LOAD puts one on a pad. When it plays, the phone that sent it and its tags on the big screen light up. The big screen also shows a QR code for the phones. A crowd call asks everyone for the same thing at once: phones and big screen count down, and all recordings become one sound. You change the list of calls on the Maschine+ itself. Every sound is saved on the card, and SAVED lists them all to load again, also after a restart. Phones keep their own recordings too. A Nightjar Send on the pad stays. Tried only briefly on a Maschine+: see [Testing](docs/TESTING.md). The web installer has it as a pre-release, not ticked.
 
 ## 0.8.1 (December 2026)

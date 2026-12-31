@@ -1,0 +1,21 @@
+menu "Nightjar"
+    config NIGHTJAR_BCK_GPIO
+        int "I2S bit clock (BCK, BCLK)"
+        default 7
+    config NIGHTJAR_DIN_GPIO
+        int "I2S data (DIN)"
+        default 8
+    config NIGHTJAR_LCK_GPIO
+        int "I2S word clock (LCK, LRC)"
+        default 9
+    config NIGHTJAR_LED_GPIO
+        int "LED, on when low"
+        default 21
+    config NIGHTJAR_BUTTON_GPIO
+        int "Button for the next channel, pressed when low"
+        default 0
+    config NIGHTJAR_EMULATED
+        bool "For QEMU: its Ethernet in place of Wi-Fi, and a DAC that only checks the audio"
+        default n
+        select ETH_USE_OPENETH
+endmenu

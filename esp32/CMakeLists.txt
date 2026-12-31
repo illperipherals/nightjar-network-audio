@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/work/esp-protocols)
+    message(FATAL_ERROR "Run ./setup.sh first")
+endif()
+set(EXTRA_COMPONENT_DIRS ${CMAKE_CURRENT_LIST_DIR}/work/esp-protocols/components/sock_utils)
+set(COMPONENTS main)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(nightjar_s3)
