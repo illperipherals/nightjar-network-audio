@@ -67,7 +67,7 @@ In a project saved with a version before 0.9.0, remove Receive and add it again 
 - **Several phones at once** while you play: does anything stutter?
 - **LOAD** on a pad that already has a sample: is the old one gone, and does UNDO bring it back?
 - **Crowd calls** with a few phones: do they all join and record, and does the mix sound like one crowd? And can you write a call of your own on the device, with EDIT and NEW?
-- **Crowd chop:** put a loop out with CROWD > Chop a loop. Do beats come back from several phones, and do they play in time?
+- **Crowd chop:** put a loop out with CROWD > Chop a loop. Do beats come back from several phones, and do they play in time? Do people find out that a box can be held for its note length?
 - **"That's you!":** one phone has lit up so far. Does it also work from a pattern, with another group in focus, and with several phones?
 - **SOUNDS**, turned to "all", after a restart: are the sounds of the night before there, and does LOAD work?
 - **My sounds** on the phone: does Save give you a file that plays, on an iPhone and on Android?

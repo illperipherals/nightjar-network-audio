@@ -2,90 +2,196 @@
 // Crowd chop: guests put the 16 slices of a loop from the show in their own order. Only the order goes back: the server
 // cuts the new sound from the full file, so it always has the loop's length
 export const SLICES = 16;
+// How long the sound in a box is: how often it plays, and over how many boxes. As LENGTHS in server.py. A box of the beat is
+// one number: its slice, and 16 more for each place in this list
+const LENGTHS = [[1, 1], [1, 2], [3, 2], [2, 1], [3, 1], [4, 1]];
+const MENU = [1, 0, 2, 3, 4, 5], TWICE = 3;
+const HOLD = 350;                       // milliseconds until a held box opens its lengths
+const COLORS = ["#ff3030", "#ffd500", "#2b80ff", "#00bf50"];           // as .c0 to .c3
 const at = (id) => document.getElementById(id);
 const plain = Array.from({ length: SLICES }, (_, n) => n);
+const sliceOf = (box) => box % SLICES;
+const lengthOf = (box) => LENGTHS[Math.floor(box / SLICES)];
 
-// Another order in which about half of the steps stay, so that it still sounds like the beat
-export function mixUp(order, random = Math.random) {
-  for (;;) {
-    const mixed = order.map((slice) => random() < 0.5 ? slice : Math.floor(random() * SLICES));
-    if (mixed.some((slice, i) => slice !== order[i]) && mixed.some((slice, i) => slice !== i)) return mixed;
-  }
+// The names of the lengths, where a box is a 1/note. Without a note they are told by what they do: [name, second line, badge]
+export function lengthName(length, note) {
+  const [hits, boxes] = LENGTHS[length];
+  if (!note) return [["1 hit", "", ""], ["1 hit", "2 boxes", "long"], ["3 hits", "2 boxes", "3 in 2"], ["2 hits", "", "×2"], ["3 hits", "", "×3"], ["4 hits", "", "×4"]][length];
+  // Triplets are three in the time of two: two boxes of 1/16 hold three 1/16 triplets, and one holds three 1/32 triplets
+  const each = note * (hits === 3 ? 2 : hits) / boxes, name = each < 1 ? "2/1" : `1/${each}`;
+  return [name, hits === 3 ? "triplet" : "", length ? name + (hits === 3 ? "T" : "") : ""];
 }
 
-// A small picture of each slice, of eight bars. The numbers are ours: nothing of a guest gets into the markup
-function drawSlices(data) {
-  let most = 0.01;
-  const bars = Array.from({ length: SLICES * 8 }, (_, n) => {
-    let peak = 0;
-    const from = Math.floor(n * data.length / SLICES / 8), to = Math.floor((n + 1) * data.length / SLICES / 8);
-    for (let i = from; i < to; i += 4) peak = Math.max(peak, Math.abs(data[i]));
-    most = Math.max(most, peak);
-    return peak;
-  });
-  return plain.map((slice) => `<svg viewBox="0 0 80 100" preserveAspectRatio="none" aria-hidden="true">${bars.slice(slice * 8, slice * 8 + 8).map((peak, i) => {
-    const height = Math.max(4, peak / most * 100);
-    return `<rect x="${i * 10 + 1.5}" y="${(50 - height / 2).toFixed(1)}" width="7" height="${height.toFixed(1)}"/>`;
-  }).join("")}</svg>`);
+// For each box the one whose sound fills it: itself, or the one before if that sound takes two boxes
+export function owners(order) {
+  const all = [];
+  while (all.length < order.length) {
+    const box = all.length;
+    for (let n = 0; n < lengthOf(order[box])[1] && all.length < order.length; n += 1) all.push(box);
+  }
+  return all;
+}
+
+// Another order in which about half of the boxes stay, so that it still sounds like the beat. Now and then a slice plays twice
+export function mixUp(order, random = Math.random) {
+  for (;;) {
+    const mixed = order.map((box) => random() < 0.5 ? box : Math.floor(random() * SLICES) + (random() < 0.15 ? TWICE * SLICES : 0));
+    if (mixed.some((box, i) => box !== order[i]) && mixed.some((box, i) => box !== i)) return mixed;
+  }
 }
 
 // getContext gives the page's AudioContext, isFree tells whether an invitation may come up now, show changes the step of the
 // page, say shows a message, and sent gets the server's answer. The result follows the server's news, and tells whether it plays
 export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
-  let news = null, asked = "", loop = null, pictures = [], buffer = null, busy = false;
-  let order = [...plain], next = 0, past = [];
-  let voice = null, timer = null, due = [], lit = -1;
+  let news = null, asked = "", loop = null, buffer = null, data = null, most = 1, pictures = new Map(), busy = false;
+  // look is what the large waveform shows, and open the box whose lengths are shown. -1 is the whole loop, or none
+  let order = [...plain], past = [], picked = -1, look = -1, open = -1, hint = false;
+  let mixer = null, timer = null, due = [], lit = -1, solo = null, drawn = "";
 
-  const own = () => order.some((slice, i) => slice !== i);
+  const own = () => order.some((box, i) => box !== i);
   const name = () => at("chop-by").value.trim();
   const here = (id) => !at(id).hidden;
+  const long = () => buffer.duration / SLICES;
+  const lengthWords = (box) => { const [first, second] = lengthName(Math.floor(box / SLICES), loop?.note); return second ? `${first} ${second}` : first; };
+  const indexIn = (id, event) => [...at(id).children].indexOf(event.target.closest("button"));
 
+  // ---- Pictures. The numbers are ours: nothing of a guest gets into the markup
+
+  // Eight bars for each box, or as many as fit its hits
+  function bars(box) {
+    if (!data) return "";
+    if (!pictures.has(box)) {
+      const [hits, boxes] = lengthOf(box), each = Math.round(8 * boxes / hits), width = 80 * boxes / hits / each;
+      const from = sliceOf(box) * data.length / SLICES, size = data.length / SLICES * boxes / hits / each;
+      const heights = Array.from({ length: each }, (_, n) => {
+        let peak = 0;
+        for (let i = 0; i < size; i += 4) peak = Math.max(peak, Math.abs(data[Math.floor(from + n * size + i) % data.length]));
+        return Math.max(4, peak / most * 100);
+      });
+      pictures.set(box, Array.from({ length: hits * each }, (_, n) => {
+        const height = heights[n % each];
+        return `<rect x="${((n + 0.15) * width).toFixed(1)}" y="${(50 - height / 2).toFixed(1)}" width="${(width * 0.7).toFixed(1)}" height="${height.toFixed(1)}"/>`;
+      }).join(""));
+    }
+    return pictures.get(box);
+  }
+  const picture = (box, from = 0, width = 80) => `<svg viewBox="${from} 0 ${width} 100" preserveAspectRatio="none" aria-hidden="true">${bars(box)}</svg>`;
+
+  // The large waveform: every column of the screen from its lowest to its highest sample, as tall as the box allows
+  const still = document.createElement("canvas");
+  function paint() {
+    const canvas = at("chop-detail"), sharp = window.devicePixelRatio || 1;
+    const w = Math.round(canvas.clientWidth * sharp), h = Math.round(canvas.clientHeight * sharp);
+    if (!w || !h || !data) return;
+    if (drawn !== `${look} ${w} ${h}`) {
+      drawn = `${look} ${w} ${h}`;
+      canvas.width = still.width = w;
+      canvas.height = still.height = h;
+      const pen = still.getContext("2d"), slice = data.length / SLICES, [hits, boxes] = look < 0 ? [1, SLICES] : lengthOf(look);
+      const from = look < 0 ? 0 : sliceOf(look) * slice, size = slice * boxes / hits, lines = look < 0 ? SLICES : hits > 1 ? hits : 4;
+      pen.fillStyle = "#4a4a4a";
+      for (let n = 1; n < lines; n += 1) pen.fillRect(Math.round(w * n / lines), 0, sharp, h);
+      let peak = 0.01;
+      const columns = Array.from({ length: w }, (_, x) => {
+        const first = Math.floor(from + x / w * hits % 1 * size), last = Math.max(first + 1, Math.floor(first + size * hits / w));
+        let low = 1, high = -1;
+        for (let i = first; i < last; i += 1) { const level = data[i % data.length]; low = Math.min(low, level); high = Math.max(high, level); }
+        peak = Math.max(peak, high, -low);
+        return [first, low, high];
+      });
+      columns.forEach(([first, low, high], x) => {
+        pen.fillStyle = COLORS[Math.floor(first / slice) % SLICES >> 2];
+        const top = (0.46 - 0.42 * high / peak) * h, bottom = (0.46 - 0.42 * low / peak) * h;
+        pen.fillRect(x, top, 1, Math.max(2.5 * sharp, bottom - top));
+      });
+    }
+    const pen = canvas.getContext("2d");
+    pen.clearRect(0, 0, w, h);
+    pen.drawImage(still, 0, 0);
+    if (!solo) return;
+    pen.fillStyle = "#fff";
+    pen.fillRect(Math.min(1, Math.max(0, (getContext().currentTime - solo.start) / solo.long)) * w - 1.5 * sharp, 0, 3 * sharp, h);
+  }
+  function icon(id, picture, words) {
+    at(id).querySelector("use").setAttribute("href", `#i-${picture}`);
+    at(id).setAttribute("aria-label", words);
+  }
+  function label() {
+    const what = look < 0 ? "The whole loop" : `Slice ${sliceOf(look) + 1}`, more = look < 0 ? `${(buffer?.duration ?? 0).toFixed(1)} s` : lengthWords(look);
+    at("chop-look-text").textContent = `${what} · ${more}`;
+    icon("chop-look", solo ? "stop" : "play", `${solo ? "Stop" : "Play"} ${what.toLowerCase()}, ${more}`);
+  }
   function draw() {
+    const from = owners(order);
     [...at("chop-mix").children].forEach((cell, i) => {
-      cell.className = `c${order[i] >> 2}${i === next ? " next" : ""}`;
-      cell.innerHTML = pictures[order[i]] ?? "";
-      cell.setAttribute("aria-label", `Step ${i + 1}: slice ${order[i] + 1}${i === next ? ", next to fill" : ""}`);
+      const box = order[from[i]], second = from[i] !== i, badge = second ? "" : lengthName(Math.floor(box / SLICES), loop?.note)[2];
+      cell.className = [`c${sliceOf(box) >> 2}`, from[i + 1] === i && i % 8 < 7 && "joins", second && i % 8 && "joined", from[i] === open && "chosen"].filter(Boolean).join(" ");
+      cell.innerHTML = picture(box, second ? 80 : 0) + (badge && `<em>${badge}</em>`);
+      cell.setAttribute("aria-label", `Box ${i + 1}: slice ${sliceOf(box) + 1}, ${lengthWords(box)}${second ? `, goes on from box ${i}` : ""}. ${picked < 0 ? "Listen to it" : `Put slice ${picked + 1} here`}. Hold for its length`);
     });
-    [...at("chop-pads").children].forEach((pad, i) => { pad.lastElementChild.innerHTML = pictures[i] ?? ""; });
-    light();
+    [...at("chop-pads").children].forEach((pad, i) => {
+      pad.classList.toggle("picked", i === picked);
+      pad.setAttribute("aria-pressed", String(i === picked));
+    });
+    at("chop").classList.toggle("placing", picked >= 0);
+    at("chop-title").textContent = open >= 0 ? `Length of box ${open + 1}` : picked < 0 ? "Tap a pad to hear it" : hint ? "Hold a box for its length" : `Tap a box for slice ${picked + 1}`;
     at("chop-undo").disabled = !past.length;
+    at("chop-whole").disabled = look < 0 && picked < 0;
+    light();
+    paint();
+    label();
     controls();
   }
   function light() {
-    [...at("chop-mix").children].forEach((cell, i) => cell.classList.toggle("on", i === lit));
-    [...at("chop-pads").children].forEach((pad, i) => pad.classList.toggle("on", lit >= 0 && order[lit] === i));
+    const from = owners(order);
+    [...at("chop-mix").children].forEach((cell, i) => cell.classList.toggle("on", !solo && lit >= 0 && from[i] === lit));
+    [...at("chop-pads").children].forEach((pad, i) => pad.classList.toggle("on", !solo && picked < 0 && lit >= 0 && sliceOf(order[lit]) === i));
   }
   function controls() {
     at("chop-next").disabled = !own();
-    at("chop-next").firstElementChild.textContent = own() ? "Send my beat" : "Tap a pad first";
     at("chop-send").disabled = busy;
-    at("chop-send").firstElementChild.textContent = busy ? "Sending…" : name() ? "Send" : "Send without a name";
+    at("chop-send").querySelector("b").textContent = busy ? "Sending…" : name() ? "Send" : "Send without a name";
     at("open-chop").hidden = !news;
   }
 
-  function sound(slice, when) {
-    const context = getContext(), source = context.createBufferSource(), gain = context.createGain(), long = buffer.duration / SLICES;
-    source.buffer = buffer;
-    source.connect(gain).connect(context.destination);
-    gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(1, when + 0.001);
-    gain.gain.setValueAtTime(1, when + long - 0.004);
-    gain.gain.linearRampToValueAtTime(0, when + long);
-    source.start(when, slice * long, long);
-    return source;
-  }
-  const hush = (source) => { try { source?.stop(); } catch { /* it has ended */ } };
+  // ---- Sound
 
-  // The slices are planned a moment ahead, so a tap is heard when the loop comes to that step again
+  // Everything of the beat goes through one gain, so that it can be silent while a slice is heard by itself
+  function output() {
+    if (!mixer) {
+      mixer = getContext().createGain();
+      mixer.connect(getContext().destination);
+    }
+    return mixer;
+  }
+  function sound(box, when, out) {
+    const context = getContext(), [hits, boxes] = lengthOf(box), each = long() * boxes / hits;
+    const sources = Array.from({ length: hits }, (_, n) => {
+      const source = context.createBufferSource(), gain = context.createGain(), start = when + n * each;
+      source.buffer = buffer;
+      source.loop = true;               // a long sound from the last slice goes on with the first
+      source.connect(gain).connect(out);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(1, start + 0.001);
+      gain.gain.setValueAtTime(1, start + each - 0.004);
+      gain.gain.linearRampToValueAtTime(0, start + each);
+      source.start(start, sliceOf(box) * long(), each);
+      return source;
+    });
+    return { last: sources[hits - 1], stop: () => sources.forEach((source) => source.stop()) };
+  }
+
+  // The boxes are planned a moment ahead, so a change is heard when the loop comes to that box again
   function play() {
-    const context = getContext(), long = buffer.duration / SLICES;
+    const context = getContext();
     let step = 0, time = context.currentTime + 0.06;
     context.resume();
     const fill = () => {
       while (time < context.currentTime + 0.15) {
-        due.push({ step, time, source: sound(order[step], time) });
-        time += long;
-        step = (step + 1) % SLICES;
+        const boxes = lengthOf(order[step])[1];
+        due.push({ step, time, sound: sound(order[step], time, output()) });
+        time += boxes * long();
+        step = (step + boxes) % SLICES;
       }
       while (due.length > 1 && due[1].time < context.currentTime - 0.1) due.shift();
       const now = due.filter((entry) => entry.time <= context.currentTime).pop();
@@ -93,21 +199,68 @@ export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
     };
     timer = setInterval(fill, 25);
     fill();
-    at("chop-listen").textContent = "■ Stop";
+    icon("chop-listen", "stop", "Stop my beat");
   }
   function stop() {
     clearInterval(timer);
     timer = null;
-    for (const entry of due) hush(entry.source);
+    for (const entry of due) entry.sound.stop();
     due = [];
     lit = -1;
-    at("chop-listen").textContent = "▶ Listen";
+    icon("chop-listen", "play", "Play my beat");
     light();
   }
 
-  const remember = () => past.push([[...order], next]);
+  // One sound by itself, or the whole loop for -1. A beat that plays goes on in time but silent, so nothing covers it
+  function hear(box) {
+    const context = getContext();
+    context.resume();
+    hush();
+    look = box;
+    const start = context.currentTime + 0.005, length = box < 0 ? buffer.duration : lengthOf(box)[1] * long();
+    let voice;
+    if (box < 0) {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.start(start);
+      voice = { last: source, stop: () => source.stop() };
+    } else voice = sound(box, start, context.destination);
+    output().gain.cancelScheduledValues(0);
+    mixer.gain.setValueAtTime(0, start);
+    mixer.gain.setValueAtTime(1, start + length);
+    const mine = solo = { voice, start, long: length };
+    voice.last.onended = () => { if (solo === mine) { solo = null; paint(); label(); light(); } };
+    light();
+    label();
+    (function follow() {
+      if (solo !== mine) return;
+      paint();
+      requestAnimationFrame(follow);
+    })();
+  }
+  function hush() {
+    if (!solo) return;
+    solo.voice.last.onended = null;
+    solo.voice.stop();
+    solo = null;
+    mixer.gain.cancelScheduledValues(0);
+    mixer.gain.setValueAtTime(1, getContext().currentTime);
+    paint();
+    label();
+    light();
+  }
+  function quiet() {
+    closeLengths();
+    stop();
+    hush();
+  }
+
+  // ---- Coming and going
+
+  const remember = () => past.push([...order]);
   function fresh() {
-    [order, next, past] = [[...plain], 0, []];
+    [order, past, picked, look, hint, drawn] = [[...plain], [], -1, -1, false, ""];
     draw();
   }
 
@@ -130,12 +283,17 @@ export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
         return;
       } finally { busy = false; }
       loop = wanted;
-      pictures = drawSlices(buffer.getChannelData(0));
+      data = buffer.getChannelData(0);
+      most = 0.01;
+      for (let i = 0; i < data.length; i += 4) most = Math.max(most, Math.abs(data[i]));
+      pictures = new Map();
+      [...at("chop-pads").children].forEach((pad, i) => { pad.lastElementChild.innerHTML = picture(i); });
       fresh();
       say("");
       if (!isFree()) return;            // they went on to something else meanwhile
     }
     show("chop");
+    draw();
     at("chop-title").focus({ preventScroll: true });
     if (!timer) play();
   }
@@ -161,57 +319,141 @@ export function phoneChop({ getContext, isFree, show, say, sent, buzz }) {
     controls();
   }
 
-  at("chop-mix").innerHTML = plain.map(() => `<button type="button"></button>`).join("");
-  at("chop-pads").innerHTML = plain.map((n) => `<button type="button" class="c${n >> 2}" aria-label="Slice ${n + 1}"><span>${n + 1}</span><b></b></button>`).join("");
-  try { at("chop-by").value = localStorage.getItem("chop-name") ?? ""; } catch { /* as above */ }
+  // ---- Pads: a tap plays the slice and picks it. It sounds at the touch, not at the release
 
+  function pick(slice, box = slice) {
+    picked = slice;
+    hint = false;
+    hear(box);
+    draw();
+  }
+  at("chop-pads").innerHTML = plain.map((n) => `<button type="button" class="c${n >> 2}" aria-label="Slice ${n + 1}"><span>${n + 1}</span><b></b></button>`).join("");
+  at("chop-pads").addEventListener("pointerdown", (event) => {
+    const slice = indexIn("chop-pads", event);
+    if (slice >= 0 && !event.button) pick(slice);
+  });
   at("chop-pads").addEventListener("click", (event) => {
-    const slice = [...at("chop-pads").children].indexOf(event.target.closest("button"));
-    if (slice < 0) return;
+    const slice = indexIn("chop-pads", event);
+    getContext().resume();              // some phones allow sound only now
+    if (slice >= 0 && !event.detail) pick(slice);              // from a keyboard
+  });
+
+  // ---- Boxes: a tap puts the picked slice there. Held, a box opens its lengths: the finger slides onto one and lets go, or
+  // lets go first and taps one
+
+  let held = false, holding = null, down = null;
+  at("chop-mix").innerHTML = plain.map(() => `<button type="button"></button>`).join("");
+  at("chop-mix").addEventListener("click", (event) => {
+    const cell = indexIn("chop-mix", event);
+    if (cell < 0) return;
+    if (held && event.detail) { held = false; return; }
+    const mine = owners(order)[cell];
+    if (picked < 0) return pick(sliceOf(order[mine]), order[mine]);              // nothing to place yet
+    if (mine === cell && sliceOf(order[cell]) === picked) return hear(order[cell]);
     remember();
-    order[next] = slice;
-    next = (next + 1) % SLICES;
+    if (mine !== cell) { order[mine] = sliceOf(order[mine]); order[cell] = picked; }           // the long sound before it makes room
+    else order[cell] += picked - sliceOf(order[cell]);                           // the box keeps its length
+    hint = order.every((box) => box < SLICES);
     buzz(20);
-    if (!timer) {                       // while the loop runs, the slice is heard in its place
-      getContext().resume();
-      hush(voice);
-      voice = sound(slice, getContext().currentTime + 0.005);
-    }
     draw();
   });
-  at("chop-mix").addEventListener("click", (event) => {
-    const cell = [...at("chop-mix").children].indexOf(event.target.closest("button"));
-    if (cell >= 0) { next = cell; draw(); }
+  function openLengths(cell) {
+    if (open >= 0) return;
+    open = owners(order)[cell];
+    const menu = at("chop-lengths"), mix = at("chop-mix");
+    menu.innerHTML = MENU.map((length) => {
+      const box = sliceOf(order[open]) + length * SLICES, [first, second] = lengthName(length, loop?.note), boxes = LENGTHS[length][1];
+      return `<button type="button" role="menuitemradio" aria-checked="${box === order[open]}" data-length="${length}"${boxes > 1 && open === SLICES - 1 ? " disabled" : ""}>${picture(box, 0, 80 * boxes)}<b>${first}</b><small>${second}</small></button>`;
+    }).join("");
+    at("chop-shade").hidden = menu.hidden = false;
+    menu.style.top = `${mix.offsetTop + mix.offsetHeight + 8}px`;
+    draw();
+  }
+  function closeLengths() {
+    if (open < 0) return;
+    open = -1;
+    at("chop-shade").hidden = at("chop-lengths").hidden = true;
+    draw();
+  }
+  function choose(button) {
+    if (!button || button.disabled) return;
+    const cell = open, box = sliceOf(order[cell]) + Number(button.dataset.length) * SLICES;
+    if (box !== order[cell]) { remember(); order[cell] = box; }
+    hint = false;
+    hush();
+    look = box;
+    buzz(20);
+    closeLengths();
+    at("chop-mix").children[cell].focus({ preventScroll: true });
+    if (!timer) hear(box);              // a beat that plays lets it be heard in its place
+  }
+  const under = (event) => document.elementFromPoint(event.clientX, event.clientY)?.closest("#chop-lengths button");
+  at("chop-mix").addEventListener("pointerdown", (event) => {
+    const cell = indexIn("chop-mix", event);
+    if (cell < 0 || event.button) return;
+    held = false;
+    down = event;
+    clearTimeout(holding);
+    holding = setTimeout(() => { held = true; buzz(30); openLengths(cell); }, HOLD);
   });
-  at("chop-listen").addEventListener("click", () => timer ? stop() : play());
+  addEventListener("pointermove", (event) => {
+    if (!down) return;
+    if (!held) {
+      if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 14) clearTimeout(holding);
+      return;
+    }
+    const over = under(event);
+    for (const button of at("chop-lengths").children) button.classList.toggle("over", button === over);
+  });
+  addEventListener("pointerup", (event) => {
+    clearTimeout(holding);
+    if (down && held && open >= 0) choose(under(event));
+    down = null;
+  });
+  addEventListener("pointercancel", () => { clearTimeout(holding); down = null; });
+  at("chop-mix").addEventListener("contextmenu", (event) => {                    // the right button, or the menu key
+    event.preventDefault();
+    const cell = indexIn("chop-mix", event);
+    if (cell < 0 || down) return;
+    openLengths(cell);
+    at("chop-lengths").querySelector("[aria-checked=true]").focus();
+  });
+  at("chop-lengths").addEventListener("click", (event) => choose(event.target.closest("button")));
+  at("chop-shade").addEventListener("click", closeLengths);
+  addEventListener("keydown", (event) => { if (event.key === "Escape") closeLengths(); });
+
+  // ---- The other buttons
+
+  at("chop-look").addEventListener("click", () => solo ? hush() : hear(look));
+  at("chop-whole").addEventListener("click", () => { hush(); picked = look = -1; draw(); });
+  at("chop-listen").addEventListener("click", () => { hush(); if (timer) stop(); else play(); });
   at("chop-shuffle").addEventListener("click", () => {
     remember();
     order = mixUp(order);
-    next = 0;
+    hush();
     draw();
     if (!timer) play();
   });
-  at("chop-undo").addEventListener("click", () => {
-    if (past.length) [order, next] = past.pop();
-    draw();
-  });
+  at("chop-undo").addEventListener("click", () => { order = past.pop() ?? order; draw(); });
   at("chop-next").addEventListener("click", () => {
-    stop();
+    quiet();
     show("chop-who");
     at("chop-who-title").focus({ preventScroll: true });
   });
-  at("chop-back").addEventListener("click", () => { say(""); show("chop"); });
-  at("chop-leave").addEventListener("click", () => { stop(); say(""); show("start"); });
+  at("chop-back").addEventListener("click", () => { say(""); show("chop"); draw(); });
+  at("chop-leave").addEventListener("click", () => { quiet(); say(""); show("start"); });
+  try { at("chop-by").value = localStorage.getItem("chop-name") ?? ""; } catch { /* as above */ }
   at("chop-by").addEventListener("input", controls);
   at("chop-form").addEventListener("submit", (event) => { event.preventDefault(); send(); });
   at("open-chop").addEventListener("click", begin);
   at("chop-in").addEventListener("click", begin);
   at("chop-no").addEventListener("click", () => { asked = news?.key ?? asked; at("chop-ask").hidden = true; });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && timer) stop(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) quiet(); });
+  addEventListener("resize", () => { closeLengths(); paint(); });
   controls();
 
   return {
-    isPlaying: () => timer !== null,
+    isPlaying: () => timer !== null || solo !== null,
     follow(state) {
       news = state.chop ? { ...state.chop, key: `${state.run}-${state.chop.id}` } : null;
       // Once for each loop. "Chop the beat" on the first page stays while the loop is there

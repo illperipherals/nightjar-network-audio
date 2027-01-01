@@ -13,6 +13,16 @@
 <body class="guest">
 <!-- The bird of the Nightjar logo. The logo's lettering covers its tail, which is drawn here to fit -->
 <svg width="0" height="0" class="away" aria-hidden="true"><path id="bird" d="M245 0C256 0 267 6 276 12C285 18 291 27 298 34C305 41 318 56 318 56C318 56 303 60 303 60C303 60 297 71 298 78C299 85 304 93 308 101C312 109 321 116 325 125C329 134 331 146 332 155C333 164 332 174 330 182C328 190 327 197 320 206C313 215 295 228 286 237C277 246 270 252 264 262C258 272 257 283 252 294C247 305 242 318 232 330C222 342 205 355 190 364C175 373 156 380 144 386C132 392 131 391 118 400C105 409 85 424 65 438C45 452 0 482 0 482C0 482 7 432 12 410C17 388 25 366 30 352C35 338 35 337 40 326C45 315 58 298 60 288C62 278 51 274 52 266C53 258 58 247 64 237C70 227 81 214 88 204C95 194 100 190 107 180C114 170 124 150 130 141C136 132 136 134 144 125C152 116 171 94 178 84C185 74 182 74 184 67C186 60 185 49 189 40C193 31 199 18 208 11C217 4 234 0 245 0Z"/></svg>
+<!-- Icons, 24 by 24. Lines are 2.6 wide, so that they can be read in the dark -->
+<svg width="0" height="0" class="away" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path class="full" d="M7 4.5v15l12.5-7.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect class="full" x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
+  <symbol id="i-mix" viewBox="0 0 24 24"><path d="M3 7h3.5c4.5 0 6.5 10 11 10H21M3 17h3.5c1.6 0 2.9-1.3 4-3M13 9.5C14.2 8 15.6 7 17.5 7H21M18 3.8 21.2 7 18 10.2M18 13.8l3.2 3.2-3.2 3.2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 4 4 8.5 8.5 13M4.5 8.5H14a5.5 5.5 0 0 1 0 11H8"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4.5 7.5 12l7.5 7.5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7.5v9M21 10v4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path class="full" d="M2.5 3.5 22 12 2.5 20.5 5.5 13.3 13 12 5.5 10.7z"/></symbol>
+</svg>
 <header>
   <p id="doors" class="doors" role="status">Connecting…</p>
   <p id="mine" class="mine" role="status" hidden></p>
@@ -49,16 +59,22 @@
 
   <!-- Crowd chop: a loop from the show, whose 16 slices guests put in their own order -->
   <section id="chop" class="chop" hidden>
-    <h1 id="chop-title" tabindex="-1">Tap a pad to fill the white box</h1>
-    <div id="chop-mix" class="mix" role="group" aria-label="Your beat, 16 steps"></div>
+    <div class="top">
+      <button type="button" id="chop-leave" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <h1 id="chop-title" tabindex="-1" aria-live="polite"></h1>
+      <button type="button" id="chop-whole" aria-label="Show the whole loop"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg></button>
+    </div>
+    <button type="button" id="chop-look" class="look"><canvas id="chop-detail"></canvas><span><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><b id="chop-look-text"></b></span></button>
+    <div id="chop-mix" class="mix" role="group" aria-label="Your beat, 16 boxes"></div>
     <div class="tools">
-      <button type="button" id="chop-listen">▶ Listen</button>
-      <button type="button" id="chop-shuffle">Mix it up</button>
-      <button type="button" id="chop-undo">Undo</button>
+      <button type="button" id="chop-listen" aria-label="Play my beat"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
+      <button type="button" id="chop-shuffle" aria-label="Mix it up"><svg class="icon" aria-hidden="true"><use href="#i-mix"/></svg></button>
+      <button type="button" id="chop-undo" aria-label="Undo"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
     </div>
     <div id="chop-pads" class="pads" role="group" aria-label="The loop in 16 slices"></div>
-    <button type="button" id="chop-next" class="main"><span></span></button>
-    <button type="button" id="chop-leave" class="plain">Back</button>
+    <button type="button" id="chop-next" class="main" aria-label="Send my beat"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+    <div id="chop-shade" class="shade" hidden></div>
+    <div id="chop-lengths" class="lengths" role="menu" aria-label="Length" hidden></div>
   </section>
 
   <section id="chop-who" hidden>
@@ -67,7 +83,7 @@
     <form id="chop-form">
       <label for="chop-by">Your name</label>
       <input id="chop-by" autocomplete="off" maxlength="20" enterkeyhint="send">
-      <button id="chop-send" class="main"><span></span></button>
+      <button id="chop-send" class="main"><span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><b></b></span></button>
     </form>
     <button type="button" id="chop-back" class="plain">Back to my beat</button>
   </section>
@@ -115,9 +131,9 @@
 <!-- A loop waits to be chopped -->
 <section id="chop-ask" class="call" role="dialog" aria-labelledby="chop-ask-title" hidden>
   <h1 id="chop-ask-title" tabindex="-1">Chop the beat</h1>
-  <div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="blocks" aria-hidden="true"><i class="c0"></i><i class="c0"></i><i class="c2"></i><i class="c0"></i><i class="c3"></i><i class="c1"></i><i class="c1"></i><i class="c1"></i><i class="c2"></i><i class="c0"></i><i class="c2"></i><i class="c3"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c3"></i></div>
   <p>Put a loop from the show in your own order, and send it to the stage.</p>
-  <button type="button" id="chop-in" class="main"><span>Chop it</span></button>
+  <button type="button" id="chop-in" class="main"><span><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Chop it</span></button>
   <button type="button" id="chop-no" class="plain">Not now</button>
 </section>
 <!-- Over everything while the guest's own sound plays. Taps go through it -->
