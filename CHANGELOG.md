@@ -1,6 +1,7 @@
 # Changelog
 
 ## Not released yet
+- **Nightjar Drop 0.17.0, effects in crowd chop:** holding a box now also offers Reverse, Low (half speed), Crush and Tape (a tape that stops), or makes the box silent. One effect for each box, with any note length. Not tried on a Maschine+ or a real phone yet.
 - **Nightjar Drop 0.16.0, the QR code on the Maschine+:** while people can send, chop or join, CROWD shows the code of the guests' page on the right display, so a show needs no big screen for it. QR CODE hides it. Not tried on a Maschine+ yet.
 - **Nightjar Drop 0.15.0, a new crowd chop page:** a tap on a pad plays its slice alone and shows its waveform large, without changing the beat; a tap on a box puts it there. Holding a box gives it a note length, from 1/8 to 1/64, with triplets. Red, yellow, blue and green on black, and icons on the buttons. Not tried on a Maschine+ or a real phone yet.
 - **Receive sets itself up.** Turning Channel switches it on. Delay sets itself: down to the suggestion once a minute has been measured, and up when there are gaps that a longer delay covers. Suggested Delay then says Auto. Turning Delay makes it yours again, and turning Suggested Delay gives it back. Several Receives on Auto share one delay, so they stay in time with each other. Projects saved with 0.9.0 or older keep their Delay as it is. Tried briefly on a Maschine+.

@@ -7,6 +7,7 @@ import http.client
 import http.server
 import importlib.util
 import json
+import math
 import random
 import re
 import socket
@@ -236,7 +237,7 @@ class Running(unittest.TestCase):
         self.assertEqual((status, said["name"], said["tags"], said["seconds"]), (201, "Maya's chop", ["chop"], 2.0))
         lines = {line[0]: line for line in self.queue()}
         self.assertEqual((lines["chop"], lines["item"][4:7]), (["chop", "1", "1", "Break"], ["Maya's chop", "Maya", "chop"]))
-        for bad in ("", "1,2", turned + ",0", turned.replace("15", "96"), turned.replace("15", "-1"), turned[:-1] + "16", ",".join(map(str, range(16)))):
+        for bad in ("", "1,2", turned + ",0", turned.replace("15", "576"), ",".join(["480"] * 16), turned.replace("15", "-1"), turned[:-1] + "16", ",".join(map(str, range(16)))):
             self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={bad}", "chop")[0], 422, bad)
         self.assertEqual(self.ask("POST", f"/api/chop?loop=7&order={turned}", "chop")[0], 409)
         self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop", {"Origin": "http://elsewhere.example"})[0], 403)
@@ -460,6 +461,37 @@ class Chopping(unittest.TestCase):
                 at += long
             self.assertAlmostEqual(at, 16)
 
+    def test_effects(self):
+        """Backwards, half as fast, crushed, stopping and silent, each between slices that stay as they are"""
+        frames, rate = 96007, 48000
+        for channels in (1, 2):
+            pcm = array.array("h", (int((9000 - 4000 * side) * math.sin(at * at / 9e5) + at % 97) for at in range(frames) for side in range(channels)))
+            with tempfile.NamedTemporaryFile(suffix=".wav") as file:
+                file.write(drop.make_wav(channels, rate, 16, pcm.tobytes()))
+                file.flush()
+                loop = drop.Loop(1, {"path": file.name, "name": "x"})
+            order = [0, 1 + 96, 2, 3 + 96 * 2, 4, 5 + 96 * 3, 6, 7 + 96 * 4, 8, 9 + 96 * 5, 10, 11 + 16 * 3 + 96, 12, 13, 15 + 16 + 96, 9]
+            made = array.array("h", drop.read_wav(loop.chop(order))[3])
+            self.assertEqual(len(made), len(pcm))
+            edge = [round(frames * at / 16) for at in range(17)]
+            for side in range(channels):
+                old, new = pcm[side::channels], made[side::channels]
+                get = lambda at, i: new[edge[at] + i]
+                size = edge[2] - edge[1]
+                for i in (100, 1001, 3000, size - 250):
+                    self.assertEqual(get(1, i), old[edge[2] - 1 - i])
+                    self.assertEqual(get(3, i), old[edge[3] + i // 2] if i % 2 == 0 else (old[edge[3] + i // 2] + old[edge[3] + i // 2 + 1]) // 2)
+                    self.assertEqual(get(9, i), 0)
+                    size4 = edge[8] - edge[7]
+                    self.assertAlmostEqual(get(7, i), old[edge[7] + int(i - i * i / 2 / size4)], delta=900)
+                    self.assertEqual(get(14, i), old[(edge[15] + edge[16] - edge[14] - 1 - i) % frames])        # over two boxes, round the end
+                self.assertEqual(get(11, 100), old[edge[11] + (edge[12] - edge[11]) // 2 - 101])                # both halves are turned round
+                crushed = new[edge[5] + 100:edge[6] - 250]
+                self.assertLessEqual(len(set(crushed)), 13)
+                self.assertGreater(len(set(crushed)), 5)
+                self.assertEqual(new[edge[2] + 2000], old[edge[2] + 2000])
+                self.assertTrue(all(get(at, 0) == 0 for at in (1, 2, 3, 4, 5, 6, 7, 8)))        # no clicks between them
+
     def test_note(self):
         """One bar of 4/4 has sixteenths, two have eighths. Three bars have no such note"""
         for bars, tempo, note in ((1, 92, 16), (2, 120, 8), (4, 174.5, 4), (8, 120, 2), (3, 120, 0)):
@@ -473,6 +505,9 @@ class Chopping(unittest.TestCase):
     def test_a_long_loop_is_quick(self):
         start = time.monotonic()
         self.make(48000 * 21).chop([1 + 16 * 5] * 16)
+        self.assertLess(time.monotonic() - start, 10)
+        start = time.monotonic()
+        self.make(48000 * 21).chop([1 + 96 * effect for effect in (1, 2, 3, 4) * 4])
         self.assertLess(time.monotonic() - start, 10)
 
 
