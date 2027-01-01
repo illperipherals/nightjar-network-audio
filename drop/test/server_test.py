@@ -226,7 +226,7 @@ class Running(unittest.TestCase):
         self.ask("POST", "/api/samples?name=Break", wav(2, channels=2))
         self.tell("share", 1)
         self.wait(lambda: self.ask("GET", "/api/state")[1]["chop"])
-        self.assertEqual(self.ask("GET", "/api/state")[1]["chop"], {"id": 1, "name": "Break", "seconds": 2.0})
+        self.assertEqual(self.ask("GET", "/api/state")[1]["chop"], {"id": 1, "name": "Break", "seconds": 2.0, "note": 0})
         status, data, answer = self.ask("GET", "/api/loop/1")
         self.assertEqual((status, answer.getheader("Content-Type"), drop.read_wav(data)[:3]), (200, "audio/wav", (1, 24000, 16)))
         turned = ",".join(map(str, range(15, -1, -1)))
@@ -234,7 +234,7 @@ class Running(unittest.TestCase):
         self.assertEqual((status, said["name"], said["tags"], said["seconds"]), (201, "Maya's chop", ["chop"], 2.0))
         lines = {line[0]: line for line in self.queue()}
         self.assertEqual((lines["chop"], lines["item"][4:7]), (["chop", "1", "1", "Break"], ["Maya's chop", "Maya", "chop"]))
-        for bad in ("", "1,2", turned + ",0", turned.replace("15", "16"), turned.replace("15", "-1"), ",".join(map(str, range(16)))):
+        for bad in ("", "1,2", turned + ",0", turned.replace("15", "96"), turned.replace("15", "-1"), turned[:-1] + "16", ",".join(map(str, range(16)))):
             self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={bad}", "chop")[0], 422, bad)
         self.assertEqual(self.ask("POST", f"/api/chop?loop=7&order={turned}", "chop")[0], 409)
         self.assertEqual(self.ask("POST", f"/api/chop?loop=1&order={turned}", "chop", {"Origin": "http://elsewhere.example"})[0], 403)
@@ -410,13 +410,35 @@ class Chopping(unittest.TestCase):
             self.assertEqual(light[0], 1)
             self.assertAlmostEqual(light[4], frames / rate, delta=0.001)
 
+    def test_lengths(self):
+        """An eighth from the last slice, 1/16 triplets, 1/32, 1/32 triplets and 1/64. What a long sound covers is not heard"""
+        order = [0, 15 + 32, 9, 3 + 16 * 3, 4 + 16 * 4, 15 + 16, 9, 5 + 16 * 5, 1, 2, 3, 4, 5, 6, 7 + 16, 9]
+        hits = [(0, 1)] + [(15, 2 / 3)] * 3 + [(3, 1 / 2)] * 2 + [(4, 1 / 3)] * 3 + [(15, 2)] + [(5, 1 / 4)] * 4 + [(at, 1) for at in range(1, 7)] + [(7, 2)]
+        for frames, channels in ((96000, 2), (96007, 1)):
+            data = array.array("h", drop.read_wav(self.make(frames, channels).chop(order))[3])
+            self.assertEqual(len(data), frames * channels)
+            at = 0
+            for piece, long in hits:
+                # The middle of every box that it sounds in, and its end, which fades out
+                for part in (0.5, 1.5) if long == 2 else (long / 2,):
+                    self.assertEqual(data[int((at + part) * frames / 16) * channels], 1000 + 100 * ((piece + int(part)) % 16), (at, piece))
+                self.assertLess(data[(round((at + long) * frames / 16) - 3) * channels] if long != 1 else 0, 100, (at, piece))
+                at += long
+            self.assertAlmostEqual(at, 16)
+
+    def test_note(self):
+        """One bar of 4/4 has sixteenths, two have eighths. Three bars have no such note"""
+        for bars, tempo, note in ((1, 92, 16), (2, 120, 8), (4, 174.5, 4), (8, 120, 2), (3, 120, 0)):
+            self.assertEqual(drop.box_note(bars * 4 * 60 / tempo, (bars, tempo)), note)
+        self.assertEqual(drop.box_note(2, None), 0)
+
     def test_short(self):
         with self.assertRaises(drop.Refused):
             self.make(20000)
 
     def test_a_long_loop_is_quick(self):
         start = time.monotonic()
-        self.make(48000 * 21).chop([1] * 16)
+        self.make(48000 * 21).chop([1 + 16 * 5] * 16)
         self.assertLess(time.monotonic() - start, 10)
 
 

@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.14.2"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.15.0"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -53,6 +53,7 @@ CALL_WAIT = 25                      # for the takes of slow phones
 MAX_TAKES = 150
 MAX_JOINS_PER_GUEST = 4             # a page that was loaded again joins again
 SLICES = 16                         # of a loop that the crowd chops
+LENGTHS = ((1, 1), (1, 2), (3, 2), (2, 1), (3, 1), (4, 1))         # how often a slice plays, in how many boxes: as in chop.js
 MIN_LOOP = 1                        # seconds
 LOOP_GRACE = 120                    # seconds in which chops still count after the loop was taken back
 
@@ -354,6 +355,7 @@ class Loop:
             short[::2], short[1::2] = pcm[1::3], pcm[2::3]
             pcm = bytes(short)
         self.number, self.name = number, item["name"]
+        self.note = box_note(self.seconds, item.get("loop"))
         self.pcm = array.array("h", pcm)
         self.count = 0                  # of chops that came back
         self.ended = None               # when it was taken back
@@ -379,28 +381,43 @@ class Loop:
         size, frames = self.channels, len(self.pcm) // self.channels
         edges = [round(frames * at / SLICES) for at in range(SLICES + 1)]
         fade_in, fade_out = max(1, self.rate // 1000), max(1, self.rate // 250)
+        # Every sound in the new loop: its slice, where it ends in the old loop, counted in slices, and its frames
+        sounds, at = [], 0
+        while at < SLICES:
+            piece, (hits, boxes) = order[at] % SLICES, LENGTHS[order[at] // SLICES]
+            room = edges[at + boxes] - edges[at]
+            cuts = [room * hit // hits for hit in range(hits + 1)]
+            sounds += [(piece, (piece + boxes / hits) % SLICES, after - before) for before, after in zip(cuts, cuts[1:])]
+            at += boxes
         pcm = array.array("h")
-        for at, piece in enumerate(order):
-            length = edges[at + 1] - edges[at]
-            start = min(edges[piece], frames - length)      # slices can differ by a frame
-            part = self.pcm[start * size:(start + length) * size]
-            # No click where slices meet that were not neighbours. The end of the loop meets its start
-            if (order[at - 1] + 1) % SLICES != piece:
+        for at, (piece, end, length) in enumerate(sounds):
+            part = self.pcm[edges[piece] * size:(edges[piece] + length) * size]
+            part.extend(self.pcm[:length * size - len(part)])       # after the loop's end comes its start
+            # No click where sounds meet that were not neighbours. The end of the loop meets its start
+            if sounds[at - 1][1] != piece:
                 for i in range(fade_in * size):
                     part[i] = part[i] * (i // size) // fade_in
-            if (piece + 1) % SLICES != order[(at + 1) % SLICES]:
+            if end != sounds[(at + 1) % len(sounds)][0]:
                 for i in range(1, fade_out * size + 1):
                     part[-i] = part[-i] * ((i - 1) // size) // fade_out
             pcm.extend(part)
         return make_wav(size, self.rate, 16, pcm.tobytes())
 
 
+def box_note(seconds, loop):
+    """16 if each of a loop's 16 slices is a sixteenth note, 8 for an eighth and so on. 0 if it isn't such a note, or not known"""
+    beats = seconds * loop[1] / 60 if loop else 0
+    return next((note for note in (1, 2, 4, 8, 16, 32) if abs(beats * note / 64 - 1) < 0.01), 0)
+
+
 def read_order(text):
-    """'0,5,5,...' as a list of slices"""
+    """'0,5,53,...' as a list: for each box its slice, and 16 more for each place of its length in LENGTHS"""
     parts = str(text or "").split(",")
-    if len(parts) != SLICES or not all(re.fullmatch(r"[0-9]{1,2}", part) and int(part) < SLICES for part in parts):
+    if len(parts) != SLICES or not all(re.fullmatch(r"[0-9]{1,2}", part) and int(part) < SLICES * len(LENGTHS) for part in parts):
         raise Refused(422, "This order can't be read.")
     order = [int(part) for part in parts]
+    if LENGTHS[order[-1] // SLICES][1] > 1:
+        raise Refused(422, "The last box has no box after it.")
     if order == list(range(SLICES)):
         raise Refused(422, "That's the loop as it was. Change something first.")
     return order
@@ -563,7 +580,7 @@ class Queue:
 
     def public_loop(self):
         loop = self.shared()
-        return loop and {"id": loop.number, "name": loop.name, "seconds": round(loop.seconds, 2)}
+        return loop and {"id": loop.number, "name": loop.name, "seconds": round(loop.seconds, 2), "note": loop.note}
 
     def get_loop(self, number):
         with self.lock:

@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.14.2.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.15.0.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: the new crowd chop page of 0.15.0 with its large waveform and note lengths, recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -156,17 +156,21 @@ You can also write the list on a computer: it is the text file `Crowd calls.txt`
 
 You give the crowd a loop, and they send it back in an order of their own.
 
-![The phones: the invitation "Chop the beat", the 16 colored pads with the new order above them, "Who made this?" with a name, and "Sent!"](images/drop-chop.png)
+![The phones: the invitation "Chop the beat"; slice 14 picked, with its large waveform, the 16 boxes of the beat and the 16 colored pads; the lengths of a box, from 1/8 to 1/64; and "Sent!"](images/drop-chop.png)
 
 1. In **CROWD**, pick **Chop a loop**. It takes the sound that is picked in SOUNDS, or else your newest [loop from Nightjar Receive](#loops-from-nightjar-receive). Knobs 5 to 8 choose another one.
 2. Press **START**. People need nothing else to be on.
 3. Every open page shows **Chop the beat**, within a few seconds. Who says "Not now", or is recording, finds a button for it on the first page.
-4. On the phone the loop is cut into 16 equal slices, and plays. Each tap on a pad puts that slice in the white box and moves on to the next one. **Mix it up** makes a new order by itself, and **Undo** takes back a step. A name is optional.
+4. On the phone the loop is cut into 16 equal slices, and plays. The 16 boxes are the beat, and the 16 pads are the slices:
+   - **Tap a pad** to hear its slice by itself and see its waveform large. This changes nothing in the beat.
+   - **Tap a box** to put that slice there. With no slice picked, a box plays its own.
+   - **Hold a box** to choose how long its sound is: 1/8, 1/16, 1/16 triplet, 1/32, 1/32 triplet or 1/64. Short ones repeat the start of the slice. 1/8 and the 1/16 triplet fill two boxes.
+   - The buttons between them play or stop the beat, mix it up, and undo. The small waveform at the top goes back to the whole loop. The paper plane sends the beat. A name is optional.
 5. The new beats arrive in your list with the tag `chop`. Load them like any other sound. When one plays, its phone lights up.
 6. **STOP** takes the loop back. Beats that people are still making count for 2 minutes more.
 
 - **A beat that comes back has exactly the loop's length**, so it stays in time with it. The phone sends only the order, and the Maschine+ cuts the new sound from its own file. So the quality is that of your loop.
-- **Use a loop of whole bars.** The slices are equal parts: a loop of one bar gives sixteenth notes, one of four bars quarter notes. Other sounds work too, from 1 to 30 seconds.
+- **Use a loop of whole bars.** The slices are equal parts: a loop of one bar gives sixteenth notes, one of four bars quarter notes. The lengths of the boxes are named to match, when the loop comes from Nightjar Receive. Other sounds work too, from 1 to 30 seconds; there the lengths say how often the slice plays.
 - People hear the loop from their phone, which is hard in a loud room. The lit box shows where it is.
 - Each phone can have 5 sounds waiting, beats included. Pick or skip some to let more in.
 - Everyone who has the page open can get the loop while it is offered.

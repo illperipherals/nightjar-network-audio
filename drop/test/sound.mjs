@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { makeWav, prepare } from "../web/sound.js";
 import { weigh } from "../web/cloud.js";
-import { mixUp } from "../web/chop.js";
+import { lengthName, mixUp, owners } from "../web/chop.js";
 import { makeQr } from "../web/qr.js";
 import { createHash } from "node:crypto";
 
@@ -42,6 +42,12 @@ const loop = Array.from({ length: 16 }, (_, i) => i), dice = () => (seed = seed 
 for (let mixed = loop, i = 0; i < 500; i += 1) {
   const before = mixed;
   mixed = mixUp(mixed, dice);
-  assert(mixed.length === 16 && mixed.every((x) => loop.includes(x)) && mixed.join() !== before.join() && mixed.join() !== loop.join());
+  assert(mixed.length === 16 && mixed.every((x) => loop.includes(x % 16) && (x < 16 || x >= 48 && x < 64)) && mixed.join() !== before.join() && mixed.join() !== loop.join());
 }
+// The lengths of a box: their names follow the loop, and a long one fills the next box too
+const names = (note) => [0, 1, 2, 3, 4, 5].map((length) => lengthName(length, note).join("|")).join(" ");
+assert.equal(names(16), "1/16|| 1/8||1/8 1/16|triplet|1/16T 1/32||1/32 1/32|triplet|1/32T 1/64||1/64");
+assert.equal(names(8), "1/8|| 1/4||1/4 1/8|triplet|1/8T 1/16||1/16 1/16|triplet|1/16T 1/32||1/32");
+assert.equal(lengthName(1, 1)[0], "2/1"); assert.equal(lengthName(4, 0).join(), "3 hits,,×3");
+assert.deepEqual(owners([0, 17, 18, 35, 4, 53]), [0, 1, 1, 3, 3, 5]);
 console.log("sound: all good");
