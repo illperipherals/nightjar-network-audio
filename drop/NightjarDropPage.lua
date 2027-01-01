@@ -32,7 +32,7 @@ NightjarDropPage.Showing = false
 NightjarDropPage.Views = {}                 -- how to open each view, set by mod.lua. The mixer adds LIVE if it is there
 NightjarDropPage.View = "sounds"
 
-local VERSION = "0.15.0"       -- as in server.py
+local VERSION = "0.16.0"       -- as in server.py
 local PORT = 3030
 local CARD = "/run/media/mmcblk0p1/Native Instruments/"
 local MOD = CARD.."Maschine Resources/Custom/3.7.3/Scripts/Mods/nightjar-drop/"
@@ -58,6 +58,15 @@ local ROWS = 6
 local ROW_HEIGHT = 38
 local CHIPS = 4                 -- filters on the right display, each above a knob
 local HEAD_HEIGHT = 35          -- Maschine's row of buttons
+
+-- The QR code is made of labels, because a page has no way to draw. The server cuts it into these shapes, in squares of
+-- QR_SQUARE pixels, and knows how many labels of each there are. Of the last it can need more: thousands of addresses took
+-- at most 101
+local QR_SHAPES = { ["7x1"] = 12, ["1x7"] = 12, ["3x3"] = 6, ["4x1"] = 20, ["1x4"] = 16, ["3x1"] = 28, ["1x3"] = 20, ["2x1"] = 20,
+                    ["1x2"] = 14, ["1x1"] = 130 }
+local QR_SQUARE = 7
+local QR_PAPER = 237            -- as wide as the display is high below the buttons
+local SIDE_WIDTH = 29           -- characters beside the code
 
 -- What comes before the calls in CROWD, and after them
 local ASK_ANY, ASK_CHOP, FIRST_CALL = 1, 2, 3
@@ -169,6 +178,8 @@ local function parseQueue(Text)
                            Takes = tonumber(Fields[6]) or 0, Text = Fields[7] }
         elseif Fields[1] == "chop" and #Fields >= 4 then
             Queue.Chop = { Id = Fields[2], Count = tonumber(Fields[3]) or 0, Name = Fields[4] }
+        elseif Fields[1] == "code" and #Fields >= 4 then
+            Queue.Code = { Url = Fields[2], Size = tonumber(Fields[3]) or 0, Shapes = Fields[4] }
         elseif Fields[1] == "tag" then
             Queue.Tags[#Queue.Tags + 1] = { Name = Fields[2], Count = tonumber(Fields[3]) or 0 }
         elseif Fields[1] == "item" and #Fields >= 8 then
@@ -228,6 +239,21 @@ local function splitText(Text)
         Characters[#Characters + 1] = Character
     end
     return Characters
+
+end
+
+-- A text in two lines. What doesn't fit in them is cut off
+local function wrap(Text)
+
+    local First, Rest = "", ""
+    for Word in string.gmatch(Text, "%S+") do
+        if Rest == "" and (First == "" or #First + #Word < SIDE_WIDTH) then
+            First = First == "" and Word or First.." "..Word
+        else
+            Rest = Rest == "" and Word or Rest.." "..Word
+        end
+    end
+    return First, Rest ~= "" and Rest or nil
 
 end
 
@@ -316,6 +342,7 @@ function NightjarDropPage:__init(Controller)
     self.Tag = nil              -- and of those only the ones with this tag
     self.Ask = ASK_ANY          -- what is picked in CROWD
     self.Calls = {}
+    self.CodeOn = true          -- the QR code in CROWD, while phones can do something
     self.Turned = { 0, 0 }      -- what the knobs on the left and on the right have turned since the last step
     self.FirstTag = 0           -- the filter on the first chip, 0 for the new sounds and 1 for all
     self.Buttons = {}
@@ -331,7 +358,7 @@ function NightjarDropPage:setupScreen()
 
     self.Screen = ScreenMaschine(self)
     local Left, Right = self.Screen.ScreenLeft, self.Screen.ScreenRight
-    self.Fixed, self.Widgets, self.Shown = {}, {}, {}
+    self.Fixed, self.Widgets, self.Shown, self.Places = {}, {}, {}, {}
 
     local function insert(Screen, Name, Style, X, Y, Crop)
         local Label = NI.GUI.insertLabel(Screen, "NightjarDrop"..Name)
@@ -374,6 +401,20 @@ function NightjarDropPage:setupScreen()
         end
     end
     insert(Right, "Help", "Text", 16, 170, true)
+    insert(Right, "QrPaper", "QrPaper", 0, 0)
+    for Shape, Count in pairs(QR_SHAPES) do
+        for Index = 1, Count do
+            insert(Right, "Qr"..Shape.."n"..Index, "Qr"..Shape, 0, 0)
+            self.Places["Qr"..Shape.."n"..Index] = self.Fixed[#self.Fixed]
+            self:show("Qr"..Shape.."n"..Index, nil)        -- a code needs only some of them
+        end
+    end
+    insert(Right, "SideTitle", "SideTitle", 248, 10, true)
+    for Line, Y in ipairs({ 46, 68, 92, 128, 150 }) do
+        insert(Right, "Side"..Line, Line == 3 and "SideTags" or "SideText", 248, Y, true)
+    end
+    insert(Right, "SideAddress", "SideAddress", 248, 182, true)
+    insert(Right, "SideOther", "SideText", 248, 204, true)
 
 end
 
@@ -1193,6 +1234,96 @@ end
 
 local EXPOSED = "MCP Server is on: guests can control this device"
 
+------------------------------------------------------------------------------------------------------------------------
+-- The QR code of the guests' page, in place of the details of what is on
+------------------------------------------------------------------------------------------------------------------------
+
+-- Whether what is picked can be joined now, and there is a code for it
+function NightjarDropPage:hasCode()
+
+    local Queue, Call = self.Queue, self:getCall()
+    if not Queue or not Queue.Code then
+        return false
+    elseif Call then
+        return Call.Phase == "call" and Call.Left > 0
+    end
+    return self.Ask == ASK_ANY and Queue.Open or self.Ask == ASK_CHOP and Queue.Chop ~= nil
+
+end
+
+-- Puts the labels where the code has its dark squares. Only when it is another code: the address stays the same all night
+function NightjarDropPage:placeCode(Code)
+
+    if self.CodeUrl == Code.Url then
+        return
+    end
+    self.CodeUrl, self.CodeNames = Code.Url, {}
+    local Edge = math.floor((QR_PAPER - Code.Size * QR_SQUARE) / 2)
+    local Counts = {}
+    for Shape, X, Y in string.gmatch(Code.Shapes, "(%dx%d):(%d+),(%d+)") do
+        Counts[Shape] = (Counts[Shape] or 0) + 1
+        local Name = "Qr"..Shape.."n"..Counts[Shape]
+        local Place = self.Places[Name]
+        if not Place then                       -- a code with a hole may lead nowhere
+            NightjarDropPage.trace("drop: too few labels for the QR code of "..Code.Url)
+            self.CodeNames = {}
+            return
+        end
+        Place[2], Place[3] = Edge + X * QR_SQUARE, Edge + Y * QR_SQUARE
+        Place[1]:setPos(Place[2], HEAD_HEIGHT + Place[3])
+        self.CodeNames[#self.CodeNames + 1] = Name
+    end
+
+end
+
+-- Shows the code or hides it. Returns whether it shows
+function NightjarDropPage:refreshCode(On)
+
+    local Code = On and self.Queue.Code
+    if Code and self.CodeUrl ~= Code.Url then
+        self:refreshCode(false)                 -- the labels of the one before
+        self:placeCode(Code)
+    end
+    local Names = self.CodeNames or NOTHING
+    On = Code and #Names > 0 or false
+    if self.CodeShown == On then
+        return On
+    end
+    self.CodeShown = On
+    self:show("QrPaper", On and "" or nil)
+    for _, Name in ipairs(Names) do
+        self:show(Name, On and "" or nil)
+    end
+    if not On then
+        for _, Name in ipairs({ "SideTitle", "Side1", "Side2", "Side3", "Side4", "Side5", "SideAddress", "SideOther" }) do
+            self:show(Name, nil)
+        end
+    end
+    return On
+
+end
+
+-- What stands beside the code
+function NightjarDropPage:refreshSide()
+
+    local Queue, Call = self.Queue, self:getCall()
+    local Chop = not Call and self.Ask == ASK_CHOP and Queue.Chop
+    local Exposed = isMcpOn()
+    self:show("SideTitle", Call and "Scan to join" or Chop and "Scan to chop" or "Scan to send")
+    local First, Second = wrap(Call and Call.Text or Chop and Chop.Name or "Any sound, up to 30 seconds")
+    self:show("Side1", First)
+    self:show("Side2", Second)
+    self:show("Side3", not Call and (Chop and "Beats that came back: "..Chop.Count or "New in SOUNDS: "..#Queue.Items) or nil)
+    First, Second = wrap(self.Message or Exposed and EXPOSED or "Phones need the show's Wi-Fi")
+    self:show("Side4", First)
+    self:show("Side5", Second)
+    local Address = string.gsub(Queue.Code.Url, "^%w+://", "")
+    local Name = (self.HostName or "") ~= "" and self.HostName..":"..PORT or Address
+    self:show("SideAddress", Address, Exposed and "bad" or "good")
+    self:show("SideOther", Name ~= Address and Name or nil)
+
+end
+
 function NightjarDropPage:refreshCrowd()
 
     local Call, Queue = self:getCall(), self.Queue
@@ -1229,15 +1360,24 @@ function NightjarDropPage:refreshCrowd()
         Tags = Chop and "Beats that came back: "..Chop.Count or Loop and "Knobs 5 to 8 pick another sound"
             or "First you need a sound of a second or more"
     end
-    self:show("Title", Title)
-    self:show("By", By)
-    self:show("Tags", Tags)
-    self:show("Pad", (Chop and Chop.Name or Loop and Loop.Name..(Loop.Loop and "  "..Loop.Loop or "")) or nil, "on")
-    local Exposed = self:refreshAddress()
-    self:show("Message", self.Message or Exposed and EXPOSED or self.Starting and "Starting the receiver..." or nil)
+    local HasCode = self:hasCode()
+    if self:refreshCode(HasCode and self.CodeOn) then
+        for _, Name in ipairs({ "Title", "By", "Tags", "Pad", "Address", "Message" }) do
+            self:show(Name, nil)
+        end
+        self:refreshSide()
+    else
+        self:show("Title", Title)
+        self:show("By", By)
+        self:show("Tags", Tags)
+        self:show("Pad", (Chop and Chop.Name or Loop and Loop.Name..(Loop.Loop and "  "..Loop.Loop or "")) or nil, "on")
+        local Exposed = self:refreshAddress()
+        self:show("Message", self.Message or Exposed and EXPOSED or self.Starting and "Starting the receiver..." or nil)
+    end
 
     local Action, On = self:getAction()
     self:setViewButtons({
+        [5] = { HasCode and "QR CODE" or "", self.CodeOn },
         [6] = { Picked and not Call and (self.Sure and "SURE?" or "DELETE") or "", self.Sure or false },
         [7] = { Picked and not Call and "EDIT" or "" },
         [8] = { Action, On },
@@ -1287,6 +1427,7 @@ end
 function NightjarDropPage:refresh()
 
     if self.Edit then                   -- it stays when the server or the page goes
+        self:refreshCode(false)
         self:refreshEdit()
         return
     end
@@ -1294,6 +1435,7 @@ function NightjarDropPage:refresh()
     if self.View == "crowd" then
         self:refreshCrowd()
     else
+        self:refreshCode(false)
         self:refreshSounds()
     end
 
@@ -1433,7 +1575,9 @@ function NightjarDropPage:onScreenButton(Index, Pressed)
                 return                  -- another page shows, and the buttons are its own
             end
         elseif self.View == "crowd" then
-            if Index == 6 then
+            if Index == 5 then
+                self.CodeOn = not self.CodeOn
+            elseif Index == 6 then
                 self:deleteCall()
             elseif Index == 7 then
                 self:startEdit(self.Ask - FIRST_CALL + 1)

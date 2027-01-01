@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.15.0.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: the new crowd chop page of 0.15.0 with its large waveform and note lengths, recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.16.0.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: the QR code on its own display, the new crowd chop page with its large waveform and note lengths, recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -59,11 +59,13 @@ Every sound is saved on the card as it arrives, with its name, sender and tags. 
 
 ### Crowd
 
-![Drawings of the page: the list of what to ask for, with "Everybody clap!" picked and the START button; the countdown with "37 phones are in"; and "Chop a loop" while it is on, with 6 beats that came back](images/drop-call-page.png)
+![Drawings of the page: the list of what to ask for, with "Everybody clap!" picked and the START button; "Send us any sound" while it is on, with a large QR code and "Scan to send"; the countdown with "37 phones are in" and the code; and "Chop a loop" while it is on, with the code and 6 beats that came back](images/drop-call-page.png)
 
 *Drawings, not photos.*
 
 Pick what you want from the room, and press **START**. **STOP** ends it. What is on says **on now** in the list, and what comes back is in SOUNDS.
+
+**The QR code:** while what you picked is on, the right display shows a code of the guests' page, for people near the stage. **QR CODE** hides it, to see the details, and brings it back. The phones must be on the same Wi-Fi: the code doesn't bring them onto it. For the whole room there is [the big screen](#the-big-screen).
 
 | In the list | What happens |
 |---|---|
@@ -111,7 +113,7 @@ A page for everyone in the room to look at: `/cloud` at the same address, such a
 
 It shows a QR code of the guests' page, the tag cloud, and the countdown of a crowd call. The code is there while people can send, chop a loop or join a call. It holds the number of the Maschine+, because some phones can't find its name, or your own domain if you have [a certificate for it](#recording-and-the-phones-warning).
 
-**Without a screen:** open the page before the show and print the code. It works as long as the Maschine+ keeps its address, so fix that in the router first. The phones must be on the same Wi-Fi: the code doesn't bring them onto it.
+**Without a screen:** people can scan the code on the Maschine+ itself. Or open this page before the show and print the code. It works as long as the Maschine+ keeps its address, so fix that in the router first. The phones must be on the same Wi-Fi: the code doesn't bring them onto it.
 
 **Tags you don't want to see:** write them in a text file named `Hidden tags.txt`, one a line, in the folder `Native Instruments/Nightjar Drop` on the card. It is read each time you start or stop "Send us any sound". The names of sounds are not filtered, but only you see them.
 

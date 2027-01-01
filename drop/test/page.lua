@@ -3,7 +3,7 @@
 local DROP, SCRATCH = arg[1], arg[2]
 local W = {} W.__index = function(_, k) return rawget(W, k) or function() end end
 function W:setText(t) self.text = t end function W:setVisible(v) self.visible = v end
-function W:setSelected(v) self.selected = v end function W:setAttribute(_, v) self.look = v end
+function W:setPos(x, y) self.x, self.y = x, y end function W:setSelected(v) self.selected = v end function W:setAttribute(_, v) self.look = v end
 local function w() return setmetatable({ visible = true }, W) end
 local N = {}
 function string:getName() return self end    -- a zone is only its name here
@@ -85,7 +85,19 @@ untilTrue("the server", function() return page.Saved end) assert(N.Quiet.text ==
 assert(not os.execute("curl -sf --noproxy '*' -o /dev/null --data-binary @"..SCRATCH.."/tone.wav http://127.0.0.1:3931/api/samples"))
 -- CROWD: any sound is the first thing to ask for, and one button starts and stops it
 view("crowd") assert(b[3].selected and not b[2].selected and b[8].text == "START" and not b[8].selected and N.Name1.text == "Send us any sound" and N.Row1.look == "on" and N.Name2.text == "Chop a loop" and N.Name3.text == "Everybody clap!" and b[6].text == "" and b[7].text == "" and not N.Chip1.visible)
-press(8) untilTrue("open", function() return b[8].text == "STOP" end) assert(b[8].selected and N.Info1.text == "on now" and N.Address.text:find("^maschine%-plus.local:3931"))
+press(8) untilTrue("open", function() return b[8].text == "STOP" end) assert(b[8].selected and N.Info1.text == "on now")
+-- the QR code comes up by itself beside the list, with exactly the squares that the server made. QR CODE changes to the details and back
+local function squares() local all, n = {}, 0 for name, l in pairs(N) do local w, h = name:match("^Qr(%d)x(%d)n%d+$") if w and l.visible then
+    for i = 0, w - 1 do for j = 0, h - 1 do local at = (l.x + 7 * i)..","..(l.y + 7 * j) if not all[at] then all[at], n = true, n + 1 end end end end end return all, n end
+local function corner(size) local edge = (237 - size * 7) // 2 return edge, 35 + edge end
+local size = page.Queue.Code.Size local left, top = corner(size) local dark, count = squares()
+assert(size == 25 and N.QrPaper.visible and count > 250 and count < 375 and dark[left..","..top] and not dark[(left + 7)..","..(top + 7)] and dark[(left + 24 * 7)..","..top] and dark[left..","..(top + 24 * 7)] and dark[(left + 4 * 7)..","..(top + 4 * 7)])
+assert(b[5].text == "QR CODE" and b[5].selected and N.SideTitle.text == "Scan to send" and N.SideAddress.text:find("^[%d.]+:3931$") and N.SideOther.text == "maschine-plus.local:3931" and N.Side3.text == "New in SOUNDS: 0" and N.Side4.text == "Phones need the show's Wi-Fi" and not N.Side5.visible and not N.Title.visible and not N.Address.visible)
+press(5) assert(not b[5].selected and select(2, squares()) == 0 and not N.QrPaper.visible and not N.SideTitle.visible and N.Title.text == "Send us any sound" and N.Address.text:find("^maschine%-plus.local:3931")) press(5) assert(select(2, squares()) == count)
+pick(3) assert(b[5].text == "" and select(2, squares()) == 0 and N.Title.text == "Everybody clap!") pick(1) assert(N.QrPaper.visible)
+-- another address: no square of the old code stays. One that needs more labels than there are shows none, and the details instead
+local code = page.Queue.Code page.Queue.Code = { Url = "http://a:1", Size = 21, Shapes = "7x1:0,0 1x1:20,20" } page:refresh() left, top = corner(21) dark, count = squares() assert(count == 8 and dark[left..","..top] and dark[(left + 140)..","..(top + 140)] and N.SideAddress.text == "a:1")
+page.Queue.Code = { Url = "http://b:1", Size = 21, Shapes = ("7x1:0,0 "):rep(13) } page:refresh() assert(not N.QrPaper.visible and select(2, squares()) == 0 and N.Title.text == "Send us any sound") page.Queue.Code = code page:refresh() page:onShow(false) page:onShow(true) assert(select(2, squares()) > 250 and N.QrPaper.visible)
 view("sounds") post("One", "vocal,loud") post("Two", "vocal") post("Three", "clap")
 untilTrue("three", function() return N.Name3.visible and page.Saved and #page.Saved == 3 end)
 assert(not N.Logo.visible and N.Name1.text == "One" and N.Row1.look == "on" and N.Row2.look == "off" and N.Title.text == "One" and N.Tags.text == "vocal, loud" and N.By.text == "from Ana, 0.5 s")
@@ -160,8 +172,8 @@ press(6) assert(b[6].text == "SURE?" and b[6].selected) page:onWheel(1) assert(b
 page:onWheel(1) press(6) press(6) assert(calls() == "Say it's on!\n" and N.Row4.look == "on") page:onWheel(-1) press(6) press(6) assert(calls() == "" and N.Name3.text == "Everybody clap!" and N.Message.text:find("built%-in"))
 pick(20) press(8) typed("Hey") press(8) assert(N.Title.text == "Hey" and calls():find("^Everybody clap!\n.*\nHey\n$"))
 file = io.open(SCRATCH.."/samples/Crowd calls.txt", "w") file:write("First one\nSay it's on!\n") file:close() page:onShow(false) page:onShow(true) pick(4) assert(N.Title.text == "Say it's on!")
-press(8) untilTrue("call", function() return b[8].text == "STOP" end) assert(N.Title.text == "Say it's on!" and N.Quiet.text:find("^In %d+ seconds") and N.Hint.text == "0 phones are in" and b[8].selected and not N.Name1.visible and b[2].text == "SOUNDS")
-view("sounds") assert(N.Title.text == "Four" and N.Address.visible) view("crowd") press(8) untilTrue("cancelled", function() return b[8].text == "START" end)
+press(8) untilTrue("call", function() return b[8].text == "STOP" end) assert(N.SideTitle.text == "Scan to join" and N.Side1.text == "Say it's on!" and N.QrPaper.visible and N.Quiet.text:find("^In %d+ seconds") and N.Hint.text == "0 phones are in" and b[8].selected and not N.Name1.visible and b[2].text == "SOUNDS")
+view("sounds") assert(N.Title.text == "Four" and N.Address.visible and not N.QrPaper.visible) view("crowd") press(8) untilTrue("cancelled", function() return b[8].text == "START" end)
 local before = page.Queue page.Queue = { Open = true, Address = "", Items = { before.Items[1], { Id = "9", Name = "Crowd", By = "37 phones", Tags = "crowd", Seconds = "2", Has = { crowd = true } } }, Call = { Phase = "mix", Id = "9", Left = -9, Joined = 40, Takes = 37, Text = "Clap" } }
 page:followCall() page:refresh() assert(N.Quiet.text == "Mixing the crowd" and b[8].text == "") page.Queue.Call.Phase = "done" page:followCall() page:refresh() assert(N.Title.text == "Crowd" and b[2].selected and N.Message.text == "37 phones made this sound" and b[8].text == "LOAD")
 page.Queue, page.Selected = before, nil page:refresh()
@@ -171,7 +183,7 @@ local savedList = page.Saved page.Saved = { { Id = "4", Name = "Four", Seconds =
 page.Selected = "4" page:refresh() assert(b[8].text == "START" and N.Pad.text == "Four") page:onScreenEncoder(5, -0.05) assert(N.Pad.text == "Bass  2 bars, 90 BPM") page:onScreenEncoder(5, 0.5) assert(N.Pad.text == "Four") page:onScreenEncoder(5, -0.5)
 page.Selected, page.LoopId = "none", nil page:refresh() assert(N.Pad.text:find("^Bass")) page.Selected, page.Saved = "4", { { Id = "4", Name = "Four", Seconds = "2.0", Has = {} } }
 press(8) assert(page.Sharing and b[8].text == "WAIT") press(8) page.Sharing = 1 tick() tick() assert(N.Message.text == "This sound can't be chopped" and b[8].text == "START")      -- the server finds it too short
-page.Sharing = 9 page.Queue.Chop = { Id = "1", Count = 3, Name = "Four" } page:followChop() page:refresh() assert(N.Message.text == "On the phones: Four" and b[8].text == "STOP" and b[8].selected and N.Info2.text == "on now" and N.Tags.text == "Beats that came back: 3")
+page.Sharing = 9 page.Queue.Chop = { Id = "1", Count = 3, Name = "Four" } page:followChop() page:refresh() assert(N.SideTitle.text == "Scan to chop" and N.Side1.text == "Four" and N.Side4.text == "On the phones: Four" and b[8].text == "STOP" and b[8].selected and N.Info2.text == "on now" and N.Side3.text == "Beats that came back: 3")
 page:pressAction() assert(page.Message == "Stopped, 3 beats came back") page.Queue.Chop, page.Saved = nil, savedList view("sounds")
 -- all sounds but the skipped one, newest first, also those that were loaded; LOAD leaves the list as it is
 page.Turned = { 0, 0 } page:onScreenEncoder(5, 0.05) assert(N.Chip2.look == "on" and N.Name1.text == "Four" and b[7].text == "SKIP" and N.Name3.text == "One" and not N.Name4.visible and N.Chip2.text == "all 3")

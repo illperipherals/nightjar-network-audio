@@ -152,3 +152,56 @@ Label.NightjarDropKey
     foreground-color: rgb(240, 234, 250);
 }
 Label.NightjarDropKey[look=on] { background-color: rgb(255, 184, 77); foreground-color: $colorBlack; }
+// The QR code: white paper, and its dark squares as labels of a few sizes, 7 pixels for a square
+Label.NightjarDropQrPaper { width: 237; height: 237; background-color: rgb(255, 255, 255); }
+Label.NightjarDropQr7x1 { width: 49; height: 7; background-color: $colorBlack; }
+Label.NightjarDropQr1x7 { width: 7; height: 49; background-color: $colorBlack; }
+Label.NightjarDropQr3x3 { width: 21; height: 21; background-color: $colorBlack; }
+Label.NightjarDropQr4x1 { width: 28; height: 7; background-color: $colorBlack; }
+Label.NightjarDropQr1x4 { width: 7; height: 28; background-color: $colorBlack; }
+Label.NightjarDropQr3x1 { width: 21; height: 7; background-color: $colorBlack; }
+Label.NightjarDropQr1x3 { width: 7; height: 21; background-color: $colorBlack; }
+Label.NightjarDropQr2x1 { width: 14; height: 7; background-color: $colorBlack; }
+Label.NightjarDropQr1x2 { width: 7; height: 14; background-color: $colorBlack; }
+Label.NightjarDropQr1x1 { width: 7; height: 7; background-color: $colorBlack; }
+Label.NightjarDropSideTitle
+{
+    width: 226;
+    height: 32;
+    font-name: $fontPragmatica;
+    font-size: 22;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(255, 190, 76);
+}
+Label.NightjarDropSideText
+{
+    width: 226;
+    height: 22;
+    font-name: $fontPragmatica;
+    font-size: 14;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(226, 214, 236);
+}
+Label.NightjarDropSideTags
+{
+    width: 226;
+    height: 24;
+    font-name: $fontPragmatica;
+    font-size: 15;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(150, 232, 255);
+}
+Label.NightjarDropSideAddress
+{
+    width: 226;
+    height: 22;
+    font-name: $fontPragmatica;
+    font-size: 15;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    foreground-color: rgb(255, 255, 255);
+}
+Label.NightjarDropSideAddress[look=bad] { foreground-color: rgb(255, 127, 143); }
