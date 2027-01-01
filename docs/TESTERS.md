@@ -63,7 +63,7 @@ In a project saved with a version before 0.9.0, remove Receive and add it again 
 [Nightjar Drop](DROP.md) is a pre-release: people send sounds from their phones, and you put them on pads. Tick it in the web installer, press RELOAD, and open its page with SHIFT + SAMPLE. It works without Live. Most useful to us:
 
 - **Recording on a phone**, iPhone and Android: does the phone let you past its warning, does the recording arrive, and is it trimmed well with music in the room?
-- **The QR code** on the big screen: do phones read it, and from how far?
+- **The QR code** on the Maschine+ and on the big screen: do phones read it, and from how far?
 - **Several phones at once** while you play: does anything stutter?
 - **LOAD** on a pad that already has a sample: is the old one gone, and does UNDO bring it back?
 - **Crowd calls** with a few phones: do they all join and record, and does the mix sound like one crowd? And can you write a call of your own on the device, with EDIT and NEW?

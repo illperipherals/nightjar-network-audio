@@ -1,9 +1,11 @@
 """Draws the guide's pictures from the real page and stylesheet: python3 preview.py. The font and the buttons are stand-ins."""
-import os, re, subprocess, tempfile
+import os, re, subprocess, sys, tempfile
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 drop = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(drop))
+import server
 rules = []
 for selector, body in re.findall(r"(Label[^\n{]*?)\s*\{([^}]*)\}", (drop / "style.txt").read_text()):
     match = re.fullmatch(r"Label(?:\.(\w+)|#(\w+))(?:\[look=(\w+)\])?", selector.strip())
@@ -26,11 +28,13 @@ def font(size):
     return ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-Medium.otf", size)
 
 
-def draw(view):
+def draw(view, url="http://192.168.8.50:3030"):
     out = Image.new("RGBA", (960, 272), (0, 0, 0, 255))
     pen = ImageDraw.Draw(out)
     with tempfile.TemporaryDirectory() as scratch:
         os.makedirs(scratch + "/state")
+        rows = server.make_qr(url)
+        Path(scratch, "code").write_text("\t".join(["code", url, str(len(rows)), " ".join(server.qr_shapes(rows))]))
         lines = subprocess.run(["lua5.4", drop / "test/preview.lua", drop, scratch, view], capture_output=True, text=True, check=True)
     for line in lines.stdout.splitlines():
         field = line.split("\t")
@@ -57,9 +61,12 @@ def draw(view):
     return out.convert("RGB")
 
 
+if len(sys.argv) > 1:           # one view, for a look: preview.py <view> <address> <picture>
+    draw(*sys.argv[1:3]).save(sys.argv[3])
+    sys.exit()
 images = drop.parent / "docs/images"
 draw("sounds").save(images / "drop-page.png")
-both = Image.new("RGB", (960, 3 * 272 + 2 * 14))
-for index, view in enumerate(("crowd", "call", "chop")):
+both = Image.new("RGB", (960, 4 * 272 + 3 * 14))
+for index, view in enumerate(("crowd", "send", "call", "chop")):
     both.paste(draw(view), (0, index * 286))
 both.save(images / "drop-call-page.png")

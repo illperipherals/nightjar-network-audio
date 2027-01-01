@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The receiver as guests and Maschine's page see it"""
 import array
+import collections
+import hashlib
 import http.client
 import http.server
 import importlib.util
@@ -144,7 +146,7 @@ class Running(unittest.TestCase):
                          [["s1", "Three", "Éva", "loud, b"], ["s2", "One", "Éva", "loud, b"], ["s3", "Old one", "", ""]])
         self.assertEqual((lines[2][2], lines[2][3], lines[-1]), ("2026-01-02", "1.0", ["end"]))
         self.assertTrue(all(Path(line[7]).exists() for line in lines[:-1]))
-        self.assertEqual(len(self.queue()), 2)                  # none of them waits
+        self.assertFalse([line for line in self.queue() if line[0] == "item"])      # none of them waits
         self.assertEqual(self.ask("GET", "/api/state")[1]["tags"], [])
 
     def test_loops(self):
@@ -383,6 +385,38 @@ class CrowdCalls(unittest.TestCase):
             queue.command(["call", "x"])                        # nobody joins, or it is called off
             queue.command(["cancel"])
             self.assertEqual((queue.call.phase, len(queue.waiting())), ("none", 1))
+
+
+class Code(unittest.TestCase):
+    def test_same_as_the_big_screen(self):
+        """Read back by two readers there: see sound.mjs, which has the same number"""
+        rows = drop.make_qr("http://192.168.8.50:3030")
+        self.assertEqual(hashlib.sha256("\n".join(rows).encode()).hexdigest()[:16], "8c75a843a2c302e2")
+        self.assertEqual(([len(drop.make_qr("x" * long)) for long in (17, 18, 32, 33, 53)], drop.make_qr("x" * 54)), ([21, 25, 25, 29, 29], []))
+
+    def test_shapes(self):
+        """They cover the dark squares and nothing else, and Maschine's page has enough labels for them"""
+        page = (HERE.parent / "NightjarDropPage.lua").read_text(encoding="utf-8")
+        labels = {shape: int(count) for shape, count in re.findall(r'\["(\dx\d)"\] = (\d+)', page)}
+        self.assertEqual({f"{width}x{height}": room for width, height, room in drop.QR_SHAPES} | {"1x1": 130}, labels)
+        for at in range(60):
+            rows = drop.make_qr(f"http://10.{at * 4}.{at}.{254 - at}:3030" if at % 2 else f"https://{'drop.example-' * 3}{at}:3030")
+            found, counts = set(), collections.Counter()
+            for shape in drop.qr_shapes(rows):
+                width, height, x, y = map(int, re.split("[x:,]", shape))
+                found |= {(x + i, y + j) for i in range(width) for j in range(height)}
+                counts[shape[:3]] += 1
+            self.assertEqual(found, {(x, y) for y, row in enumerate(rows) for x, square in enumerate(row) if square == "1"})
+            self.assertTrue(all(count <= labels[shape] for shape, count in counts.items()), counts)
+
+    def test_address(self):
+        """A name with a certificate goes first, unless it is too long. Without a network there is no code"""
+        with tempfile.TemporaryDirectory() as folder:
+            queue = drop.Queue(folder + "/samples", folder + "/state")
+            for address, name, url in (("10.0.0.5", "", "http://10.0.0.5:3030"), ("10.0.0.5", "drop.example", "https://drop.example:3030"),
+                                       ("10.0.0.5", "x" * 60, "http://10.0.0.5:3030"), ("", "", "")):
+                queue.address, queue.secure_name = address, name
+                self.assertEqual(queue.code_line().split("\t")[:2], ["code", url] if url else [""])
 
 
 class Chopping(unittest.TestCase):

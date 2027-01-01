@@ -32,7 +32,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.15.0"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.16.0"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -424,13 +424,143 @@ def read_order(text):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
+# The QR code on the displays of the Maschine+, as web/qr.js makes it for the big screen: byte mode, level L, one block
+
+QR_ROOM = ((19, 7), (34, 10), (55, 15))         # bytes for data and for checks in versions 1 to 3. Bigger ones don't fit there
+QR_MASKS = (lambda x, y: (x + y) % 2, lambda x, y: y % 2, lambda x, y: x % 3, lambda x, y: (x + y) % 3, lambda x, y: (x // 3 + y // 2) % 2,
+            lambda x, y: x * y % 2 + x * y % 3, lambda x, y: (x * y % 2 + x * y % 3) % 2, lambda x, y: ((x + y) % 2 + x * y % 3) % 2)
+
+
+def qr_times(a, b):
+    """A product in the field of 256 numbers that the check bytes are calculated in"""
+    total = 0
+    while b:
+        if b & 1:
+            total ^= a
+        a, b = a << 1 ^ (0x11d if a & 128 else 0), b >> 1
+    return total
+
+
+def qr_checks(data, count):
+    divisor, root = [1], 1
+    for _ in range(count):
+        divisor = [a ^ qr_times(b, root) for a, b in zip(divisor + [0], [0] + divisor)]
+        root = qr_times(root, 2)
+    rest = list(data) + [0] * count
+    for at in range(len(data)):
+        lead = rest[at]
+        for i, x in enumerate(divisor):
+            rest[at + i] ^= qr_times(x, lead)
+    return rest[len(data):]
+
+
+def qr_judge(rows):
+    """How hard a pattern is to read: long runs, plain blocks, what looks like a corner, too dark or too light"""
+    bad, size = 0, len(rows)
+    for line in [*rows, *zip(*rows)]:
+        text = "".join("1" if dark else "0" for dark in line)
+        bad += sum(len(run) - 2 for run in re.findall("0{5,}|1{5,}", text))
+        bad += 40 * len(re.findall("(?=00001011101|10111010000)", text))
+    bad += 3 * sum(rows[y][x] == rows[y - 1][x] == rows[y][x - 1] == rows[y - 1][x - 1] for y in range(1, size) for x in range(1, size))
+    return bad + 10 * int(abs(sum(map(sum, rows)) / size / size - 0.5) * 20)
+
+
+def make_qr(text):
+    """Rows of "1" for dark and "0" for light, or [] when the text is too long"""
+    data = text.encode()
+    version = next((at for at, room in enumerate(QR_ROOM) if len(data) + 2 <= room[0]), None)
+    if version is None:
+        return []
+    room, checks = QR_ROOM[version]
+    whole = int.from_bytes(bytes([0x40 | len(data) >> 4, (len(data) & 15) << 4]) + bytes(len(data)), "big") | int.from_bytes(data, "big") << 4
+    data = whole.to_bytes(len(data) + 2, "big")         # four bits for the mode, eight for the length, the text, four for the end
+    data += (b"\xec\x11" * room)[:room - len(data)]
+    data += bytes(qr_checks(data, checks))
+
+    size = 21 + 4 * version
+    rows, fixed = [[False] * size for _ in range(size)], [[False] * size for _ in range(size)]
+
+    def put(x, y, dark):
+        if 0 <= x < size and 0 <= y < size:
+            rows[y][x], fixed[y][x] = bool(dark), True
+
+    def put_format(mask):
+        """Which mask it has, twice, with check bits of its own"""
+        rest = value = 8 | mask                         # 8 is level L
+        for _ in range(10):
+            rest = rest << 1 ^ (rest >> 9) * 0x537
+        bits = (value << 10 | rest) ^ 0x5412
+        for i in range(15):
+            bit = bits >> i & 1
+            put(*((8, i + (i > 5)) if i < 8 else (7 if i == 8 else 14 - i, 8)), bit)
+            put(*((size - 1 - i, 8) if i < 8 else (8, size - 15 + i)), bit)
+        put(8, size - 8, True)
+
+    for i in range(size):
+        put(6, i, i % 2 == 0)
+        put(i, 6, i % 2 == 0)
+    squares = [(3, 3, 4, (2, 4)), (size - 4, 3, 4, (2, 4)), (3, size - 4, 4, (2, 4))] + [(size - 7, size - 7, 2, (1,))] * (version > 0)
+    for cx, cy, reach, light in squares:
+        for y in range(-reach, reach + 1):
+            for x in range(-reach, reach + 1):
+                put(cx + x, cy + y, max(abs(x), abs(y)) not in light)
+    put_format(0)
+    # The bits go up and down in columns of two, from the right, around everything that is fixed
+    bits = (byte >> shift & 1 for byte in data for shift in range(7, -1, -1))
+    up = True
+    for right in [*range(size - 1, 6, -2), 5, 3, 1]:
+        for y in range(size - 1, -1, -1) if up else range(size):
+            for x in (right, right - 1):
+                if not fixed[y][x]:
+                    rows[y][x] = bool(next(bits, 0))
+        up = not up
+
+    def turn(mask):
+        for y in range(size):
+            for x in range(size):
+                if not fixed[y][x] and QR_MASKS[mask](x, y) == 0:
+                    rows[y][x] = not rows[y][x]
+
+    tries = []
+    for mask in range(8):
+        turn(mask)
+        put_format(mask)
+        tries.append((qr_judge(rows), mask))
+        turn(mask)
+    best = min(tries)[1]
+    turn(best)
+    put_format(best)
+    return ["".join("1" if dark else "0" for dark in row) for row in rows]
+
+
+# Width, height, and how many labels Maschine's page has of each, as in NightjarDropPage.lua. Squares that are left get one each
+QR_SHAPES = ((7, 1, 12), (1, 7, 12), (3, 3, 6), (4, 1, 20), (1, 4, 16), (3, 1, 28), (1, 3, 20), (2, 1, 20), (1, 2, 14))
+
+
+def qr_shapes(rows):
+    """The dark squares of a code as a few bigger shapes, "7x1:0,0" and so on: Maschine's page has a widget for each of them"""
+    dark = {(x, y) for y, row in enumerate(rows) for x, square in enumerate(row) if square == "1"}
+    left, shapes = set(dark), []
+    for width, height, room in QR_SHAPES:
+        for new in range(width * height, max(1, width * height // 2), -1):      # first where it covers the most
+            for x, y in sorted(dark):
+                squares = {(x + i, y + j) for i in range(width) for j in range(height)}
+                if room and squares <= dark and len(squares & left) >= new:
+                    room -= 1
+                    left -= squares
+                    shapes.append(f"{width}x{height}:{x},{y}")
+    return shapes + [f"1x1:{x},{y}" for x, y in sorted(left)]
+
+
+# ----------------------------------------------------------------------------------------------------------------------
 # The queue
 
 class Queue:
     """What waits, with its files. Every change writes queue.tsv for Maschine's page and a new state for the guests"""
 
-    def __init__(self, samples, state):
-        self.samples, self.state = samples, state
+    def __init__(self, samples, state, port=3030):
+        self.samples, self.state, self.port = samples, state, port
+        self.code = ("", "")            # the address in the QR code, and its line in queue.tsv
         self.lock = threading.RLock()
         self.address = get_address()
         self.items = []                 # oldest first; "waiting", "loaded", or "off" when it left its pad
@@ -506,11 +636,27 @@ class Queue:
                                 ", ".join(item["tags"]), item["path"], *loop_fields(item)]) for item in saved]
             write(os.path.join(self.state, "saved.tsv"), "\n".join([*lines, "end"]).encode() + b"\n")
 
+    def code_line(self):
+        """The QR code for Maschine's page, or nothing without a network. Like the big screen's: the performer's own name if there is
+        a certificate for it and it isn't too long, or a number, because some phones can't find maschine-plus.local"""
+        urls = [f"https://{self.secure_name}:{self.port}"] if self.secure_name else []
+        urls += [f"http://{self.address}:{self.port}"] if self.address else []
+        for url in urls:
+            if url == self.code[0]:
+                return self.code[1]
+            rows = make_qr(url)
+            if rows:
+                self.code = url, "\t".join(["code", url, str(len(rows)), " ".join(qr_shapes(rows))])
+                return self.code[1]
+        return ""
+
     def changed(self):
         with self.lock:
             self.revision += 1
             lines = ["\t".join(["drop", VERSION, str(self.revision), "open" if self.open else "closed", self.address,
                                 str(self.saved_count)])]
+            if self.code_line():
+                lines.append(self.code_line())
             lines += ["\t".join(["tag", tag, str(count)]) for tag, count in self.cloud()]
             lines += ["\t".join(["item", str(item["id"]), item["status"], f"{item['seconds']:.1f}", item["name"], item["by"],
                                  ", ".join(item["tags"]), item["path"], *loop_fields(item)]) for item in self.waiting()]
@@ -1261,10 +1407,11 @@ def main():
     for name in os.listdir(state):
         if name.startswith(("cmd-", "answer-", "pads.tsv")):
             os.remove(os.path.join(state, name))
-    queue = Handler.queue = Queue(samples, state)
+    queue = Handler.queue = Queue(samples, state, port)
     os.makedirs(samples, exist_ok=True)
     server.secure, queue.secure_name = make_secure(samples, queue.address, queue.log)
     queue.secure = server.secure is not None
+    queue.changed()                     # the QR code has the name
     write(os.path.join(state, "pid"), str(os.getpid()).encode())
     threading.Thread(target=server.serve_forever, daemon=True).start()
     queue.fetch_loops()

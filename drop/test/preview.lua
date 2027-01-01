@@ -13,10 +13,11 @@ stand, n = stand:gsub('assert%(load%(text,', 'text = text:gsub("return Command ~
 stand = stand:gsub("3931", "3030")
 local page = assert(load(stand.."\nreturn page", "@page.lua"))()
 NightjarDropPage.Views = { live = print, sounds = print, crowd = print }
+local Code = assert(io.open(SCRATCH.."/code")):read("a")
 local text = table.concat                      -- tabs between the fields, a line for each
 local function write(name, lines) local f = assert(io.open(SCRATCH.."/state/"..name, "w")) f:write(text(lines, "\n"), "\nend\n") f:close() end
 local function item(...) return text({ "item", ... }, "\t") end
-local queue = { text({ "drop", VERSION, "1", "open", "192.168.8.50", "1" }, "\t"), "tag\tloud\t3", "tag\tvoice\t2", "tag\tdoor\t1",
+local queue = { text({ "drop", VERSION, "1", "open", "192.168.8.50", "1" }, "\t"), Code, "tag\tloud\t3", "tag\tvoice\t2", "tag\tdoor\t1",
     item(7, "waiting", "0.5", "Hey hey", "Ben", "voice, loud", "/x/7.wav", "", ""), item(8, "waiting", "1.2", "Door slam", "Ana", "loud, door", "/x/8.wav", "", "") }
 if VIEW == "call" then queue[#queue + 1] = text({ "call", "call", "1", "12", "37", "0", "Everybody clap!" }, "\t") end
 if VIEW == "chop" then queue[#queue + 1] = "chop\t1\t6\tLive drums" end
@@ -27,7 +28,7 @@ write("saved.tsv", { item(8, "2026-12-31", "1.2", "Door slam", "Ana", "loud, doo
 page.View = VIEW == "sounds" and "sounds" or "crowd"
 page:onShow(true)
 for _ = 1, 100 do page:onControllerTimer() end
-if VIEW == "sounds" then page.Selected = "7" else page.Ask = VIEW == "chop" and 2 or 3 end
+if VIEW == "sounds" then page.Selected = "7" else page.Ask = VIEW == "chop" and 2 or VIEW == "send" and 1 or 3 end
 page:refresh()
 assert(not page.Failed)
 for _, l in ipairs(list) do
