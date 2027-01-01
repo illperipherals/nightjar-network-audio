@@ -14,6 +14,7 @@ PCM and written again as a new WAV file under a name made here.
 import array
 import base64
 import collections
+import functools
 import hashlib
 import http.client
 import http.server
@@ -32,7 +33,7 @@ import time
 import unicodedata
 import urllib.parse
 
-VERSION = "0.16.0"                   # as in NightjarDropPage.lua, which ends a server of another version
+VERSION = "0.17.0"                   # as in NightjarDropPage.lua, which ends a server of another version
 PORT = 3030
 MAX_SECONDS = 30
 MAX_BYTES = 12 * 1024 * 1024        # 30 s of 96 kHz, 16 bit, stereo
@@ -54,6 +55,8 @@ MAX_TAKES = 150
 MAX_JOINS_PER_GUEST = 4             # a page that was loaded again joins again
 SLICES = 16                         # of a loop that the crowd chops
 LENGTHS = ((1, 1), (1, 2), (3, 2), (2, 1), (3, 1), (4, 1))         # how often a slice plays, in how many boxes: as in chop.js
+CRUSH_RATE = 5500                   # how many times a second the crushed sound changes
+REVERSE, LOW, CRUSH, TAPE, SILENT = range(1, 6)         # what can be done to the sound in a box, after 0 for nothing: as in chop.js
 MIN_LOOP = 1                        # seconds
 LOOP_GRACE = 120                    # seconds in which chops still count after the loop was taken back
 
@@ -381,27 +384,71 @@ class Loop:
         size, frames = self.channels, len(self.pcm) // self.channels
         edges = [round(frames * at / SLICES) for at in range(SLICES + 1)]
         fade_in, fade_out = max(1, self.rate // 1000), max(1, self.rate // 250)
-        # Every sound in the new loop: its slice, where it ends in the old loop, counted in slices, and its frames
+        # Every sound in the new loop: its slice, where it ends in the old loop, counted in slices, its frames and its effect.
+        # A changed sound ends nowhere in the old loop
         sounds, at = [], 0
         while at < SLICES:
-            piece, (hits, boxes) = order[at] % SLICES, LENGTHS[order[at] // SLICES]
+            piece, (hits, boxes), effect = read_box(order[at])
             room = edges[at + boxes] - edges[at]
             cuts = [room * hit // hits for hit in range(hits + 1)]
-            sounds += [(piece, (piece + boxes / hits) % SLICES, after - before) for before, after in zip(cuts, cuts[1:])]
+            end = None if effect else (piece + boxes / hits) % SLICES
+            sounds += [(piece, end, after - before, effect) for before, after in zip(cuts, cuts[1:])]
             at += boxes
         pcm = array.array("h")
-        for at, (piece, end, length) in enumerate(sounds):
-            part = self.pcm[edges[piece] * size:(edges[piece] + length) * size]
-            part.extend(self.pcm[:length * size - len(part)])       # after the loop's end comes its start
+        for at, (piece, end, length, effect) in enumerate(sounds):
+            part = self.pcm[edges[piece] * size:(edges[piece] + length + 1) * size]
+            part.extend(self.pcm[:(length + 1) * size - len(part)])         # after the loop's end comes its start
+            part = change(part, size, self.rate, effect)
             # No click where sounds meet that were not neighbours. The end of the loop meets its start
-            if sounds[at - 1][1] != piece:
+            if effect or sounds[at - 1][1] != piece:
                 for i in range(fade_in * size):
                     part[i] = part[i] * (i // size) // fade_in
-            if end != sounds[(at + 1) % len(sounds)][0]:
+            following = sounds[(at + 1) % len(sounds)]
+            if following[3] or end != following[0]:
                 for i in range(1, fade_out * size + 1):
                     part[-i] = part[-i] * ((i - 1) // size) // fade_out
             pcm.extend(part)
         return make_wav(size, self.rate, 16, pcm.tobytes())
+
+
+def read_box(box):
+    """The slice of a box, its length as in LENGTHS, and its effect"""
+    return box % SLICES, LENGTHS[box // SLICES % len(LENGTHS)], box // SLICES // len(LENGTHS)
+
+
+def change(part, channels, rate, effect):
+    """A sound with its effect, as shape in chop.js. It comes with one frame more than it has, to read between two frames"""
+    length = len(part) // channels - 1
+    if effect == SILENT:
+        return array.array("h", bytes(2 * channels * length))
+    made = part[:length * channels]
+    # Whole lists at once where that works: the Maschine+ is slow at going through them one by one
+    grain = max(1, max(map(abs, made)) / 6) if effect == CRUSH else 0           # 13 steps from the lowest level to the highest
+    for channel in range(channels if effect else 0):
+        side = part[channel::channels]
+        if effect == REVERSE:
+            side = side[length - 1::-1]
+        elif effect == LOW:             # half as fast: every other frame is between two of the old ones
+            new = array.array("h", bytes(2 * length))
+            new[::2] = side[:(length + 1) // 2]
+            new[1::2] = array.array("h", ((a + b) // 2 for a, b in zip(side[:length // 2], side[1:])))
+            side = new
+        elif effect == CRUSH:           # few levels, each held for a while
+            hold = round(rate / CRUSH_RATE)
+            held = [min(32767, max(-32768, round(round(x / grain) * grain))) for x in side[:length:hold]]
+            side = array.array("h", bytes(2 * length))
+            for at in range(hold):
+                side[at::hold] = array.array("h", held[:len(range(at, length, hold))])
+        else:                           # slower and slower, until it stands still
+            side = array.array("h", [side[at >> 8] * (256 - (at & 255)) + side[(at >> 8) + 1] * (at & 255) >> 8 for at in slow_down(length)])
+        made[channel::channels] = side
+    return made
+
+
+@functools.lru_cache(4)
+def slow_down(length):
+    """Where a tape that stops is at each frame, in 256ths of a frame"""
+    return array.array("q", [256 * at - 128 * at * at // length for at in range(length)])
 
 
 def box_note(seconds, loop):
@@ -411,15 +458,17 @@ def box_note(seconds, loop):
 
 
 def read_order(text):
-    """'0,5,53,...' as a list: for each box its slice, and 16 more for each place of its length in LENGTHS"""
+    """'0,5,53,...' as a list: for each box its slice, 16 more for each place of its length in LENGTHS, and 96 more for each effect"""
     parts = str(text or "").split(",")
-    if len(parts) != SLICES or not all(re.fullmatch(r"[0-9]{1,2}", part) and int(part) < SLICES * len(LENGTHS) for part in parts):
+    if len(parts) != SLICES or not all(re.fullmatch(r"[0-9]{1,3}", part) and int(part) < SLICES * len(LENGTHS) * (SILENT + 1) for part in parts):
         raise Refused(422, "This order can't be read.")
     order = [int(part) for part in parts]
-    if LENGTHS[order[-1] // SLICES][1] > 1:
+    if read_box(order[-1])[1][1] > 1:
         raise Refused(422, "The last box has no box after it.")
     if order == list(range(SLICES)):
         raise Refused(422, "That's the loop as it was. Change something first.")
+    if all(read_box(box)[2] == SILENT for box in order):
+        raise Refused(422, "Every box is silent. Leave at least one sound.")
     return order
 
 

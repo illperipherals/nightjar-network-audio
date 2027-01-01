@@ -35,14 +35,14 @@ Version 0.9.0, December 2026. New are Keep in Receive, one page with three views
 
 ## Nightjar Drop, on a computer
 
-`drop/test/run.sh`, version 0.16.0, 1 January 2027, on Linux. It runs with every pull request.
+`drop/test/run.sh`, version 0.17.0, 1 January 2027, on Linux. It runs with every pull request.
 
 | Test | Result |
 |---|---|
 | The server: good and bad WAV files, limits, tags, hidden tags, HTTP and HTTPS at one port, certificates | Pass |
 | The phone page's audio code: trimming in quiet and loud rooms, level, length | Pass |
-| Crowd chop: the new sound has the loop's length to the sample, with 16 and 24 bit, mono and stereo, and lengths that don't divide by 16; every note length plays the right part at the right time; bad orders are refused | Pass |
-| Crowd chop by hand in Chromium at two phone sizes with the real server, from the invitation to "That's you!", with lengths from 1/8 to 1/64 (not part of the script) | Pass. By the numbers in the file, not by ear |
+| Crowd chop: the new sound has the loop's length to the sample, with 16 and 24 bit, mono and stereo, and lengths that don't divide by 16; every note length plays the right part at the right time; every effect does what it should; bad orders are refused | Pass |
+| Crowd chop by hand in Chromium at two phone sizes with the real server, from the invitation to "That's you!", with lengths from 1/8 to 1/64 and all effects (not part of the script) | Pass. By the numbers in the file, not by ear. The effects in the file are those the phone plays, to within 0.05% of full level |
 | The QR code on the big screen, read back by two QR readers on the computer, for addresses of every length up to 106 characters | Pass. Not yet tried with a phone |
 | The QR code on the Maschine+'s display: the same pattern as the big screen's, and drawings of the page read back by two QR readers on the computer, also blurred and turned | Pass. Drawings, not the real display |
 | The page for the Maschine+ against the real server, with an imitation of Maschine: both views, list, knobs, new, all and tags, pads, LOAD, SKIP, all sounds also after a restart, starting and stopping uploads, a chop and calls, writing, changing and deleting calls | Pass |

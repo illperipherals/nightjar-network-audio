@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { makeWav, prepare } from "../web/sound.js";
 import { weigh } from "../web/cloud.js";
-import { lengthName, mixUp, owners } from "../web/chop.js";
+import { lengthName, mixUp, owners, shape } from "../web/chop.js";
 import { makeQr } from "../web/qr.js";
 import { createHash } from "node:crypto";
 
@@ -50,4 +50,9 @@ assert.equal(names(16), "1/16|| 1/8||1/8 1/16|triplet|1/16T 1/32||1/32 1/32|trip
 assert.equal(names(8), "1/8|| 1/4||1/4 1/8|triplet|1/8T 1/16||1/16 1/16|triplet|1/16T 1/32||1/32");
 assert.equal(lengthName(1, 1)[0], "2/1"); assert.equal(lengthName(4, 0).join(), "3 hits,,×3");
 assert.deepEqual(owners([0, 17, 18, 35, 4, 53]), [0, 1, 1, 3, 3, 5]);
+// Effects of a box, as the server makes them: backwards, half as fast, crushed, a tape that stops, silent. The end goes on with the start
+const ramp = Float32Array.from({ length: 8 }, (_, i) => i / 8), eighths = (effect, from, size) => Array.from(shape(ramp, from, size, effect, 11000), (x) => x * 8);
+assert.deepEqual(eighths(1, 6, 4), [1, 0, 7, 6]); assert.deepEqual(eighths(2, 2, 4), [2, 2.5, 3, 3.5]);
+assert.deepEqual(eighths(4, 0, 4), [0, 0.875, 1.5, 1.875]); assert.deepEqual(eighths(5, 0, 3), [0, 0, 0]);
+assert.deepEqual(eighths(3, 1, 6).map((x) => Math.round(x)), [1, 1, 3, 3, 5, 5]);
 console.log("sound: all good");

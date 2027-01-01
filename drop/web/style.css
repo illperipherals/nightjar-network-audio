@@ -183,6 +183,8 @@ details input { margin-bottom: 14px; }
 .chop .mix .chosen { border-color: #fff; z-index: 2; }
 .mix em { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); padding: 0 3px; border-radius: 4px; font-size: 12px; font-style: normal; font-weight: 800; line-height: 1.25;
   letter-spacing: -.03em; white-space: nowrap; background: #fff; color: #000; }
+.mix i { position: absolute; left: 1px; top: 1px; width: 18px; height: 18px; border-radius: 5px; background: #fff; color: #000; }
+.mix i .icon { width: 14px; height: 14px; margin: 2px; fill: none; stroke-width: 3; }
 .pads { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(44px, 1fr); gap: 8px; max-height: 372px; }
 .chop .pads button { border: 0; border-radius: 14px; background: var(--c); color: #000; font-size: 21px; font-weight: 800; }
 .chop .pads :is(button:active, .on) { background: #fff; }
@@ -194,13 +196,17 @@ details input { margin-bottom: 14px; }
 .tools button:disabled { color: #999; border-color: #444; cursor: default; }
 .chop .main { flex: none; min-height: 72px; }
 .chop .main .icon { width: 42px; height: 42px; }
-/* The lengths of a box, over the rest of the page */
+/* The lengths and effects of a box, over the rest of the page */
 .shade { position: absolute; inset: 0 -20px; z-index: 1; background: rgba(0, 0, 0, .7); }
 .lengths { position: absolute; left: 0; right: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; border: 3px solid #fff; border-radius: 20px; background: #000; }
-.lengths button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 104px; padding: 6px; background: var(--raised); color: #fff; user-select: none; -webkit-user-select: none; }
-.lengths svg { width: 78%; height: 36px; fill: currentColor; }
+.lengths button { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 78px; padding: 4px; background: var(--raised); color: #fff; user-select: none; -webkit-user-select: none; }
+.lengths > button > svg { width: 78%; height: 22px; fill: currentColor; }
 .lengths b { font-size: 24px; line-height: 1.1; }
-.lengths small { min-height: 15px; font-size: 15px; line-height: 1; }
+.lengths small { min-height: 15px; font-size: 14px; font-weight: 700; line-height: 1; }
+.lengths div { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.lengths div button { min-height: 66px; padding: 4px 0; }
+.lengths div small { font-size: 12.5px; }
+.lengths div .icon { width: 28px; height: 28px; }
 .lengths [aria-checked=true] { background: #fff; border-color: #fff; color: #000; }
 .lengths .over { border-color: #fff; box-shadow: inset 0 0 0 3px #fff; }
 .lengths button:disabled { opacity: .35; }

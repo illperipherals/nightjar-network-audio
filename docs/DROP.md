@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.16.0.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: the QR code on its own display, the new crowd chop page with its large waveform and note lengths, recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.17.0.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: the QR code on its own display, the new crowd chop page with its large waveform, note lengths and effects, recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -158,7 +158,7 @@ You can also write the list on a computer: it is the text file `Crowd calls.txt`
 
 You give the crowd a loop, and they send it back in an order of their own.
 
-![The phones: the invitation "Chop the beat"; slice 14 picked, with its large waveform, the 16 boxes of the beat and the 16 colored pads; the lengths of a box, from 1/8 to 1/64; and "Sent!"](images/drop-chop.png)
+![The phones: the invitation "Chop the beat"; slice 14 picked, with its large waveform, the 16 boxes of the beat and the 16 colored pads; the lengths and effects of a box; and "Sent!"](images/drop-chop.png)
 
 1. In **CROWD**, pick **Chop a loop**. It takes the sound that is picked in SOUNDS, or else your newest [loop from Nightjar Receive](#loops-from-nightjar-receive). Knobs 5 to 8 choose another one.
 2. Press **START**. People need nothing else to be on.
@@ -167,11 +167,12 @@ You give the crowd a loop, and they send it back in an order of their own.
    - **Tap a pad** to hear its slice by itself and see its waveform large. This changes nothing in the beat.
    - **Tap a box** to put that slice there. With no slice picked, a box plays its own.
    - **Hold a box** to choose how long its sound is: 1/8, 1/16, 1/16 triplet, 1/32, 1/32 triplet or 1/64. Short ones repeat the start of the slice. 1/8 and the 1/16 triplet fill two boxes.
+   - **Below the lengths are the effects:** Reverse, Low (half as fast, so an octave lower), Crush (rough, like an old sampler) and Tape (slows down until it stands still). Silent leaves a gap. A box has one of them, with any length. Tap it again to take it off, and tap beside the menu to close it.
    - The buttons between them play or stop the beat, mix it up, and undo. The small waveform at the top goes back to the whole loop. The paper plane sends the beat. A name is optional.
 5. The new beats arrive in your list with the tag `chop`. Load them like any other sound. When one plays, its phone lights up.
 6. **STOP** takes the loop back. Beats that people are still making count for 2 minutes more.
 
-- **A beat that comes back has exactly the loop's length**, so it stays in time with it. The phone sends only the order, and the Maschine+ cuts the new sound from its own file. So the quality is that of your loop.
+- **A beat that comes back has exactly the loop's length**, so it stays in time with it. The phone sends only the order, the lengths and the effects, and the Maschine+ cuts the new sound from its own file. So the quality is that of your loop.
 - **Use a loop of whole bars.** The slices are equal parts: a loop of one bar gives sixteenth notes, one of four bars quarter notes. The lengths of the boxes are named to match, when the loop comes from Nightjar Receive. Other sounds work too, from 1 to 30 seconds; there the lengths say how often the slice plays.
 - People hear the loop from their phone, which is hard in a loud room. The lit box shows where it is.
 - Each phone can have 5 sounds waiting, beats included. Pick or skip some to let more in.
