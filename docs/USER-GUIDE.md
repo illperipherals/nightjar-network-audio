@@ -109,7 +109,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 - **To hear a sound before the others do,** switch its Send off. It goes on playing on the Maschine+. Switch it on when it is ready.
 - **Mute works for both:** while a sound or its Group is muted on the Maschine+, its Sends are silent. This works on every page, also with the mixer closed. The channel stays in Live. **SOLO mutes all the others, so Live loses them too.** It isn't for listening in secret.
 - The mixer can't see what Live does with a track: LIVE stays when somebody mutes the track there or pulls its fader down.
-- *LIVE, ONLY YOU, MUTED, the Send's meter and the shared mute are not in a release yet, and had one short try on the Maschine+. They need the new Send and the new mixer.*
+- *LIVE, ONLY YOU, MUTED, the Send's meter and the shared mute are new in 0.10.0, and had one short try on the Maschine+. They need the Send and the mixer of 0.10.0.*
 - With no Send or Receive in the project, the page says "All quiet out there".
 
 ### The buttons
