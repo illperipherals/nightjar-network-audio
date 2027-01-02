@@ -122,6 +122,32 @@ do local group,look=0,{0,{0,1},{}}; NI.DATA.StateHelper.getFocusGroupIndex=funct
   -- a Receive that is off neither catches nor counts
   q[1].value,old.params[1].value=0,0; tick(20); assert(row():match("|REC STEMS||")); p:onScreenButton(7,true); assert(q[17].value==0); table.remove(bass.slots); for i=22,7,-1 do q[i]=nil end
   io.open=open; SHIFT=true; table.remove(bass.slots); for i=12,4,-1 do kick.slots[2].params[i]=nil end; tick() end
+-- from a strip to its panel: PLUG-IN with a hand on the encoder, or up to two seconds after
+do local S,D=NI.DATA.StateHelper,NI.DATA; local tab,group,sound,slots,moves=3,0,1,{},{}; local was=S.getFocusGroupIndex; NI.HW.BUTTON_PLUGIN,NI.HW.BUTTON_BROWSE=77,78; D.LEVEL_TAB_SONG,D.LEVEL_TAB_GROUP,D.LEVEL_TAB_SOUND=0,1,2
+  rawset(song,"getLevelTab",function() return tab end); S.getFocusGroupIndex=function() return group end; S.getFocusSoundIndex=function() return sound end
+  -- Maschine takes note of a change a moment later. Another group has another sound in focus
+  local late; local function later(name,f) moves[#moves+1]=name; late=late or f end
+  D.SongAccess={setLevelTab=function(_,s,t) assert(s==song) later("tab",function() tab=t end) end,setFocusGroup=function(_,s,g,b) assert(s==song and b==false) for i,x in ipairs(groups) do if x==g then later("group",function() group,sound=i-1,1 end) end end end}
+  D.GroupAccess={setFocusSound=function(_,g,s,b) assert(g==A and b==false) later("sound",function() sound=s==kick and 0 or s==bass and 2 or error("which") end) end}
+  local function key() return tab==0 and "M" or tab==1 and "G"..group or group.."/"..sound end
+  D.ChainAccess={setFocusSlot=function(_,v,s,b) assert(b==false) local k=key() for i=0,v:size()-1 do if v:at(i)==s then later("slot",function() slots[k]=i end) end end end}; S.getFocusSlotIndex=function() return slots[key()] or 0 end
+  local opened,plain={},0; local has=true; local open=NightjarMixerPage.openPanel; NightjarMixerPage.openPanel=function() if has then opened[#opened+1]=key().." "..S.getFocusSlotIndex() end return has end; p.Controller.onControlButton=function(_,on,b) assert(on and b==77) plain=plain+1 end
+  local function plugin() return p:onPageButton(77,1,true) end
+  local function wait(n) for _=1,n or 60 do p:onControllerTimer(); if late then late(); late=nil end end assert(not p.Failed,log[#log]) end
+  -- no strip in hand, an empty column, another button, the release: Maschine's own
+  assert(not plugin()); p:onCapTouched(8,true); assert(not plugin() and not p.Jump); p:onCapTouched(8,false); p:onCapTouched(2,true); assert(not p:onPageButton(78,1,true) and not p:onPageButton(77,1,false) and not p.Jump)
+  -- held for long: the sound, then its slot, and only then the panel, once
+  wait(300); assert(plugin()); assert(#opened==0); wait(); assert(#opened==1 and opened[1]=="0/0 1" and not p.Jump and plain==0,opened[1]); p:onCapTouched(2,false)
+  -- let go: two seconds. Turned without a report of touches: the same
+  p:onShow(true); p:onCapTouched(3,true); p:onCapTouched(3,false); wait(110); assert(not plugin()); p:onScreenEncoder(3,0); wait(80); assert(plugin()); wait(); assert(opened[2]=="0/2 0")
+  -- a group and the master, from wherever the focus is. The last encoder counts, and one that is held is not forgotten when it turns
+  p:onShow(true); p:onCapTouched(1,true); p:onCapTouched(4,true); p:onScreenEncoder(4,0); wait(200); moves={}; assert(plugin()); wait(); assert(opened[3]=="G1 0" and table.concat(moves," "):match("^tab") ,opened[3]); p:onShow(true); p:onScreenEncoder(1,0); assert(plugin()); wait(); assert(opened[4]=="M 0")
+  -- already there: at once. Without the front panels: Maschine's plug-in page
+  p:onShow(true); p:onScreenEncoder(1,0); assert(plugin()); wait(2); assert(#opened==5); has=false; p:onShow(true); p:onScreenEncoder(1,0); assert(plugin()); wait(); assert(plain==1 and #opened==5); has=true
+  -- the focus won't move, or the plug-in goes: the mixer stays. Another page cancels it. Other strips after the arrows, and not while Sends are added
+  p:onShow(true); local set=D.SongAccess.setLevelTab; D.SongAccess.setLevelTab=function() end; p:onScreenEncoder(2,0); assert(plugin()); wait(100); assert(not p.Jump and #opened==5); p:onScreenEncoder(2,0); assert(plugin()); p:onShow(false); p:onShow(true); assert(not p.Jump); D.SongAccess.setLevelTab=set
+  p:onScreenEncoder(4,0); assert(plugin()); local gone=table.remove(B.slots); wait(); assert(not p.Jump and #opened==5); B.slots[1]=gone; wait(); p:onScreenEncoder(2,0); h.PrevNextPageFunc(1); assert(not plugin()); p:onScreenEncoder(2,0); NightjarSendGroup.Run={At=1,Sounds={},Wait=9999}; assert(not plugin()); NightjarSendGroup.Run=nil
+  rawset(song,"getLevelTab",nil); S.getFocusGroupIndex=was; NightjarMixerPage.openPanel=open; p:onShow(true); tick() end
 -- a plug-in is taken out while the page shows: never touched again, and gone after the next search
 kick.slots[2].dead=true; table.remove(kick.slots,2); p:onScreenButton(2,true); p:onScreenEncoder(2,1); assert(not p.Failed,log[#log]); tick(); is(2,"RECEIVE|off|A1 : 3 Bass|Receiving|0.75")
 -- a whole group goes
@@ -136,4 +162,11 @@ if arg[2] then dofile(arg[2]) end
 -- Maschine's busy page covers this one while a plug-in loads: the run goes on. Leaving the page stops it
 local stops=0; NightjarSendGroup.stop=function() stops=stops+1 end
 inStack=true; p:onShow(false); assert(stops==0); p:onShow(true); inStack=false; p:onShow(false); assert(stops==1); p:onShow(true)
+-- mod.lua: the panel of the mod, which then takes the mixer's place and comes back to it, or the one of make_overlay.py on top
+do local top,hand=42,nil; NHLController.getPageStack=function() return {getTopPage=function() return top end} end
+  local page={id=42,instance={},open=function() top="mixer" end}; local mods={trace=print,page=function(s) page.ready=s.ready return page end,shiftButton=function() end,focusPanel=function() return hand end}
+  dofile((arg[1]:gsub("[^/]*$","mod.lua"))).setup(mods); page.ready(); local open=NightjarMixerPage.openPanel
+  assert(rawget(_G,"NightjarPanelPage")==nil and open()==false); local n=0; NightjarPanelPage={PageID=42,getFocusPanel=function() return "nightjarsend" end,open=function() n=n+1 end}
+  hand={open=function() n=n+10 end}; assert(open() and n==10); NightjarPanelPage.Return(); assert(top=="mixer"); NightjarPanelPage.Return=nil; hand,NightjarPanelPage.PageID=nil,9; assert(open() and n==11 and NightjarPanelPage.Return==nil)
+  NightjarPanelPage.getFocusPanel=function() end; assert(open()==false); mods.focusPanel=nil; assert(open()==false) end
 print("mixer ok")

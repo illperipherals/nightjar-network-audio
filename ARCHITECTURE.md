@@ -187,6 +187,8 @@ The network mixer in `panel/mixer/` is separate: a mod for the shared mod loader
 
 **One page, two mods.** The mixer and Nightjar Drop look like one page with the views LIVE, SOUNDS and CROWD, on buttons 1 to 3. They stay two mods, so each works alone. In `setup`, each puts functions that open its views into `mods.nightjar`, a table that the loader passes to all; a view that isn't there has no button. The loader gives all mods' pages one page id, so opening one replaces the other.
 
+**From a strip to its panel.** Maschine asks the page that shows before PLUG-IN opens the plug-in page (`onPageButton`), and tells it which encoders are touched (`onCapTouched`). With a strip in hand the mixer takes the press. It then moves the focus one step at a time from the controller timer: level, group, sound, slot, because Maschine takes note of each a moment later and a panel closes itself when the focus is on another plug-in. The panel takes the mixer's place under the shared page id, so `mod.lua` gives it the way back in `NightjarPanelPage.Return`, which the panel forgets when it leaves the page stack.
+
 **CATCH** in the mixer and in Receive's panel turns Catch on and then Keep, by asking again for 3 seconds: Receive ignores Keep for half a second after it let go of a loop.
 
 **Nightjar Drop** in `drop/` is such a mod too, and a pre-release (`docs/DROP.md`). It is no plug-in and uses no Link.

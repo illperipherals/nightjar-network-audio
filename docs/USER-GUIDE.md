@@ -88,6 +88,7 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Buttons above the screen | See [The buttons](#the-buttons). Hold **SHIFT**, and each switches the Send or Receive below it on and off, like Enable on its own page |
 | Knobs below the screen | Turn its level: Send Level or Receive's Level. Hold SHIFT for small steps |
 | Arrow buttons | Show the next eight, when there are more |
+| **PLUG-IN**, with a hand on a knob | Opens the front panel of the plug-in on that strip: see [From a strip to its front panel](#from-a-strip-to-its-front-panel) |
 | Orange strip, arrows to the right | A Send. The arrows move while audio goes out |
 | Blue strip, arrows to the left | A Receive. The arrows move while audio comes in |
 | Name and colour at the top | The sound, group or master that the plug-in is on, and where it is: A1 : 3 is sound 3 of Group A1 |
@@ -112,6 +113,16 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | A1 TO LIVE | Puts the Group into Ableton Live, each drum on a track of its own: see [Send a whole Group](#send-a-whole-group-each-drum-on-its-own-channel) |
 
 A button is empty when there is nothing for it to do.
+
+### From a strip to its front panel
+
+*Not in a release yet, and not tried on a Maschine+ yet.*
+
+1. Touch or turn the knob of a strip.
+2. Press **PLUG-IN** on the Maschine+ while you hold the knob, or up to two seconds after you let go.
+3. The [front panel](#the-front-panel) of that Send or Receive opens. Its first button says **MIXER** and brings you back to the same strips.
+
+This also selects the sound, group or master that the plug-in is on, as if you had gone there by hand, so the pads and the plug-in page follow. Without a hand on a knob, PLUG-IN opens Maschine's own plug-in page, as everywhere. It also does that for the strip if the front panels aren't installed.
 
 ## Send a whole Group, each drum on its own channel
 
@@ -345,7 +356,7 @@ If you press OK without choosing a group, all slices stay together on one sound,
 
 ## The front panel
 
-With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it.
+With either plug-in selected, press **PANEL** (button 4 above the screens) to see its front panel. The knobs under the screens work the same as on the plug-in page. **BACK** closes it. If you came [from the network mixer](#from-a-strip-to-its-front-panel), the button says **MIXER** and goes back there.
 
 ![The front panel of Nightjar Send on the Maschine+: Enable On, Level 0.0 dB, a white lamp for Status Waiting and a green one for Signal Good, Channel Name Maschine+ Send, Devices 1, Link Tempo 88.0, Skipped 0. At the top are the number and name of the sound, Snare AllOfMe, the CPU load, a drawing of the signal path and the Nightjar logo, and below them the Sound Output meter](images/send-panel.png)
 
