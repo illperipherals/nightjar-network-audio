@@ -79,7 +79,7 @@ If LOAD fails or Maschine crashes, send us the two files named at the end of [it
 
 - Wi-Fi gives short gaps now and then, and sometimes a bad minute.
 - Live sometimes leaves out a little audio by itself. Then Receive shows gaps although nothing is lost, and a longer Delay doesn't help.
-- Muting a sound doesn't mute what its Send sends. Turn Enable off instead.
+- In 0.9.0 and older, muting a sound doesn't mute what its Send sends. Turn Enable off instead.
 - A Receive that plays Live's Main, while Live plays a Send that contains it, makes a feedback loop. Keep the volume low when you try both directions at once.
 - Audio can take about 5 seconds to appear on the other device.
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include "SendBoard.h"
 #include "SoundColor.h"
 
 #include <array>
@@ -81,6 +82,8 @@ public:
 
     /// Not real-time, and before start(). Without one, no colors are told.
     void setColors(std::shared_ptr<ColorTeller> colors) { colors_ = std::move(colors); }
+    /// The same. Without one, no mute is known.
+    void setBoard(std::shared_ptr<SendBoard> board) { board_ = std::move(board); }
     void start();   // not real-time. Starts the worker once; later calls do nothing
     void stop();    // not real-time. Ends the stream and joins the worker
 
@@ -96,6 +99,7 @@ public:
     int skipped() const { return skipped_.load(std::memory_order_relaxed); }   // blocks of the last minute
     double sessionTempo() const { return sessionTempo_.load(std::memory_order_relaxed); }   // 0 while off
     Status status() const { return status_.load(std::memory_order_relaxed); }
+    bool muted() const { return muted_.load(std::memory_order_relaxed); }   // the sound is, so silence goes out
     void process(const float *left, const float *right, int frames, float gain);
 
 private:
@@ -107,7 +111,10 @@ private:
     void rename();
     void updateStatus();
 
+    void askMixer();
+
     std::shared_ptr<ColorTeller> colors_;
+    std::shared_ptr<SendBoard> board_;
     std::thread worker_;
     std::mutex mutex_;
     std::condition_variable wake_;
@@ -119,6 +126,9 @@ private:
     std::atomic<Engine *> engine_{nullptr};   // what the audio thread may use
     std::unique_ptr<Engine> owned_;           // worker thread only
 
+    std::atomic<bool> muted_{false};
+    std::atomic<float> peakLeft_{0.0f}, peakRight_{0.0f};   // of what went out since the worker looked
+    float open_ = 1.0f;                                     // audio thread: 0 is muted
     std::atomic<double> rate_{48000.0};
     std::atomic<int> maxFrames_{1024};
     std::atomic<uint32_t> latency_{0};

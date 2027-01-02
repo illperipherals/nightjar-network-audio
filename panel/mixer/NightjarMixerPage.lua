@@ -4,7 +4,9 @@
 -- Nightjar page. SOUNDS and CROWD are the page of Nightjar Drop, a mod of its own that may not be there.
 --
 -- Per plug-in a strip: a bar in the colour of its sound, arrows that run while audio flows, a fader for the plug-in's
--- level, a meter for what Maschine measures at the sound's output, a lamp with the status, and the level in dB. The
+-- level, a meter, and the level in dB. A Receive has a lamp with its status, and its meter is what Maschine measures at the
+-- sound's output. A Send's meter is what goes out, and a word says who hears it: LIVE, ONLY YOU or MUTED. A sound or group
+-- that is muted mutes its Sends too, on any page: watch() sees to that, and SendBoard.lua tells them. The
 -- encoder turns the level, and the arrow buttons turn the pages. With SHIFT, the button above switches it on and off.
 -- Maschine's PLUG-IN button, with a hand on the encoder or just after, opens the plug-in's front panel.
 -- Without, buttons 1 to 3 are the views, and the others switch Maschine's Link, switch all Sends, record stems, and catch
@@ -20,6 +22,7 @@ require "Scripts/Shared/Pages/PageMaschine"
 require "Scripts/Shared/Components/ScreenMaschine"
 require "Scripts/Shared/Helpers/LedHelper"
 require "Scripts/Shared/Helpers/MaschineHelper"
+require "Scripts/Mods/nightjar-mixer/SendBoard"
 require "Scripts/Mods/nightjar-mixer/SendGroup"
 require "Scripts/Mods/nightjar-mixer/SoundColors"
 
@@ -34,6 +37,8 @@ NightjarMixerPage.openPanel = function() return false end    -- opens the focuse
 local COLUMNS = 8
 local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
 local METER_TICKS = 3
+local METER_FALL = 3            -- the segments that a Send's meter falls by at most, each time
+local MUTE_TICKS, NAME_TICKS, SEARCH_TICKS = 3, 25, 10     -- on any page: looks at mutes, at the channels' names, at one group
 local FLOW_TICKS = 6
 local COLOR_TICKS = 50
 local ASK_TICKS = 20 * 50       -- each Send tells Live every two seconds, and on Wi-Fi some of it gets lost
@@ -55,6 +60,7 @@ local PARTS = {
     { "Plate", 3, 4 }, { "Bar", 7, 6 }, { "Name", 9, 6 }, { "NameTop", 9, 6, "NameLine" },
     { "NameBottom", 9, 20, "NameLine" }, { "Where", 10, 35 }, { "Flow", 67, 35 }, { "Fader", 11, 54 },
     { "MeterLeft", 64, 54, "Meter" }, { "MeterRight", 86, 54, "Meter" }, { "Lamp", 8, 177 }, { "Status", 32, 177 },
+    { "Band", 8, 177 }, { "Word", 8, 177 },
     { "Value", 10, 202 },
 }
 local NAME_PARTS = { "Name", "NameTop", "NameBottom" }      -- a name has one line, or a top and a bottom one
@@ -69,6 +75,10 @@ local ONE_LINE, HALF_LINE = 730, 790        -- at the sizes that design.py gives
 -- Status to the lamp's frame: 1 waits and pulses, 2 is good, 3 a warning, 4 gaps, 5 a fault. Others are off.
 local LAMPS = { Waiting = 1, Searching = 1, Connecting = 1, Sending = 2, Receiving = 2, ["Tempo differs"] = 3,
                 Gaps = 4, ["In use"] = 5 }
+-- What a Send's word says and its colour, by status. With any other status nobody listens
+local WORDS = { Sending = { "LIVE", 0 }, ["Tempo differs"] = { "TEMPO DIFFERS", 3 } }
+local ONLY_YOU, MUTED = { "ONLY YOU", 1 }, { "MUTED", 2 }
+local RECEIVE_PARTS, SEND_PARTS = { Lamp = true, Status = true }, { Band = true, Word = true }
 local FLOWS = { Sending = true, Receiving = true, Gaps = true }
 
 -- By the plug-in's name without anything but letters: its label, and where its parameters are, {page, index} from 0
@@ -156,6 +166,26 @@ local function isOn(Param)
 
 end
 
+-- The name of a Send's channel
+local function getChannel(Kind, Module)
+
+    local Sound = getText(getParam(Kind, Module, "Sound"))      -- a Send before 0.6.0 has none
+    return Sound ~= "" and Sound ~= "Off" and Sound or getText(getParam(Kind, Module, "Name"))
+
+end
+
+local function isMuted(Place)
+
+    for _, At in ipairs({ { Group = Place.Group }, Place }) do
+        local Object = At.Group and getObject(At)
+        if Object and Object:getMuteParameter():getValue() then
+            return true
+        end
+    end
+    return false
+
+end
+
 -- Where a plug-in is, its name and its colour: "A1 : 3", "Kick", 5. The colour is an index of Maschine's palette, 0 is white
 local function getWhere(Place, Object)
 
@@ -204,6 +234,12 @@ local function splitName(Name)
 
 end
 
+local function toMeterFrame(Decibels)
+
+    return math.floor(math.max(0, math.min(1, 1 + Decibels / METER_RANGE)) * METER_SEGMENTS + 0.5)
+
+end
+
 -- The meter's frame for one channel of a sound, a group or the song
 local function getMeterFrame(Object, Channel)
 
@@ -211,8 +247,7 @@ local function getMeterFrame(Object, Channel)
     if type(Level) ~= "number" or not (Level > 0) then
         return 0
     end
-    local Part = 1 + 20 * math.log(Level) / math.log(10) / METER_RANGE
-    return math.floor(math.max(0, math.min(1, Part)) * METER_SEGMENTS + 0.5)
+    return toMeterFrame(20 * math.log(Level) / math.log(10))
 
 end
 
@@ -228,6 +263,7 @@ function NightjarMixerPage:__init(Controller)
     self.Places = {}        -- what the last complete search found
     self.First = 0          -- the page of eight that shows, from 0
     self.Ticks = 0
+    self.ShownAt = 0
     self.AskUntil = nil     -- the tick until which Live is asked for tracks, and the group they are for
     self.AskGroup = nil
     self.ToLive = nil       -- the group whose Sends are being added, for the tracks to follow
@@ -300,8 +336,7 @@ function NightjarMixerPage:getColors()
     for _, Place in ipairs(self.Places) do
         local Kind, Module, Object = lookUp(Place)
         if Kind and Kind.Name and Place.Group and isOn(getParam(Kind, Module, "Enable")) then
-            local Sound = getText(getParam(Kind, Module, "Sound"))      -- a Send before 0.6.0 has none
-            local Channel = Sound ~= "" and Sound ~= "Off" and Sound or getText(getParam(Kind, Module, "Name"))
+            local Channel = getChannel(Kind, Module)
             local _, _, Color = getWhere(Place, Object)
             local Asked = self.AskUntil and Place.Group == self.AskGroup
             Channels[#Channels + 1] = { Channel, Color, Asked and (Place.Sound and Place.Sound + 1 or 0) or nil }
@@ -664,8 +699,9 @@ function NightjarMixerPage:search()
     local function add(Place)
         local Slots = getSlots(getObject(Place))
         for Index = 0, (Slots and Slots:size() or 0) - 1 do
-            if getNightjar(Slots:at(Index)) then
-                Found[#Found + 1] = { Group = Place.Group, Sound = Place.Sound, Slot = Index }
+            local Kind = getNightjar(Slots:at(Index))
+            if Kind then
+                Found[#Found + 1] = { Group = Place.Group, Sound = Place.Sound, Slot = Index, Send = Kind.Name ~= nil }
             end
         end
     end
@@ -808,7 +844,8 @@ function NightjarMixerPage:refresh()
         local On = Kind and isOn(getParam(Kind, Module, "Enable")) or false
         for _, Part in ipairs(PARTS) do
             if not string.find(Part[1], "^Name") then
-                show(Strip, Part[1], "Visible", Kind ~= nil)
+                local Other = Kind and (Kind.Name and RECEIVE_PARTS or SEND_PARTS)
+                show(Strip, Part[1], "Visible", Kind ~= nil and not Other[Part[1]])
             end
         end
         local Where, Name, Color, Rest
@@ -826,10 +863,24 @@ function NightjarMixerPage:refresh()
             local Level, Status = getParam(Kind, Module, "Level"), getText(getParam(Kind, Module, "Status"))
             local Look = On and Kind.Look or "off"
             Strip.State, Strip.Flowing = Status, On and FLOWS[Status] or false
+            Strip.Channel = Kind.Name and On and getChannel(Kind, Module) or nil
+            local Word = Kind.Name and (On and WORDS[Status] or ONLY_YOU)
+            -- A Send from before mutes were passed on goes on sending, and no levels come from it
+            if Word and isMuted(Place) and not (Word ~= ONLY_YOU and self:isOld(Strip.Channel)) then
+                Word, Strip.Flowing = MUTED, false
+            end
+            if Word then
+                show(Strip, "Word", "Text", Word[1])
+                show(Strip, "Band", "Frame", Word[2])
+            end
             show(Strip, "Plate", "Look", Kind.Look)
             show(Strip, "Flow", "Look", Kind.Look)
-            for _, Part in ipairs({ "Fader", "MeterLeft", "MeterRight", "Value" }) do
+            for _, Part in ipairs({ "Fader", "Value" }) do
                 show(Strip, Part, "Look", Look)
+            end
+            -- A Send's meter has its colour only while someone gets it
+            for _, Part in ipairs({ "MeterLeft", "MeterRight" }) do
+                show(Strip, Part, "Look", Word and not WORDS[Status] and "off" or Look)
             end
             show(Strip, Rest and "NameTop" or "Name", "Text", Name)
             show(Strip, "NameBottom", "Text", Rest or "")
@@ -894,13 +945,62 @@ end
 
 function NightjarMixerPage:updateMeters()
 
+    local Levels = NightjarSendBoard.read()
     for Column, Strip in ipairs(self.Strips) do
         local Kind, _, Object = lookUp(self:getPlace(Column))
-        if Kind then
-            show(Strip, "MeterLeft", "Frame", getMeterFrame(Object, 0))
-            show(Strip, "MeterRight", "Frame", getMeterFrame(Object, 1))
+        for Channel, Part in ipairs(Kind and { "MeterLeft", "MeterRight" } or {}) do
+            local Level = Strip.Channel and Levels[Strip.Channel]
+            local Frame = 0
+            if Level then
+                Frame = math.max(toMeterFrame(Level[Channel]), (Strip.Shown[Part.."Frame"] or 0) - METER_FALL)
+            elseif not Kind.Name or Strip.Channel and self:isOld(Strip.Channel) then
+                Frame = getMeterFrame(Object, Channel - 1)
+            end
+            show(Strip, Part, "Frame", Frame)
         end
     end
+
+end
+
+-- Whether a Send that is on says nothing about its level, a second after the page asked for it
+function NightjarMixerPage:isOld(Channel)
+
+    return self.Ticks - self.ShownAt > 50 and not (NightjarSendBoard.Levels or {})[Channel]
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- On any page, 50 times a second: a mute of a sound or its group is a mute of its Sends. The search goes on here, slowly,
+-- while the mixer doesn't show
+function NightjarMixerPage:watch()
+
+    self.Watched = (self.Watched or 0) + 1
+    if self.Watched % SEARCH_TICKS == 0 and not NightjarMixerPage.Showing and not NightjarSendGroup.Run then
+        self:search()
+    end
+    if self.Watched % MUTE_TICKS ~= 0 then
+        return
+    end
+    local Key, Muted = {}, {}
+    for Index, Place in ipairs(self.Places) do
+        if Place.Send and isMuted(Place) then
+            Muted[#Muted + 1] = Place
+            Key[#Key + 1] = Index
+        end
+    end
+    Key = table.concat(Key, " ")
+    if Key ~= self.MutedKey or self.Places ~= self.MutedPlaces or self.Watched >= (self.NamesAt or 0) then
+        self.MutedKey, self.MutedPlaces, self.NamesAt = Key, self.Places, self.Watched + NAME_TICKS
+        self.MutedChannels = {}
+        for _, Place in ipairs(Muted) do
+            local Kind, Module = lookUp(Place)
+            if Kind and Kind.Name then
+                self.MutedChannels[#self.MutedChannels + 1] = getChannel(Kind, Module)
+            end
+        end
+    end
+    NightjarSendBoard.tell(self.MutedChannels, NightjarMixerPage.Showing, self.Watched)
 
 end
 
@@ -912,6 +1012,7 @@ function NightjarMixerPage:onShow(Show)
     if Show then
         self.Failed, self.Seen, self.SearchGroup, self.Actions = false, nil, nil, nil
         self.Hand, self.Jump = nil, nil
+        self.ShownAt = self.Ticks
         NHLController:setEncoderMode(NI.HW.ENC_MODE_NONE)
         if NI.HW.FEATURE.PADS then
             NHLController:setPadMode(NI.HW.PAD_MODE_SOUND)      -- a borrowed page id has no pad mode of its own

@@ -61,6 +61,12 @@ jobs:
           g++ -std=c++20 -O1 -g -pthread plugins/linksend/test/stem_test.cpp plugins/linksend/{StemRecorder,SoundColor}.cpp -o "$RUNNER_TEMP/stems"
           "$RUNNER_TEMP/stems"
 
+      - name: Mixer board
+        if: ${{ !cancelled() }}
+        run: |
+          g++ -std=c++20 -O1 -g -pthread plugins/linksend/test/board_test.cpp -o "$RUNNER_TEMP/board"
+          "$RUNNER_TEMP/board"
+
       - name: Sound colors
         if: ${{ !cancelled() }}
         run: |

@@ -20,12 +20,17 @@ return { id = "nightjar-mixer", name = "Nightjar mixer", version = "0.9.0", api 
     page = mods.page{ module = "Scripts/Mods/nightjar-mixer/NightjarMixerPage", class = "NightjarMixerPage",
                             ready = function()
                                 NightjarMixerPage.trace, NightjarSendGroup.trace = mods.trace, mods.trace
-                                NightjarSoundColors.trace = mods.trace
+                                NightjarSoundColors.trace, NightjarSendBoard.trace = mods.trace, mods.trace
                                 NightjarMixerPage.Views = mods.nightjar
                                 NightjarMixerPage.openPanel = openPanel
                             end }
     mods.nightjar = mods.nightjar or {}         -- how to open each view, for the buttons 1 to 3 of all of them
     mods.nightjar.live = function() if page.instance then page.open() end end
+    -- On every page: a muted sound mutes its Send
+    mods.wrap("Scripts/Maschine/HardwareControllerBase", "onControllerTimer", function(next)
+        next()
+        if page.instance then page.instance:watch() end
+    end)
     mods.shiftButton("BUTTON_MIX", function(pressed)
         if not pressed then return end
         local top = NHLController:getPageStack():getTopPage()

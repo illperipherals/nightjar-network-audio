@@ -1,6 +1,7 @@
 # Changelog
 
 ## Not released yet
+- **Network mixer, see what goes out:** the meter of a Send shows what it sends, after Send Level, and not the sound's output. A word says who gets it: LIVE, ONLY YOU or MUTED. **Muting a sound or its Group now mutes its Sends too**, on every page, and so does SOLO for the others. If you muted sounds to hear them only in Live, turn the sound's level down instead. Needs the new Send and the new mixer together. Not tried on a Maschine+ yet.
 - **From a fader to its plug-in:** in the network mixer, touch or turn a strip's knob and press PLUG-IN. The front panel of that Send or Receive opens, and its first button, MIXER, goes back. Needs the new mixer and the new front panels. Tried briefly on a Maschine+.
 - **Nightjar Drop 0.17.0, effects in crowd chop:** holding a box now also offers Reverse, Low (half speed), Crush and Tape (a tape that stops), or makes the box silent. One effect for each box, with any note length. Not tried on a Maschine+ or a real phone yet.
 - **Nightjar Drop 0.16.0, the QR code on the Maschine+:** while people can send, chop or join, CROWD shows the code of the guests' page on the right display, so a show needs no big screen for it. QR CODE hides it. Not tried on a Maschine+ yet.
