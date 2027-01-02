@@ -15,6 +15,13 @@
 #include <emmintrin.h>
 #endif
 
+// Smaller sizes for a device with little memory, see esp32/. The plug-in uses these.
+#ifndef NIGHTJAR_PLAYOUT_RING
+#define NIGHTJAR_PLAYOUT_RING (1 << 19)
+#define NIGHTJAR_PLAYOUT_QUEUE 512
+#define NIGHTJAR_PLAYOUT_HOLD 256
+#endif
+
 namespace linkreceive {
 
 /// One received piece of audio. `micros` is the local host time at which its first frame belongs
@@ -38,7 +45,7 @@ class Playout
 {
 public:
     static constexpr double kLeadMs = 2.0;      // audio must be there this long before it is played
-    static constexpr int64_t kRing = 1 << 19;   // frames: 10.9 s at 48 kHz, 5.4 s at 96 kHz
+    static constexpr int64_t kRing = NIGHTJAR_PLAYOUT_RING;   // frames: 1 << 19 are 10.9 s at 48 kHz, 5.4 s at 96 kHz
 
     struct Stats   // written by the audio thread
     {
@@ -140,9 +147,9 @@ public:
     Stats stats;
 
 private:
-    static constexpr uint32_t kQueue = 512;     // packets: 1.3 s of 120 frames at 48 kHz
+    static constexpr uint32_t kQueue = NIGHTJAR_PLAYOUT_QUEUE;   // packets: 512 are 1.3 s of 120 frames at 48 kHz
     static constexpr int kMaxDrain = 32;        // packets per block: bounds the work after a network stall
-    static constexpr uint64_t kHold = 256;      // packets that can wait behind a gap: 0.7 s of 128 frames at 48 kHz
+    static constexpr uint64_t kHold = NIGHTJAR_PLAYOUT_HOLD;   // packets that can wait behind a gap: 256 are 0.7 s of 128 frames at 48 kHz
     static constexpr int kTaps = Sinc::kTaps, kPhases = Sinc::kPhases;
     static constexpr int kFade = 48;            // source frames, 1 ms at 48 kHz
     static constexpr int kAhead = kTaps / 2 + kFade;

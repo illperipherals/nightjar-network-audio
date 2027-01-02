@@ -6,6 +6,8 @@
 | NI's Maschine+ plug-in examples | Fetched by `scripts/setup.sh`. `patches/ni-examples.patch` is here. Send is based on the structure of their Spur example | MIT, Copyright (c) 2026 inMusic NI GmbH |
 | NI's panel example | `panel/NightjarPanelPage.lua` and `panel/make_overlay.py` are changed versions of it | Apache License 2.0 |
 | VST3 SDK | Fetched during the build | MIT, Steinberg Media Technologies GmbH |
+| Espressif's port of asio, and sock_utils | Fetched by `esp32/setup.sh`, only for the ESP32-S3 receiver | Boost Software License 1.0, Apache License 2.0 |
+| ESP-IDF | Installed separately, only for the ESP32-S3 receiver | Mostly Apache License 2.0. Its Wi-Fi libraries come without source, so check the GPL before you hand out built firmware |
 | Ableton Link badge | `panel/ableton-link-badge-black.png`, and inside the panel pictures | A mark of Ableton AG, not covered by this project's licences. Ableton's guidelines apply |
 | Nightjar logo | `panel/nightjar-logo.png` and `panel/nightjar-logo-flat.png`, its bird in `drop/web/bird.png` and `drop/web/index.html`, and inside the pictures of the panels, the mixer and Drop | Nightjar Solutions, all rights reserved, not covered by this project's licences |
 

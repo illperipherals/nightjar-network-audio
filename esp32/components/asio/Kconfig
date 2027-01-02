@@ -1,0 +1,5 @@
+config ASIO_IS_ENABLED
+    # if_indextoname() and if_nametoindex(), which asio uses
+    bool
+    default "y"
+    select LWIP_NETIF_API

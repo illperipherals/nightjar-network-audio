@@ -1,0 +1,14 @@
+--- a/include/ableton/platforms/esp32/Context.hpp
++++ b/include/ableton/platforms/esp32/Context.hpp
+@@ -64,9 +64,9 @@
+     {
+       xTaskCreatePinnedToCore(run,
+                               "link",
+-                              8192,
++                              16384, // Local fix: audio packets don't fit in 8192
+                               this,
+-                              2 | portPRIVILEGE_BIT,
++                              12 | portPRIVILEGE_BIT, // Local fix: above everything but audio
+                               &mTaskHandle,
+                               LINK_ESP_TASK_CORE_ID);
+     }
