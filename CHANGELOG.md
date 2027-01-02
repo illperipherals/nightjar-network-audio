@@ -1,7 +1,7 @@
 # Changelog
 
 ## Not released yet
-- **From a fader to its plug-in:** in the network mixer, touch or turn a strip's knob and press PLUG-IN. The front panel of that Send or Receive opens, and its first button, MIXER, goes back. Needs the new mixer and the new front panels. Not tried on a Maschine+ yet.
+- **From a fader to its plug-in:** in the network mixer, touch or turn a strip's knob and press PLUG-IN. The front panel of that Send or Receive opens, and its first button, MIXER, goes back. Needs the new mixer and the new front panels. Tried briefly on a Maschine+.
 - **Nightjar Drop 0.17.0, effects in crowd chop:** holding a box now also offers Reverse, Low (half speed), Crush and Tape (a tape that stops), or makes the box silent. One effect for each box, with any note length. Not tried on a Maschine+ or a real phone yet.
 - **Nightjar Drop 0.16.0, the QR code on the Maschine+:** while people can send, chop or join, CROWD shows the code of the guests' page on the right display, so a show needs no big screen for it. QR CODE hides it. Not tried on a Maschine+ yet.
 - **Nightjar Drop 0.15.0, a new crowd chop page:** a tap on a pad plays its slice alone and shows its waveform large, without changing the beat; a tap on a box puts it there. Holding a box gives it a note length, from 1/8 to 1/64, with triplets. Red, yellow, blue and green on black, and icons on the buttons. Not tried on a Maschine+ or a real phone yet.

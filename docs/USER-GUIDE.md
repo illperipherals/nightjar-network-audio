@@ -116,7 +116,7 @@ A button is empty when there is nothing for it to do.
 
 ### From a strip to its front panel
 
-*Not in a release yet, and not tried on a Maschine+ yet.*
+*Not in a release yet, and tried only briefly on a Maschine+.*
 
 1. Touch or turn the knob of a strip.
 2. Press **PLUG-IN** on the Maschine+ while you hold the knob, or up to two seconds after you let go.
