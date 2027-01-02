@@ -182,7 +182,7 @@ You give the crowd a loop, and they send it back in an order of their own.
 
 When a sound plays, the phone that sent it lights up, and its tags light up on the big screen. The light drifts slowly through the rainbow, one solid color at a time.
 
-![A phone that says the sound is on a pad, the same phone with "That's you!" on a green screen, and the big screen with the tag voice lit](images/drop-you.png)
+![A phone that says the sound is on a pad, the same phone with "That's you!" and the sun lines of the logo on a green screen, and the big screen with the tag voice lit](images/drop-you.png)
 
 - **It listens to the pad's output**, on every page of the Maschine+ and in every group. So it should work for pads, patterns and scenes alike. A sound that is muted or very quiet lights nothing.
 - **It never flashes.** The light comes up in about half a second, stays while the sound keeps starting, and goes out slowly 4 seconds after its last start. So a loop is one calm light, however fast you play. A whole rainbow takes 24 seconds. On phones set to reduce motion, it is one color that stands still.

@@ -117,10 +117,10 @@ details input { margin-bottom: 14px; }
 .big .cloud > .playing { color: #000; }
 /* The phone whose sound plays: the whole screen */
 .mine { margin: 0; font-weight: 700; color: var(--sun); text-align: center; overflow-wrap: anywhere; }
-.you { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+.you { position: fixed; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   padding: 24px; text-align: center; color: #000; visibility: hidden; }
 .you.playing { visibility: visible; }
-.you svg { height: 34vh; }
+.you svg { height: 34vh; overflow: visible; }
 .you strong { font-size: min(17vw, 84px); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
 .you span { font-size: 26px; font-weight: 700; overflow-wrap: anywhere; }
 /* My sounds */
