@@ -54,6 +54,14 @@ With the [network mixer](USER-GUIDE.md#the-network-mixer), new in this form sinc
 | 7 | With a Receive that plays, press CATCH in the mixer | The last bars loop, without a crackle. The button says CAUGHT when the loop is on the card. Press it again for the live audio |
 | 8 | With Nightjar Drop installed, go on to SOUNDS, choose a pad and press LOAD | The loop is on the pad, and plays |
 
+New in 0.10.0, for the mixer, the front panels and both plug-ins together:
+
+| | Do this | What should happen |
+|---|---|---|
+| 9 | While Live plays a Send, mute its sound on the Maschine+, then switch it on again | Live goes silent without a click. The strip in the mixer says MUTED, then LIVE |
+| 10 | In the mixer, touch a strip's knob and press PLUG-IN | The front panel of that Send or Receive opens. MIXER goes back |
+| 11 | Put two new Receives on two different tracks from Live, by turning Channel only. Wait two minutes | Both switch on. Both show the same Delay, Suggested Delay says Auto, and the tracks stay in time with each other |
+
 In a project saved with a version before 0.9.0, remove Receive and add it again first, or the loop isn't kept.
 
 **Especially useful:** Live on Windows, a network cable at both ends, and more than one Send or Receive. We haven't tried the first two at all. With a cable at the Maschine+ only, Send and Receive worked. The Maschine+ needs a USB Ethernet adapter for a cable: tell us which one you use, and whether it works.
@@ -108,7 +116,7 @@ Other device and app (such as Windows 11, Live 12.4 Suite):
 Wi-Fi or cable, at which end:
 Power supply: original or other
 
-Which tests worked (1 to 8):
+Which tests worked (1 to 11):
 What went wrong, and about when:
 What you did just before:
 Does it happen again?

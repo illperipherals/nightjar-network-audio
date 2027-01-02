@@ -1,6 +1,6 @@
 # Nightjar Send and Nightjar Receive: user guide
 
-Version 0.9.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
+Version 0.10.0, prototype, by Nightjar Solutions. For Maschine+ system 2.4.0 with Custom VSTs switched on.
 
 These two plug-ins carry audio between a Maschine+ and other devices on your network, using Ableton Link Audio.
 
@@ -10,6 +10,8 @@ These two plug-ins carry audio between a Maschine+ and other devices on your net
 | **Nightjar Receive** | Instrument | Plays audio from the network in a Maschine sound |
 
 > **Before you rely on them:** these are prototypes. The Maschine+ switched off once while Receive was running on USB-C power. A 10-minute repeat on the original supply was fine, but the cause is not confirmed. Save your work first, and don't rely on Receive for real projects or on stage yet. Both plug-ins have had a first short test with Ableton Live 12 Lite. Push, Move and Note are untested.
+
+**New in 0.10.0:** in the [network mixer](#the-network-mixer), a Send shows what it sends and who gets it: LIVE, ONLY YOU or MUTED. **Muting a sound now mutes its Send too.** PLUG-IN opens the front panel of the strip in your hand. Receive turns on when you choose a Channel, and sets its own Delay. Update Send, Receive, the mixer and the front panels together.
 
 **New in 0.9.0:** [one page with three views](#the-buttons), LIVE, SOUNDS and CROWD, for the network mixer and [Nightjar Drop](DROP.md). One press [puts a Group into Live](#send-a-whole-group-each-drum-on-its-own-channel), and CATCH [keeps the loop](#keep-a-loop-for-nightjar-drop) for your pads. For Keep, update Receive, and remove and add it again in saved projects.
 
@@ -67,7 +69,7 @@ Add a Send to each sound or group you want to send. Each one is a channel of its
 
 Send keeps running when you press Stop. Effects placed after it are not in the sent audio. To stop sending, turn Enable off.
 
-**Muting the sound** stops what is sent too, if you have the [network mixer](#the-network-mixer) from after 0.9.0 installed and this Send. So does muting its Group, and SOLO, which mutes the others. With older versions, or without the mixer, a muted sound keeps sending.
+**Muting the sound** stops what is sent too, if you have the [network mixer](#the-network-mixer) and the Send of 0.10.0 or later. So does muting its Group, and SOLO, which mutes the others. With older versions, or without the mixer, a muted sound keeps sending.
 
 ## The network mixer
 
@@ -126,7 +128,7 @@ A button is empty when there is nothing for it to do.
 
 ### From a strip to its front panel
 
-*Not in a release yet, and tried only briefly on a Maschine+.*
+*New in 0.10.0, and tried only briefly on a Maschine+.*
 
 1. Touch or turn the knob of a strip.
 2. Press **PLUG-IN** on the Maschine+ while you hold the knob, or up to two seconds after you let go.
@@ -202,7 +204,7 @@ If you update from 0.5.6 or older, remove the Send from the sound and add it aga
 3. Turn **Enable** on. Audio normally starts within a second or two.
 4. Turn **Channel** to pick a source, or leave it on Auto.
 
-*After 0.9.0, not released yet:* turning **Channel** also turns Enable on, so step 3 is not needed. The names of the channels appear a moment later.
+*Since 0.10.0* turning **Channel** also turns Enable on, so step 3 is not needed. The names of the channels appear a moment later.
 
 ![The plug-in page on the Maschine+ with Nightjar Receive on sound 1: Enable On, Level 0.0 dB, Channel Main - Live, Delay 254 ms, Align Time, Status Receiving, Suggested Delay 70 ms, Signal Good](images/receive-plugin-page.png)
 
@@ -268,7 +270,7 @@ Network audio arrives unevenly, so Receive holds some back to stay smooth. A lon
 
 **Suggested Delay** measures this for you. Let Receive run for **at least a minute**, then turn **Suggested Delay** to set Delay to the suggestion, or set Delay higher yourself. It starts with a value after about 10 seconds and can rise as slower audio arrives: in one test it went from 240 to 310 ms. It leaves out the few worst moments of a minute, so a rare short gap can remain. It changes Delay only when you turn it, and it can't fix audio that the network loses or that Live leaves out.
 
-*After 0.9.0, not released yet:* Delay does this by itself, and Suggested Delay says **Auto**.
+*Since 0.10.0* Delay does this by itself, and Suggested Delay says **Auto**.
 
 - It starts at 200 ms and goes down once, after about a minute of audio. After that it only goes up, when there are gaps that a longer delay covers. Each change is a short jump in the sound, so let it settle before you record or sample.
 - Several Receives on Auto share one delay, so they stay in time with each other.

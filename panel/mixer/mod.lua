@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Nightjar's network mixer as a mod for the shared loader (github.com/illperipherals/maschine-mod-loader).
 -- SHIFT + MIXER opens and closes it. It is the view LIVE of the Nightjar page; Nightjar Drop has SOUNDS and CROWD.
-return { id = "nightjar-mixer", name = "Nightjar mixer", version = "0.9.0", api = 1, setup = function(mods)
+return { id = "nightjar-mixer", name = "Nightjar mixer", version = "0.10.0", api = 1, setup = function(mods)
     local page
     -- The focused plug-in's front panel, from the mod nightjar-panel or from make_overlay.py. Its BACK returns here
     local function openPanel()

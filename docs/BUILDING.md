@@ -91,10 +91,10 @@ The version number is in three files, and they must agree: `mod.lua`, `NightjarD
 It is built for one release, from the plug-ins in its download and a checkout of its tag. Nightjar Drop is a pre-release, so it comes from the checkout that has `build.py` instead. A release that changes only scripts has the plug-ins of an earlier one, as 0.8.1 had:
 
 ```bash
-git worktree add ../nightjar-0.9.0 v0.9.0
+git worktree add ../nightjar-0.10.0 v0.10.0
 git clone https://github.com/illperipherals/maschine-mod-loader ../maschine-mod-loader
 git -C ../maschine-mod-loader checkout "$(cat installer/loader-commit.txt)"
-python3 installer/build.py 0.9.0 nightjar-send-receive-0.9.0.zip ../nightjar-0.9.0 ../maschine-mod-loader site
+python3 installer/build.py 0.10.0 nightjar-send-receive-0.10.0.zip ../nightjar-0.10.0 ../maschine-mod-loader site
 ```
 
 **Try it on your computer:** `python3 -m http.server --directory site 8000`, then open `http://localhost:8000` in Chrome.
