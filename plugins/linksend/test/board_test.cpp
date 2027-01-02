@@ -8,6 +8,8 @@
 #include <fstream>
 #include <sstream>
 
+#include <unistd.h> // mkdtemp on a Mac
+
 using namespace linksend;
 using namespace std::chrono_literals;
 
