@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What all Sends of the process share: the recorder of their stems, and the colors of their sounds.
+// What all Sends of the process share: the recorder of their stems, the colors of their sounds, and the mixer's word.
 #pragma once
 
+#include "SendBoard.h"
 #include "SoundColor.h"
 #include "StemRecorder.h"
 #include "../linkshared/Card.h"
@@ -75,6 +76,7 @@ struct Stems
     StemClock clock;
     StemRecorder recorder{options()};
     std::shared_ptr<ColorTeller> colors = std::make_shared<ColorTeller>(beside("Nightjar Colors.txt"));
+    std::shared_ptr<SendBoard> board = std::make_shared<SendBoard>("/tmp/nightjar-mixer.txt", "/tmp/nightjar-levels.txt");
 
     /// Not real-time. The first Send creates it, and the last one to let go ends it.
     static std::shared_ptr<Stems> get()

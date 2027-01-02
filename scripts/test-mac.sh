@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and runs the tests on a Mac. Needs Xcode's command line tools and scripts/setup.sh.
 # The peers of these tests stay inside this computer and use a port of their own: they don't meet Live or a Maschine+.
-#   scripts/test-mac.sh [playout auto catching loops counts watch stems names many feature recovery safety plugin link]     default: all
+#   scripts/test-mac.sh [playout auto catching loops counts watch board stems names many mute feature recovery safety plugin link]     default: all
 . "$(dirname "$0")/common.sh"
 OUT=$WORK/mac; rm -rf "$OUT/src"; mkdir -p "$OUT/src" "$OUT/vst" "$OUT/link"; cp -R "$REPO"/plugins/link* "$OUT/src/"
 SDK=$(xcrun --show-sdk-path); LINK=$WORK/link
@@ -20,6 +20,11 @@ catching() { "${CXX[@]}" -std=c++20 linkreceive/test/catch_test.cpp -o "$OUT/cat
 loops() { "${CXX[@]}" -std=c++20 linkreceive/test/loop_test.cpp -o "$OUT/loops"; "$OUT/loops"; }
 counts() { "${CXX[@]}" -std=c++20 linkreceive/test/count_test.cpp -o "$OUT/counts"; "$OUT/counts"; }
 watch() { "${CXX[@]}" -std=c++20 linkshared/test/watch_test.cpp -o "$OUT/watch"; "$OUT/watch"; }
+board() { "${CXX[@]}" -std=c++20 linksend/test/board_test.cpp -o "$OUT/board"; "$OUT/board"; }
+mute() {
+    "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/mute_test.cpp linksend/{LinkSender,SoundColor}.cpp linkreceive/LinkReceiver.cpp -o "$OUT/mute"
+    "$OUT/mute" 2> "$OUT/mute.log"
+}
 feature() {
     "${CXX[@]}" -std=c++20 "${NET[@]}" linkreceive/test/feature_test.cpp linksend/{LinkSender,SoundColor}.cpp linkreceive/LinkReceiver.cpp -o "$OUT/feature"
     "$OUT/feature" 2> "$OUT/feature.log"
@@ -86,6 +91,6 @@ link() {
         xcrun clang++ -isysroot "$SDK" "${o[@]}" -o "$OUT/link_$part"; echo "Link, $part:"; "$OUT/link_$part" | tail -n 3
     done
 }
-[ $# -gt 0 ] || set -- playout auto catching loops counts watch stems names many feature recovery safety plugin link
+[ $# -gt 0 ] || set -- playout auto catching loops counts watch board stems names many mute feature recovery safety plugin link
 for t in "$@"; do echo "== $t"; $t; done
 echo "All passed"

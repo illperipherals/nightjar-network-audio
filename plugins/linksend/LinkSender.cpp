@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <pthread.h>
@@ -197,6 +198,24 @@ void LinkSender::process(const float *left, const float *right, int frames, floa
                               + std::chrono::microseconds(llround(1e6 * latency_.load(std::memory_order_relaxed) / rate));
         e->sampleTime += frames;
 
+        // A mute comes and goes within 5 ms, so that it doesn't click
+        const float from = open_, to = muted_.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
+        const float step = static_cast<float>(1.0 / (0.005 * rate));
+        const auto openAt = [&](int i) {
+            const float moved = step * static_cast<float>(i + 1);
+            return to > from ? std::min(to, from + moved) : std::max(to, from - moved);
+        };
+        float peakLeft = 0.0f, peakRight = 0.0f;
+        for (int i = 0; i < frames; ++i) {
+            const float open = openAt(i);
+            peakLeft = std::max(peakLeft, std::fabs(left[i]) * open);
+            peakRight = std::max(peakRight, std::fabs(right[i]) * open);
+        }
+        open_ = frames > 0 ? openAt(frames - 1) : from;
+        // The worker may take them at this moment: then one block is missing from a meter
+        peakLeft_.store(std::max(peakLeft_.load(std::memory_order_relaxed), peakLeft * gain), std::memory_order_relaxed);
+        peakRight_.store(std::max(peakRight_.load(std::memory_order_relaxed), peakRight * gain), std::memory_order_relaxed);
+
         ableton::LinkAudioSink::BufferHandle buffer(e->sink);
         const size_t samples = static_cast<size_t>(frames) * 2;
         if (!buffer) {
@@ -206,8 +225,8 @@ void LinkSender::process(const float *left, const float *right, int frames, floa
             oversized_.fetch_add(1, std::memory_order_relaxed);
         } else {
             for (int i = 0; i < frames; ++i) {
-                buffer.samples[2 * i] = ableton::util::floatToInt16(left[i] * gain);
-                buffer.samples[2 * i + 1] = ableton::util::floatToInt16(right[i] * gain);
+                buffer.samples[2 * i] = ableton::util::floatToInt16(left[i] * gain * openAt(i));
+                buffer.samples[2 * i + 1] = ableton::util::floatToInt16(right[i] * gain * openAt(i));
             }
             // While another audio thread reads it, the state of the last block is good enough.
             if (!e->peer->reading.test_and_set(std::memory_order_acquire)) {
@@ -317,6 +336,13 @@ void LinkSender::rename()
     fprintf(stderr, "NightjarSend: renamed to \"%s\"\n", owned_->name.c_str());
 }
 
+void LinkSender::askMixer()
+{
+    const float left = peakLeft_.exchange(0.0f, std::memory_order_relaxed), right = peakRight_.exchange(0.0f, std::memory_order_relaxed);
+    if (board_)
+        muted_.store(board_->tell(owned_->name, left, right), std::memory_order_relaxed);
+}
+
 void LinkSender::report()
 {
     const auto state = owned_->peer->link.captureAppSessionState();
@@ -352,11 +378,13 @@ void LinkSender::run()
                     // Wait up to a second for the host's tempo: a new session starts with it.
                 } else {
                     open(tempo > 0.0 ? tempo : 120.0);
+                    askMixer();
                     nextReport = std::chrono::steady_clock::now() + 1s;
                 }
             } else {
                 rename();
                 updateStatus();
+                askMixer();
                 if (std::chrono::steady_clock::now() >= nextReport) {
                     report();
                     nextReport += 1s;

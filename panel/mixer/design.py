@@ -75,6 +75,9 @@ def lamp(i,n):
     c=LAMP[n]
     g=ImageDraw.Draw(i); g.ellipse([4*Q,4*Q,18*Q,18*Q],fill=c+(255,),outline=EDGE+(255,),width=Q)
 strip(22,22,6,lamp).save(pic/"lamp.png")
+# who hears a Send: Live, only you, nobody, and Live at another tempo. The word on it is Maschine's
+BAND=[GOLD,(240,234,250),(138,134,160),(255,214,70)]
+strip(104,22,4,lambda i,n: rr(ImageDraw.Draw(i),0,0,104,22,4,fill=BAND[n]+(255,))).save(pic/"band.png")
 def flow(kind):   # arrows that run out to the network or in from it. Frame 0 rests
     c=LOOKS[kind]
     def d(i,n):
@@ -99,16 +102,18 @@ S.append(rule("Label.NightjarMixerFader",f"width: {FW}",f"height: {FH}"))
 S.append(rule("Label.NightjarMixerMeter",f"width: {MW}",f"height: {FH}"))
 S.append(rule("Label.NightjarMixerFlow","width: 42","height: 14"))
 S.append(rule("Label.NightjarMixerLamp","width: 22","height: 22",url("lamp"),"animations: 6"))
+S.append(rule("Label.NightjarMixerBand","width: 104","height: 22",url("band"),"animations: 4"))
 S.append(rule("Label.NightjarMixerBar","width: 106","height: 28","background-color-palette: 2"))
 S.append(words("Name",102,28,13,"center","foreground-color: $colorBlack"))
 S.append(words("NameLine",102,14,12,"center","foreground-color: $colorBlack"))
 S.append(words("Where",56,14,11,"left",fg((196,190,220))))
 S.append(words("Status",80,22,12,"left",fg((240,234,250))))
+S.append(words("Word",104,22,13,"center","foreground-color: $colorBlack"))
 S.append(words("Value",100,24,15,"center",fg(GREY)))
 S.append(words("Quiet",440,30,20,"center",fg(GOLD)))
 S.append(words("Hint",440,24,14,"center",fg((226,214,236))))
 for k in ("send","receive"): S.append(f"Label.NightjarMixerPlate[look={k}] {{ {url('plate-'+k)}; }}\nLabel.NightjarMixerFlow[look={k}] {{ {url('flow-'+k)}; animations: 5; }}\n")
 for k in LOOKS: S.append(f"Label.NightjarMixerFader[look={k}] {{ {url('fader-'+k)}; animations: {FN}; }}\nLabel.NightjarMixerMeter[look={k}] {{ {url('meter-'+k)}; animations: {SEG+1}; }}\nLabel.NightjarMixerValue[look={k}] {{ {fg({'send':GOLD,'receive':ICE,'off':GREY}[k])}; }}\n")
 S.append("// One rule per frame. Attribute values must be identifiers, hence f0 and on.")
-for n,f in (("Fader",FN),("Meter",SEG+1),("Lamp",6),("Flow",5)): S+=[f"Label.NightjarMixer{n}[frame=f{i}] {{ animation-index: {i}; }}" for i in range(f)]
+for n,f in (("Fader",FN),("Meter",SEG+1),("Lamp",6),("Band",4),("Flow",5)): S+=[f"Label.NightjarMixer{n}[frame=f{i}] {{ animation-index: {i}; }}" for i in range(f)]
 (here/"style.txt").write_text("\n".join(S)+"\n",encoding="utf-8")

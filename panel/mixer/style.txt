@@ -53,6 +53,14 @@ Label.NightjarMixerLamp
     animations: 6;
 }
 
+Label.NightjarMixerBand
+{
+    width: 104;
+    height: 22;
+    image: url("Maschine/HW/MH1071/Mods/nightjar-mixer/band.png");
+    animations: 4;
+}
+
 Label.NightjarMixerBar
 {
     width: 106;
@@ -102,6 +110,17 @@ Label.NightjarMixerStatus
     horizontal-alignment: left;
     vertical-alignment: center;
     foreground-color: rgb(240, 234, 250);
+}
+
+Label.NightjarMixerWord
+{
+    width: 104;
+    height: 22;
+    font-name: $fontPragmatica;
+    font-size: 13;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    foreground-color: $colorBlack;
 }
 
 Label.NightjarMixerValue
@@ -257,6 +276,10 @@ Label.NightjarMixerLamp[frame=f2] { animation-index: 2; }
 Label.NightjarMixerLamp[frame=f3] { animation-index: 3; }
 Label.NightjarMixerLamp[frame=f4] { animation-index: 4; }
 Label.NightjarMixerLamp[frame=f5] { animation-index: 5; }
+Label.NightjarMixerBand[frame=f0] { animation-index: 0; }
+Label.NightjarMixerBand[frame=f1] { animation-index: 1; }
+Label.NightjarMixerBand[frame=f2] { animation-index: 2; }
+Label.NightjarMixerBand[frame=f3] { animation-index: 3; }
 Label.NightjarMixerFlow[frame=f0] { animation-index: 0; }
 Label.NightjarMixerFlow[frame=f1] { animation-index: 1; }
 Label.NightjarMixerFlow[frame=f2] { animation-index: 2; }

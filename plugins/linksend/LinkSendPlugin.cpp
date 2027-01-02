@@ -171,6 +171,7 @@ public:
             stems_ = Stems::get();
             track_ = stems_->recorder.add(nameText(nameNow()));
             sender_.setColors(stems_->colors);
+            sender_.setBoard(stems_->board);
         }
         hand_ = {};
         if (state)
@@ -233,7 +234,7 @@ public:
         if (stems_)
             track_->push(out[0], out[1], data.numSamples, position, gain);
         sender_.process(out[0], out[1], data.numSamples, gain);
-        const auto signal = watch_.update(out[0], out[1], data.numSamples, on ? gain : 0.0f, processSetup.sampleRate);
+        const auto signal = watch_.update(out[0], out[1], data.numSamples, on && !sender_.muted() ? gain : 0.0f, processSetup.sampleRate);
         signal_.send(static_cast<int>(signal), data.inputParameterChanges, data.outputParameterChanges);
         return kResultOk;
     }

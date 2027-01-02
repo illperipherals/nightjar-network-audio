@@ -65,7 +65,9 @@ Add a Send to each sound or group you want to send. Each one is a channel of its
 | Sending | A device is receiving the audio | Nothing |
 | Tempo differs | A device is listening, but Maschine and the Link session have different tempos | See "Tempo differs" below |
 
-Send keeps running when you press Stop. Effects placed after it are not in the sent audio. **Muting the sound doesn't mute what is sent.** To stop sending, turn Enable off.
+Send keeps running when you press Stop. Effects placed after it are not in the sent audio. To stop sending, turn Enable off.
+
+**Muting the sound** stops what is sent too, if you have the [network mixer](#the-network-mixer) from after 0.9.0 installed and this Send. So does muting its Group, and SOLO, which mutes the others. With older versions, or without the mixer, a muted sound keeps sending.
 
 ## The network mixer
 
@@ -93,11 +95,19 @@ Send keeps running when you press Stop. Effects placed after it are not in the s
 | Blue strip, arrows to the left | A Receive. The arrows move while audio comes in |
 | Name and colour at the top | The sound, group or master that the plug-in is on, and where it is: A1 : 3 is sound 3 of Group A1 |
 | Fader and number | The level that the knob turns |
-| Meter | The output of that sound, group or master on the Maschine+, not the level on the network |
-| Lamp and text | The status, with the same words as on the plug-in's page |
+| Meter of a Send | What goes out to Live, after Send Level. It is grey while nobody listens, and empty while the Send is off or muted |
+| Meter of a Receive | The output of that sound, group or master on the Maschine+ |
+| LIVE, on a Send | A track in Live, or another device, is getting it |
+| ONLY YOU | It plays on the Maschine+, but nobody else gets it: the Send is off (its fader is grey), or no track listens |
+| MUTED | The sound or its Group is muted on the Maschine+, so nobody gets it |
+| TEMPO DIFFERS | It goes out, but see [Tempo differs](#if-something-isnt-right) |
+| Lamp and text, on a Receive | The status, with the same words as on the plug-in's page |
 
 - A plug-in that you add or remove shows up here after a moment.
-- Switching a Send off stops it on the network. The sound goes on playing on the Maschine+.
+- **To hear a sound before the others do,** switch its Send off. It goes on playing on the Maschine+. Switch it on when it is ready.
+- **Mute works for both:** while a sound or its Group is muted on the Maschine+, its Sends are silent. This works on every page, also with the mixer closed. The channel stays in Live. **SOLO mutes all the others, so Live loses them too.** It isn't for listening in secret.
+- The mixer can't see what Live does with a track: LIVE stays when somebody mutes the track there or pulls its fader down.
+- *LIVE, ONLY YOU, MUTED, the Send's meter and the shared mute are not in a release yet, and had one short try on the Maschine+. They need the new Send and the new mixer.*
 - With no Send or Receive in the project, the page says "All quiet out there".
 
 ### The buttons
@@ -179,7 +189,7 @@ If you have put a Send on some of the sounds by hand, the button leaves it at th
 | Stems Length | Display only: the length of the recording |
 | Sound Name | Off, or one of 51 names such as Kick, Snare or Sound 5. The mixer's button puts the exact name of the sound in place of one of them. Unless it is Off, it is used instead of Channel Name, also for the stem's file |
 
-Each recording is a folder in `Native Instruments/Nightjar Stems` on the card, named after the date, the time and Maschine's tempo. The files are stereo, 24-bit, after Send Level, and hold about 17 MB a minute each at 48 kHz. All of them start and end on the same sample, so they line up when you put them at the same place in another program. As with sending, effects after Send aren't in the file, and muting the sound doesn't mute it.
+Each recording is a folder in `Native Instruments/Nightjar Stems` on the card, named after the date, the time and Maschine's tempo. The files are stereo, 24-bit, after Send Level, and hold about 17 MB a minute each at 48 kHz. All of them start and end on the same sample, so they line up when you put them at the same place in another program. As with sending, effects after Send aren't in the file, and muting the sound doesn't mute it in the file.
 
 The recording ends by itself when the card has less than 200 MB left, when a file comes near 4 GB (almost four hours), or when you open another project. The files are saved every few seconds, so if the power goes, most of the recording should still be there.
 

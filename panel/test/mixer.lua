@@ -1,7 +1,7 @@
 -- The mixer page against a stand-in project: lua mixer.lua ../mixer/NightjarMixerPage.lua
 local W={}; W.__index=function(_,k) return rawget(W,k) or function() end end
 function W:setText(t) self.text=t end function W:setVisible(v) self.visible=v end function W:setSelected(v) self.selected=v end function W:style(_,c) self.class=c end function W:setPos(x,y) self.x,self.y=x,y end function W:setAttribute(a,v) self[a]=v drawn=drawn+1 end function W:setPaletteColorIndex(c) self.color=c end
-drawn=0
+drawn=0; MUTE={}
 local function w() return setmetatable({},W) end
 local TYPE_HOST=7
 -- A project whose objects can die: using a dead one is an error here and a crash on the device
@@ -17,7 +17,7 @@ local onoff=function(p) return p.value>=0.5 and "On" or "Off" end
 local db=function(p) return string.format("%.2f",p.value) end
 local function send(on) return slot("Nightjar Send",{param("Enable",on,onoff),param("Level",1,db),param("Status",0,function() return "Sending" end)}) end
 local function receive(on) return slot("Nightjar Receive",{param("Enable",on,onoff),param("Level",0.5,db),param("Source",0,db),param("Delay",0,db),param("Align",0,db),param("Status",0,function() return "Receiving" end)}) end
-local function holder(name,slots,more) local o={slots=slots,getChain=function() return object{getSlots=function() return vector(slots) end} end,getDisplayName=function() return name end,getColorParameter=function() return object{getValue=function() return #name end} end,getLevel=function(_,c) return LEVEL and LEVEL(name,c) or 0 end}
+local function holder(name,slots,more) local o={slots=slots,getChain=function() return object{getSlots=function() return vector(slots) end} end,getDisplayName=function() return name end,getColorParameter=function() return object{getValue=function() return #name end} end,getMuteParameter=function() return object{getValue=function() return MUTE[name]==true end} end,getLevel=function(_,c) return LEVEL and LEVEL(name,c) or 0 end}
   for k,v in pairs(more or {}) do o[k]=v end return object(o) end
 local kick=holder("Kick",{slot("Sampler",{},false),send(1)}); local bass=holder("Bass",{receive(0)})
 local A=holder("Adder Kit",{slot("EQ",{},false)},{getSounds=function() return vector{kick,holder("Empty",{}),bass} end})
@@ -34,6 +34,7 @@ local leds; LEDHelper={updateLeftRightLEDsWithParameters=function(_,n,i) leds=n.
 package.preload['Scripts/Shared/Helpers/classy']=function() return function(_,base) local c={} c.__index=c return setmetatable(c,{__index=base,__call=function(_,...) local o=setmetatable({},c) o:__init(...) return o end}) end end
 for _,m in ipairs{"Pages/PageMaschine","Components/ScreenMaschine","Helpers/MaschineHelper","Helpers/LedHelper"} do package.preload["Scripts/Shared/"..m]=function() return true end end
 package.preload["Scripts/Mods/nightjar-mixer/SendGroup"]=function() dofile((arg[1]:gsub("[^/]*$","SendGroup.lua"))) return true end   -- sendgroup.lua tests what it does
+package.preload["Scripts/Mods/nightjar-mixer/SendBoard"]=function() dofile((arg[1]:gsub("[^/]*$","SendBoard.lua"))) return true end
 package.preload["Scripts/Mods/nightjar-mixer/SoundColors"]=function() dofile((arg[1]:gsub("[^/]*$","SoundColors.lua"))) return true end
 local H={}; H.__index=H; function H:update() end
 PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler=setmetatable({Parameters={}},H) end,onShow=function()end,updateParameters=function(s) s.ParameterHandler:update() end}
@@ -57,7 +58,7 @@ for n,want in pairs{["Snare"]="Snare",[""]="",["Drums[98] ANT 1 Slice 1"]="Drums
 local a,c=lines(("\195\164"):rep(20)):match("^(.*)|(.*)$"); assert(#a%2==0 and a..c==("\195\164"):rep(20) and #a>16); assert(lines("Verylongnamewithoutspaces"):gsub("|","")=="Verylongnamewithoutspaces")
 kick.getDisplayName=get; tick(6); is(2,"SEND|on|A1 : 1 Kick|Sending|1.00") end
 -- the colours of the Sends that are on go into a file, once they hold still, and only when they change
-do local files,open={},io.open; io.open=function(path,mode) assert(path=="/run/media/mmcblk0p1/Native Instruments/Nightjar Colors.txt" and mode=="w"); return {write=function(_,t) files[#files+1]=t end,close=function() end} end
+do local files,open={},io.open; io.open=function(path,mode) if path:match("^/tmp/") then return nil end assert(path=="/run/media/mmcblk0p1/Native Instruments/Nightjar Colors.txt" and mode=="w"); return {write=function(_,t) files[#files+1]=t end,close=function() end} end
 local ps=kick.slots[2].params; for i=4,12 do ps[i]=param("p"..i,0,function() return ({[5]="Drums",[12]="Drums[98] ANT 1\nSlice 1"})[i] or "" end) end
 NightjarSoundColors.Written=nil; tick(200); assert(#files==1 and files[1]=="FFFF00 Drums[98] ANT 1 Slice 1\nend\n" or error(files[1])); ps[12].text=function() return "Off" end; tick(200); assert(#files==2 and files[2]=="FFFF00 Drums\nend\n" or error(files[2]))
 ps[1].value=0; tick(200); assert(#files==3 and files[3]=="end\n"); io.open=function() return nil,"no card" end; ps[1].value=1; tick(200); assert(not p.Failed); io.open=open; for i=12,4,-1 do ps[i]=nil end; tick(6) end
@@ -83,7 +84,7 @@ do local group,look=0,{0,{0,1},{}}; NI.DATA.StateHelper.getFocusGroupIndex=funct
   local stems,sent={},{}
   local function full(s,name) local q=s.params; for i=4,12 do q[i]=param("p"..i,0,function() return ({[5]=name,[12]="Off"})[i] or "" end) end q[9]=param("Record Stems",0,onoff); q[10]=param("Stems",0,function() return stems.text end); q[11]=param("Stems Length",0,function() return "1:23" end) return q end
   local late=send(1); full(late,"Late"); bass.slots[2]=late; full(kick.slots[2],"Kick"); tick()
-  local open=io.open; io.open=function() return {write=function(_,t) sent[#sent+1]=t end,close=function() end} end; NightjarSoundColors.Written=nil
+  local open=io.open; io.open=function(path) if path:match("^/tmp/") then return nil end return {write=function(_,t) sent[#sent+1]=t end,close=function() end} end; NightjarSoundColors.Written=nil
   -- some sounds were given no Send by hand: then the button is for the tracks alone
   stems.text="Ready"; tick(20); wants("LIVE+|||LINK+|ALL OFF|REC STEMS||A1 TO LIVE")
   p:onScreenButton(4,true); assert(link.value==false); wants("LIVE+|||LINK|ALL OFF|REC STEMS||A1 TO LIVE"); p:onScreenButton(4,true); assert(link.value)
@@ -164,9 +165,40 @@ local stops=0; NightjarSendGroup.stop=function() stops=stops+1 end
 inStack=true; p:onShow(false); assert(stops==0); p:onShow(true); inStack=false; p:onShow(false); assert(stops==1); p:onShow(true)
 -- mod.lua: the panel of the mod, which then takes the mixer's place and comes back to it, or the one of make_overlay.py on top
 do local top,hand=42,nil; NHLController.getPageStack=function() return {getTopPage=function() return top end} end
-  local page={id=42,instance={},open=function() top="mixer" end}; local mods={trace=print,page=function(s) page.ready=s.ready return page end,shiftButton=function() end,focusPanel=function() return hand end}
+  local page={id=42,instance={},open=function() top="mixer" end}; local mods={trace=print,page=function(s) page.ready=s.ready return page end,shiftButton=function() end,wrap=function(m,f,w) assert(m:match("HardwareControllerBase$") and f=="onControllerTimer"); page.timer=w end,focusPanel=function() return hand end}
   dofile((arg[1]:gsub("[^/]*$","mod.lua"))).setup(mods); page.ready(); local open=NightjarMixerPage.openPanel
+  do local order=""; page.instance.watch=function() order=order.."watch" end; page.timer(function() order=order.."Maschine " end); assert(order=="Maschine watch"); page.instance=nil; page.timer(function() end); page.instance={} end   -- the mutes, on every page
   assert(rawget(_G,"NightjarPanelPage")==nil and open()==false); local n=0; NightjarPanelPage={PageID=42,getFocusPanel=function() return "nightjarsend" end,open=function() n=n+1 end}
   hand={open=function() n=n+10 end}; assert(open() and n==10); NightjarPanelPage.Return(); assert(top=="mixer"); NightjarPanelPage.Return=nil; hand,NightjarPanelPage.PageID=nil,9; assert(open() and n==11 and NightjarPanelPage.Return==nil)
   NightjarPanelPage.getFocusPanel=function() end; assert(open()==false); mods.focusPanel=nil; assert(open()==false) end
+-- mutes, and what a Send sends. The Sends' side is played here; board_test.cpp has the real one
+do local real,rename=io.open,os.rename; local said,writes,levels="",0,nil; local fresh
+  io.open=function(path,mode) if path=="/tmp/nightjar-mixer.txt.new" then assert(mode=="w"); fresh="" return {write=function(_,...) fresh=fresh..table.concat{...} end,close=function() end} elseif path=="/tmp/nightjar-levels.txt" then return levels and {read=function() return levels() end,close=function() end} end return nil,"no" end
+  os.rename=function(a,b) assert(a=="/tmp/nightjar-mixer.txt.new" and b=="/tmp/nightjar-mixer.txt"); said,writes=fresh,writes+1 return true end
+  local function body() return (said:gsub("^nightjar 1 %d+\n","")) end
+  NI.DATA.StateHelper.getFocusSong=function() return song end; p.Failed=false; SHIFT=false; LEVEL=nil; MUTE={}; for i=#groups,1,-1 do groups[i]=nil end
+  local ps={param("Enable",1,onoff),param("Level",1,db),param("Status",0,function() return "Sending" end),param("Signal",0,db),param("Name",0,function() return "Drums" end)}
+  local q=holder("Tom",{slot("Nightjar Send",ps)}); groups[1]=holder("Kit",{},{getSounds=function() return vector{q} end}); song=holder("Song",{},{getGroups=function() return vector(groups) end})
+  local function watch(n) for _=1,n or 30 do p:watch() end end
+  -- with the mixer closed: found, and a mute is told within a tenth of a second, once more every second, and its end once
+  NightjarMixerPage.Showing=false; p.SearchGroup=nil; watch(60); assert(#p.Places==1 and body()=="end\n",body()); local w0=writes; watch(200); assert(writes==w0)
+  MUTE.Tom=true; watch(3); assert(body()=="muted Drums\nend\n" and writes==w0+1); watch(100); assert(writes==w0+3); MUTE.Tom=nil; watch(3); assert(body()=="end\n" and writes==w0+4); watch(200); assert(writes==w0+4)
+  local last=tonumber(said:match("^nightjar 1 (%d+)")); MUTE.Kit=true; watch(3); assert(body()=="muted Drums\nend\n" and tonumber(said:match("^nightjar 1 (%d+)"))>last)    -- the group's too
+  ps[5].text=function() return "Drums 2" end; watch(30); assert(body()=="muted Drums 2\nend\n"); ps[5].text=function() return "Drums" end; MUTE={}; watch(30)
+  NightjarSendGroup.Run={}; p.SearchGroup=nil; watch(50); assert(p.SearchGroup==nil); NightjarSendGroup.Run=nil
+  -- shown: it asks for the levels, and draws what goes out and not the sound's output
+  p:onShow(true); watch(3); assert(body()=="levels\nend\n"); LEVEL=function() return 1 end; local n,l=0,"0 300"; levels=function() n=n+1 return n.."\n"..l.." Drums\nend\n" end
+  local function see() tick(12); return part("Word",1).text,part("Band",1).frame,part("MeterLeft",1).frame,part("MeterRight",1).frame,part("MeterLeft",1).look end
+  local function want(...) local got=table.concat({see()}," ") assert(got==table.concat({...}," "),got) end
+  tick(60); want("LIVE","f0","f30","f15","send"); assert(part("Band",1).visible and not part("Lamp",1).visible and not part("Status",1).visible)
+  l="300 999"; tick(3); assert(part("MeterLeft",1).frame~="f15"); tick(30); want("LIVE","f0","f15","f0","send")   -- it falls, and doesn't drop
+  ps[3].text=function() return "Waiting" end; want("ONLY YOU","f1","f15","f0","off"); ps[3].text=function() return "Tempo differs" end; want("TEMPO DIFFERS","f3","f15","f0","send"); ps[3].text=function() return "Sending" end
+  l="999 999"; MUTE.Tom=true; tick(30); want("MUTED","f2","f0","f0","send"); assert(part("Flow",1).frame=="f0"); MUTE={}
+  ps[1].value=0; ps[3].text=function() return "Off" end; want("ONLY YOU","f1","f0","f0","off"); MUTE.Kit=true; want("MUTED","f2","f0","f0","off"); MUTE={}; ps[1].value=1; ps[3].text=function() return "Sending" end
+  -- the file stands still, is half written or gone: a Send of an older version. The sound's output is the next best, and a mute doesn't reach it
+  for _,f in ipairs{function() return "7\n0 0 Drums\nend\n" end,function() return "8\n0 0 Dru" end,false} do levels=f or nil; tick(60); MUTE.Tom=true; want("LIVE","f0","f30","f30","send"); MUTE={} end
+  -- a Receive keeps its lamp and the sound's meter
+  q.slots[1]=receive(1); tick(30); assert(part("Lamp",1).visible and part("Status",1).visible and not part("Band",1).visible and part("MeterLeft",1).frame=="f30"); MUTE.Tom=true; watch(30); assert(body()=="levels\nend\n")
+  -- nothing can be written: once in the log, and it goes on
+  local notes=0; NightjarSendBoard.trace=function() notes=notes+1 end; io.open=function() return nil,"full" end; NightjarMixerPage.Showing=false; watch(3); NightjarMixerPage.Showing=true; watch(3); assert(notes==1); io.open,os.rename=real,rename end
 print("mixer ok")
