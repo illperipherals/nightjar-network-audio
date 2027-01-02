@@ -2,7 +2,7 @@
 
 People in the room send sounds from their phones, and you put them on your pads. When a sound plays, the phone that sent it lights up. With a crowd call, the whole room makes one sound together. And with crowd chop, people put a loop of yours in their own order. The Maschine+ receives them itself: no computer, no account and no internet.
 
-> **A pre-release, version 0.17.0.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: the QR code on its own display, the new crowd chop page with its large waveform, note lengths and effects, recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
+> **A pre-release, version 0.18.0.** On one Maschine+, each of these has worked briefly: sounds sent from a phone on pads, the views LIVE, SOUNDS and CROWD, a loop from Nightjar Receive on a pad, and crowd chop with one phone, which lit up when its beat played. Not confirmed there yet: the QR code on its own display, the new crowd chop page with its large waveform, note lengths and effects, recordings made on a phone, the tags on the knobs, several phones at once, crowd calls, changing the calls on the device, the list of all sounds after a restart, sounds kept on the phone, and UNDO after LOAD ([Testing](TESTING.md)). It has not been used at a show. Save your project before you try it.
 
 ## What it needs
 
@@ -180,12 +180,12 @@ You give the crowd a loop, and they send it back in an order of their own.
 
 ### "That's you!"
 
-When a sound plays, the phone that sent it lights up, and its tags light up on the big screen.
+When a sound plays, the phone that sent it lights up, and its tags light up on the big screen. The light drifts slowly through the rainbow, one solid color at a time.
 
-![A phone that says the sound is on a pad, the same phone lit up with "That's you!", and the big screen with the tag voice lit](images/drop-you.png)
+![A phone that says the sound is on a pad, the same phone with "That's you!" on a green screen, and the big screen with the tag voice lit](images/drop-you.png)
 
 - **It listens to the pad's output**, on every page of the Maschine+ and in every group. So it should work for pads, patterns and scenes alike. A sound that is muted or very quiet lights nothing.
-- **It lights up calmly, once,** for about 1.6 seconds, never a strobe, however fast you play.
+- **It never flashes.** The light comes up in about half a second, stays while the sound keeps starting, and goes out slowly 4 seconds after its last start. So a loop is one calm light, however fast you play. A whole rainbow takes 24 seconds. On phones set to reduce motion, it is one color that stands still.
 - **The page has to be open on the phone.** Over HTTPS the page also keeps the screen on, for 20 minutes after the last sound that was sent or played. Over plain HTTP the phone locks as always. A phone that was locked shows afterwards that its sound is in the show.
 - **It stops** when you load another sample on the pad, move the pad to another place, or open another project.
 - **No names go out.** Everyone's page hears only the number and the tags of a sound that plays.

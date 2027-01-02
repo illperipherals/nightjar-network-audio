@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Hears from the server at once when a sound plays or a crowd call is on, for the phones and for the big screen
-export const GLOW = 1600;               // it stays lit this long: one calm glow, never a strobe, however fast the pad is hit
+export const GLOW = 4000;               // it stays lit this long after the last start, so a loop that goes on is one calm light and never a strobe
 
 // Calls onNews with { run, ids, tags } for sounds that play, or { run, call }. The browser comes back by itself after a lost connection, except when it was refused
 export function listenLive(onNews) {

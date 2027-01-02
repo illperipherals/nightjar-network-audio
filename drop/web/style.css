@@ -105,14 +105,22 @@ details input { margin-bottom: 14px; }
   font-size: 4.5vmin; font-weight: 800; line-height: 1; }
 .scan svg { display: block; width: 44vmin; height: 44vmin; }
 @media (max-aspect-ratio: 1) { .big main { flex-direction: column; } .scan { margin: 0 0 3vh; } }
-/* A tag whose sound plays. It lights up fast and goes out slowly */
-.big .cloud > .playing { color: #21130a; background: var(--sun); box-shadow: 0 0 0 1vmin var(--rose); transition: font-size .6s; }
-/* The phone whose sound plays: the whole screen is the sun */
+/* What lights up while a sound plays drifts through the rainbow, one solid colour at a time. Black text is easy to read on each
+   of them and on all between. At rest it stands still, so it goes out in the colour it had and goes on from there next time */
+@keyframes rainbow { 0%, 100% { background: #ff4040; } 12% { background: #ff8a00; } 25% { background: #ffd500; } 40% { background: #00c853; } 52% { background: #00bcd4; }
+  65% { background: #3d8bff; } 78% { background: #a970ff; } 90% { background: #ff5cab; } }
+.you, .big .cloud > :not(p)::before { background: var(--sun); opacity: 0; transition: opacity 1.5s, visibility 0s 1.5s; animation: rainbow 24s linear infinite paused; }
+.playing.you, .big .cloud > .playing::before { opacity: 1; transition: opacity .6s; animation-play-state: running; }
+/* A tag whose sound plays, on the big screen */
+.big .cloud > :not(p) { position: relative; isolation: isolate; }
+.big .cloud > :not(p)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: 0 0 0 1vmin #fff; }
+.big .cloud > .playing { color: #000; }
+/* The phone whose sound plays: the whole screen */
 .mine { margin: 0; font-weight: 700; color: var(--sun); text-align: center; overflow-wrap: anywhere; }
 .you { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  padding: 24px; text-align: center; color: #1a0d05; background: var(--sun); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
-.you.playing { opacity: 1; visibility: visible; transition: opacity .08s; }
-.you svg { height: 34vh; fill: #1a0d05; }
+  padding: 24px; text-align: center; color: #000; visibility: hidden; }
+.you.playing { visibility: visible; }
+.you svg { height: 34vh; }
 .you strong { font-size: min(17vw, 84px); font-weight: 800; line-height: 1; letter-spacing: -.02em; }
 .you span { font-size: 26px; font-weight: 700; overflow-wrap: anywhere; }
 /* My sounds */
