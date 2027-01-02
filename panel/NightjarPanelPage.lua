@@ -29,6 +29,9 @@ NightjarPanelPage = class( 'NightjarPanelPage', PageMaschine )
 -- Set by the controller once the page is registered. Without it no PANEL button shows.
 NightjarPanelPage.PageID = nil
 
+-- What BACK does instead of closing the page, until the page is gone. Set by the network mixer when it opened the page.
+NightjarPanelPage.Return = nil
+
 -- Geometry, as in NightjarPanelPage.txt and the background pictures. Positions are in the coordinates of one display.
 local HEAD_HEIGHT = 35
 local COLUMN_WIDTH = 120        -- one encoder
@@ -358,6 +361,7 @@ function NightjarPanelPage:onShow(Show)
 
         self.Failed, self.Keeping = false, nil
         self:guarded(function()
+            self.Screen.ScreenButton[BUTTON_INDEX_BACK]:setText(NightjarPanelPage.Return and "MIXER" or "BACK")
             self:placeWidgets()
             self:updateCpu()
             self:updateWhere()
@@ -376,6 +380,11 @@ function NightjarPanelPage:onShow(Show)
     else
 
         NHLController:setEncoderMode(NI.HW.ENC_MODE_NONE)
+        -- Maschine's busy page and the pages of held buttons only cover this one
+        local Id = self.Controller.PageManager:getPageID(self)
+        if not Id or not NHLController:getPageStack():isPageInStack(Id) then
+            NightjarPanelPage.Return = nil
+        end
 
     end
 
@@ -693,7 +702,9 @@ function NightjarPanelPage:onScreenButton(Index, Pressed)
 
     -- not the base class for BACK: on a modifier page id it toggles the pin state on button 1
     if Index == BUTTON_INDEX_BACK then
-        if Pressed then
+        if Pressed and NightjarPanelPage.Return then
+            NightjarPanelPage.Return()
+        elseif Pressed then
             NHLController:getPageStack():popPage()
         end
         return

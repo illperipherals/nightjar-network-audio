@@ -6,6 +6,7 @@
 -- Per plug-in a strip: a bar in the colour of its sound, arrows that run while audio flows, a fader for the plug-in's
 -- level, a meter for what Maschine measures at the sound's output, a lamp with the status, and the level in dB. The
 -- encoder turns the level, and the arrow buttons turn the pages. With SHIFT, the button above switches it on and off.
+-- Maschine's PLUG-IN button, with a hand on the encoder or just after, opens the plug-in's front panel.
 -- Without, buttons 1 to 3 are the views, and the others switch Maschine's Link, switch all Sends, record stems, and catch
 -- a loop with every Receive, which Nightjar Drop then lists. The last one puts the focused group into Live: a Send on every
 -- sound (SendGroup.lua), then a track in Live for each. Once those Sends are all off, it takes them away.
@@ -28,6 +29,7 @@ NightjarMixerPage = class( 'NightjarMixerPage', PageMaschine )
 NightjarMixerPage.trace = function() end    -- the loader's log, set by mod.lua
 NightjarMixerPage.Showing = false
 NightjarMixerPage.Views = {}     -- how to open each view, set by mod.lua
+NightjarMixerPage.openPanel = function() return false end    -- opens the focused plug-in's panel if it has one, set by mod.lua
 
 local COLUMNS = 8
 local POLL_TICKS = 5            -- the controller timer runs at 50 ticks a second
@@ -39,6 +41,8 @@ local SWITCHES_PER_STEP = 4     -- of all Sends, ten times a second: a script th
 local KEEP_STEPS, KEEP_AGAIN = 30, 6   -- in polls: how long caught loops are asked to be kept, and how often
 local ACTION_TICKS = 15        -- the buttons that ask every plug-in
 local PULSE_TICKS = 50          -- a lamp that waits is lit for half of this
+local HAND_TICKS = 2 * 50       -- how long PLUG-IN still means the strip whose encoder was let go
+local JUMP_TICKS, JUMP_STEPS = 2, 25    -- how often the focus is moved a step towards a plug-in, and how many times at most
 
 local ATTR_LOOK = NI.UTILS.Symbol("look")
 local ATTR_FRAME = NI.UTILS.Symbol("frame")
@@ -230,11 +234,14 @@ function NightjarMixerPage:__init(Controller)
     self.Keeping = nil      -- loops were caught and are to be kept, for so many polls
     self.Switching = nil    -- all Sends go on or off: {On, Places, At}
     self.Buttons = {}       -- what the eight buttons show: {Text, On}
+    self.Hand = nil         -- the encoder that was touched or turned last: {Column, Held, Until}
+    self.Jump = nil         -- the plug-in whose panel is about to open: {Place, Label, Steps}
 
     self:setupScreen()
 
     self.ParameterHandler.PrevNextPageFunc = function(Inc)
         self.First = self.First + Inc
+        self.Hand = self.Hand and self.Hand.Held and self.Hand or nil     -- other strips now
         self:guarded(function() self:refresh() end)
     end
 
@@ -904,6 +911,7 @@ function NightjarMixerPage:onShow(Show)
     NightjarMixerPage.Showing = Show
     if Show then
         self.Failed, self.Seen, self.SearchGroup, self.Actions = false, nil, nil, nil
+        self.Hand, self.Jump = nil, nil
         NHLController:setEncoderMode(NI.HW.ENC_MODE_NONE)
         if NI.HW.FEATURE.PADS then
             NHLController:setPadMode(NI.HW.PAD_MODE_SOUND)      -- a borrowed page id has no pad mode of its own
@@ -960,6 +968,9 @@ function NightjarMixerPage:onControllerTimer()
 
     self.Ticks = self.Ticks + 1
     self:guarded(function()
+        if self.Jump and self.Ticks % JUMP_TICKS == 0 and not self.Switching and self:stepJump() then
+            return                                  -- another page is open
+        end
         if self.Ticks % POLL_TICKS == 0 then
             NightjarSendGroup.step()
             self:switchSends()
@@ -1024,6 +1035,9 @@ end
 
 function NightjarMixerPage:onScreenEncoder(Index, EncoderInc)
 
+    if not (self.Hand and self.Hand.Held and self.Hand.Column == Index) then     -- Maschine may not report touches
+        self.Hand = { Column = Index, Until = self.Ticks + HAND_TICKS }
+    end
     self:guarded(function()
         local Place = self:getPlace(Index)
         local Kind, Module, Object = lookUp(Place)
@@ -1040,5 +1054,82 @@ function NightjarMixerPage:onScreenEncoder(Index, EncoderInc)
         end
         self:refresh()
     end)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- From a strip to the front panel of its plug-in
+------------------------------------------------------------------------------------------------------------------------
+
+function NightjarMixerPage:onCapTouched(Column, Touched)
+
+    if Touched then
+        self.Hand = { Column = Column, Held = true }
+    elseif self.Hand and self.Hand.Column == Column then
+        self.Hand = { Column = Column, Until = self.Ticks + HAND_TICKS }
+    end
+
+end
+
+-- Maschine asks the page before PLUG-IN opens the plug-in page. Without a strip in hand it does that, as everywhere
+function NightjarMixerPage:onPageButton(Button, PageID, Pressed)
+
+    if Button ~= NI.HW.BUTTON_PLUGIN or not Pressed or NightjarSendGroup.Run then
+        return false
+    end
+    local Hand, Taken = self.Hand, false
+    self:guarded(function()
+        local Place = Hand and (Hand.Held or self.Ticks < Hand.Until) and self:getPlace(Hand.Column)
+        local Kind = lookUp(Place)
+        if Kind then
+            self.Jump, Taken = { Place = Place, Label = Kind.Label, Steps = 0 }, true
+        end
+    end)
+    return Taken
+
+end
+
+-- Moves the focus one step towards a plug-in, and returns true once it is there. Maschine takes note of each step first
+local function stepFocus(Place)
+
+    local Song, State = NI.DATA.StateHelper.getFocusSong(App), NI.DATA.StateHelper
+    local Tab = not Place.Group and NI.DATA.LEVEL_TAB_SONG or Place.Sound and NI.DATA.LEVEL_TAB_SOUND or NI.DATA.LEVEL_TAB_GROUP
+    if Song:getLevelTab() ~= Tab then
+        NI.DATA.SongAccess.setLevelTab(App, Song, Tab)
+    elseif Place.Group and State.getFocusGroupIndex(App) ~= Place.Group then
+        NI.DATA.SongAccess.setFocusGroup(App, Song, getObject({ Group = Place.Group }), false)
+    elseif Place.Sound and State.getFocusSoundIndex(App) ~= Place.Sound then
+        NI.DATA.GroupAccess.setFocusSound(App, getObject({ Group = Place.Group }), getObject(Place), false)
+    elseif State.getFocusSlotIndex(App) ~= Place.Slot then
+        local Slots = getSlots(getObject(Place))
+        NI.DATA.ChainAccess.setFocusSlot(App, Slots, Slots:at(Place.Slot), false)
+    else
+        return true
+    end
+    return false
+
+end
+
+-- Returns true when it opened another page
+function NightjarMixerPage:stepJump()
+
+    local Jump = self.Jump
+    local Kind, _, Object = lookUp(Jump.Place)
+    if not Kind or Kind.Label ~= Jump.Label or Jump.Steps >= JUMP_STEPS then
+        NightjarMixerPage.trace("mixer did not get to a "..Jump.Label)
+        self.Jump = nil
+        return false
+    end
+    Jump.Steps = Jump.Steps + 1
+    if not stepFocus(Jump.Place) then
+        return false
+    end
+    self.Jump, self.Hand = nil, nil
+    local Panel = NightjarMixerPage.openPanel()
+    NightjarMixerPage.trace("mixer goes to "..Kind.Label.." on "..(getWhere(Jump.Place, Object))..(Panel and "" or ", no panel"))
+    if not Panel then
+        self.Controller:onControlButton(true, NI.HW.BUTTON_PLUGIN)      -- the front panels are not installed
+    end
+    return true
 
 end

@@ -9,7 +9,7 @@ PageMaschine={__init=function(s,_,c) s.Controller=c s.ParameterHandler=setmetata
 local leds; LEDHelper={updateLeftRightLEDsWithParameters=function(_,n,i) leds=n.." "..i end}
 ScreenMaschine=function() return {addScreenButtonBar=function()end,ScreenLeft=w(),ScreenRight=w(),ScreenButton={w(),w(),w(),w(),w(),w(),w(),w()}} end
 App={}; MaschineHelper={getModulatedValueNormalized=function(p) return p.v end,isAutoWriting=function()end,isShowingPlugins=function() return true end}
-NHLController={getPageStack=function() return {pushPage=function()end,popPage=function() popped=popped+1 end,getTopPage=function() return 9 end} end,setEncoderMode=function()end,setPadMode=function()end}
+NHLController={getPageStack=function() return {pushPage=function()end,popPage=function() popped=popped+1 end,getTopPage=function() return 9 end,isPageInStack=function(_,id) return id==9 and IN_STACK end} end,setEncoderMode=function()end,setPadMode=function()end}
 SlotStackStudio={getPluginInfo=function(i) return (i==0 or nil) and 1,name end}
 NI={UTILS={PictureManager={getPictureOrLoadFromDisk=function(p) return p end},Symbol=function(s) return s end},HW={FEATURE={PADS=true}},GUI={insertLabel=w,insertBar=w,enableCropModeForLabel=function()end,ParameterWidgetHelper={getValueString=function(p) return tostring(p.v) end}},DATA={ModuleInfo={ID_PLUGINHOST=1},SlotAlgorithms={getDisplayName=function() return name end},StateHelper={getFocusSlot=function() return {getModule=function() return {getNumPages=function() return 1 end,getParameter=function() end,getInfo=function() return {getId=function() return 1 end} end} end} end},ParameterCache={getParameterByPosition=function(_,i) return vals[i+1] and {v=vals[i+1]} end,getNumPages=function() return 1 end,getFocusPage=function() return 0 end}}}
 local page,pages=0,1; NI.DATA.ParameterCache.getFocusPage=function() return page end; NI.DATA.ParameterCache.getNumPages=function() return pages end; NI.DATA.ParameterCache.advanceFocusPage=function(_,up) page=math.max(0,math.min(pages-1,page+(up and 1 or -1))) end
@@ -37,7 +37,7 @@ function PANEL_BUTTONS(p,tick,setName)
   setName("Nightjar Send"); tick(); assert(not b[6].visible and not b[7].visible and not b[8].visible); press(7); press(8); assert(#turns==5 and not p.Failed); p:onShow(false)
 end
 dofile(arg[1]); NightjarPanelPage.PageID=9
-local p=NightjarPanelPage({updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
+local p=NightjarPanelPage({PageManager={getPageID=function() return 9 end},updateScreenButtonLEDs=function()end,CapacitiveList={assignParametersToCaps=function()end}})
 p:onShow(true); p:updateParameters(); for i=1,4 do p:onControllerTimer() end
 assert(not p.Failed); assert(p.Panel=="nightjarreceive"); assert(p.Knobs[1].frame=="f63" and p.Knobs[6].frame=="f38" and p.Meter.frame=="f0" and p.Values[8].text=="")
 assert(NightjarPanelPage.getPicture("icon",0)=="icon-nightjarreceive" and NightjarPanelPage.getPicture("logo",1)==nil)
@@ -76,4 +76,7 @@ pages,page=1,0; name="Nightjar Send"; tick(); assert(p.Panel=="nightjarsend" and
 arrow(false); assert(page==0 and p.Panel=="nightjarreceive" and p.PageNumber.text=="PAGE 1/2"); p:onScreenButton(2,true); tick(); assert(page==0 and not p.Failed)
 name="Nightjar Send"; vals={1,0.17}; page=1; NI.GUI.ParameterWidgetHelper.getValueString=function(q) return q.v==0.17 and "Recording" or old(q.v) end; tick(); assert(p.Panel=="nightjarsendstems" and p.PageNumber.text=="PAGE 2/2" and p.Knobs[1].frame=="f63" and p.Knobs[2].frame=="f11" and p.Values[2].text=="Recording" and p.Knobs[4].frame=="f0")
 name="EQ"; assert(NightjarPanelPage.getPicture("icon",0)==nil); p:onControllerTimer(); p:onControllerTimer(); assert(popped==1 and not p.Failed); p:onScreenButton(1,true); p:updateScreenButtons(); p:onShow(false)
-PANEL_BUTTONS(p,tick,function(n) name=n end); print("dry run passed")
+PANEL_BUTTONS(p,tick,function(n) name=n end)
+-- opened from the mixer: button 1 goes back there. A page on top of this one doesn't change that, but leaving it does
+do local back,b=0,p.Screen.ScreenButton[1]; popped=0; NightjarPanelPage.Return=function() back=back+1 end; p:onShow(true); assert(b.text=="MIXER"); IN_STACK=true; p:onShow(false); p:onShow(true); assert(b.text=="MIXER"); p:onScreenButton(1,true); p:onScreenButton(1,false); assert(back==1 and popped==0)
+IN_STACK=false; p:onShow(false); p:onShow(true); assert(b.text=="BACK"); p:onScreenButton(1,true); assert(back==1 and popped==1); p:onShow(false) end print("dry run passed")
