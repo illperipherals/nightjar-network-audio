@@ -20,7 +20,7 @@ Two add-ons for the Maschine+ screens look like one page with three views, and e
 
 *Drawings, not photos.*
 
-**Version 0.9.0, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
+**Version 0.10.0, a prototype.** It runs on a Maschine+ with system 2.4.0 and Maschine 3.7.3. Save your work before trying it, and read [what is tested and what isn't](docs/TESTING.md) first.
 
 ## Start here
 
